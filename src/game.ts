@@ -6,6 +6,7 @@ import { Input } from './input/input';
 import { FALLEN_HOMELAND } from './level/fallenHomeland';
 import { CameraRig } from './render/cameraRig';
 import { loadAllClips } from './render/character/glb/clipLibrary';
+import { loadEnvironment } from './render/world/assets';
 import { loadSurfaces } from './render/world/materials';
 import { loadHero } from './render/character/native/heroModel';
 import { loadAshbound } from './render/character/native/ashboundModel';
@@ -51,7 +52,7 @@ export class Game {
     this.sim = await Simulation.create(FALLEN_HOMELAND, (Math.random() * 1e9) | 0);
     this.stage = new Stage(this.sim);
     const official = Promise.all([loadHero(gl), loadAshbound(gl)]);
-    await Promise.all([loadSurfaces(), official.then(([h, s]) => loadModels(gl, (u) => setUi({ loadingText: 'Calling the exile', progress: 0.05 + 0.1 * u }), [...(h ? [] : ['ade' as const]), ...(s ? [] : ['soldier' as const]), 'brute', 'guardian'])), loadAllClips()]);
+    await Promise.all([loadSurfaces(), loadEnvironment(gl), official.then(([h, s]) => loadModels(gl, (u) => setUi({ loadingText: 'Calling the exile', progress: 0.05 + 0.1 * u }), [...(h ? [] : ['ade' as const]), ...(s ? [] : ['soldier' as const]), 'brute', 'guardian'])), loadAllClips()]);
     const steps = this.stage.steps(scene, gl);
     for (const [i, [text, run]] of steps.entries()) { setUi({ loadingText: text, progress: 0.15 + (0.65 * i) / steps.length }); await pause(); run(); }
     scene.add(this.stage.root, this.lines.lines); this.gl = gl; gl.info.autoReset = false; this.stage.setQuality(ui().quality);

@@ -35,7 +35,7 @@ export class Progress {
     if (this.gateMoving) {
       const g = sim.level.gate;
       this.gate = clamp(this.gate + dt / g.openTime, 0, 1);
-      sim.physics.setMover('gate', sim.gateY + this.gate * g.height * 0.93);
+      sim.physics.setMover('gate', sim.gateY - this.gate * g.height * 1.02);
       if (this.gate >= 1) { this.gateMoving = false; sim.emit({ type: 'gate', phase: 'done' }); }
     }
   }

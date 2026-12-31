@@ -1,4 +1,5 @@
 import { centreX, dropAt, pathHalfWidth, terrainHeight } from './terrain';
+import { assetColliders } from './placement';
 import type { LevelDef, StructureOf } from './types';
 
 export interface BoxCollider { shape: 'box'; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; /** Stops characters but not the camera or sight. */ rail?: boolean }
@@ -30,6 +31,8 @@ export function levelColliders(level: LevelDef): ColliderDef[] {
 
   for (const s of level.structures) {
     switch (s.kind) {
+      case 'asset': out.push(...assetColliders(s)); break;
+      case 'bound': out.push({ shape: 'box', x: s.x, y: terrainHeight(s.x, s.z) + s.h / 2, z: s.z, hx: s.len / 2, hy: s.h / 2 + 1, hz: 0.3, yaw: s.yaw, rail: true }); break;
       case 'house':
         for (const p of houseSegments(s)) box(p.x, terrainHeight(s.x, s.z) + p.h / 2 - 0.3, p.z, p.w, p.h + 0.6, 0.42, p.yaw);
         break;

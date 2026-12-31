@@ -18,6 +18,7 @@ import type { ActorView } from './character/view';
 import { CONTACT, ContactShadows } from './effects/contact';
 import { createAshfall, createFlames, createSeal, Particles, type Flame } from './effects/particles';
 import { Flares, SlashTrail } from './effects/slash';
+import { AssetField } from './world/assets';
 import { createGround, groundMix, createSky, createVista, createWater, skyEnvironment, SUN } from './world/backdrop';
 import { createBanners, createCanopies, createGrass } from './world/foliage';
 import { QUALITY, type Quality } from '../config/quality';
@@ -39,7 +40,7 @@ export class Stage {
   private sun = new DirectionalLight(A.sunColor, A.sunIntensity); private fill = new DirectionalLight(A.cameraFill, A.cameraFillIntensity);
   private lamps: PointLight[] = []; private flameList: Flame[] = []; private flames!: ReturnType<typeof createFlames>;
   private sky = createSky(); private vista = createVista(); private grass!: ReturnType<typeof createGrass>; private water = createWater();
-  private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private gateY = 0; private shrineFlame = -1;
+  private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private assets!: AssetField; private gateY = 0; private shrineFlame = -1;
   private wind = new Vector3(); private t = 0; private smokeT = 0;
 
   private contact = new ContactShadows();
@@ -49,7 +50,7 @@ export class Stage {
   /** Shows another run of the game in the same place: the training ground, or the story again. */
   show(sim: Simulation) { this.sim = sim; this.sync(); for (const v of this.views.values()) v.resetCloth(); }
   hero() { return this.views.get(this.sim.hero.id); }
-  setQuality(q: Quality) { const n = QUALITY[q].shadow, s = this.sun.shadow; if (s.mapSize.x === n) return; s.mapSize.setScalar(n); s.map?.dispose(); s.map = null as never; }
+  setQuality(q: Quality) { this.assets?.setDetail(QUALITY[q].detail); const n = QUALITY[q].shadow, s = this.sun.shadow; if (s.mapSize.x === n) return; s.mapSize.setScalar(n); s.map?.dispose(); s.map = null as never; }
 
   /** Construction is split into steps so the loading bar is honest and the page never freezes for long. */
   steps(scene: Scene, gl: WebGLRenderer): [string, () => void][] {
@@ -68,6 +69,7 @@ export class Stage {
       ['Building the homeland', () => {
         const mat = worldMaterial();
         for (const g of buildStatics(L)) { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; root.add(m); }
+        this.assets = new AssetField(L); root.add(this.assets.group);
         this.gate = new Mesh(buildGate(L.gate.width, L.gate.height), mat); this.gate.castShadow = this.gate.receiveShadow = true; this.gateY = sim.gateY;
         this.gate.position.set(L.gate.x, this.gateY, L.gate.z); root.add(this.gate);
         this.seal = createSeal(L.arena.sealHalfWidth * 2 + 3, 7); this.seal.mesh.position.set(L.arena.x, terrainHeight(0, L.arena.sealZ) + 3.4, L.arena.sealZ); root.add(this.seal.mesh);
@@ -160,7 +162,7 @@ export class Stage {
       case 'dodge': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.12, z: h.z }, n: 10, color: 0x5d5249, speed: [0.5, 1.8], size: [0.25, 0.5], life: [0.35, 0.8], glow: 0, gravity: -0.2, jitter: 0.5, grow: 1.5 }); break; }
       case 'heal': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.9, z: h.z }, n: 46, color: 0xffb257, intensity: 2, speed: [0.2, 1.1], size: [0.02, 0.05], life: [0.7, 1.6], glow: 1, gravity: -1.6, jitter: 1.1 }); break; }
       case 'checkpoint': if (e.rest) { const f = this.flameList[this.shrineFlame]; this.flames.setSize(this.shrineFlame, 1.0); f.size = 1.0; P.burst({ at: f, n: 110, color: 0xffa040, intensity: 2.6, speed: [0.5, 4], size: [0.02, 0.06], life: [0.8, 2.2], glow: 1, gravity: -1.2, dir: { x: 0, y: 0.8, z: 0 } }); } break;
-      case 'gate': { const g = this.sim.level.gate; if (e.phase === 'start') for (let i = -2; i <= 2; i++) P.burst({ at: { x: g.x + i, y: this.gateY + 3.4, z: g.z + 1.2 }, n: 14, color: 0x6a594c, speed: [0.2, 1], size: [0.4, 0.9], life: [1.2, 2.8], glow: 0, gravity: 1.4, jitter: 0.6, grow: 1.2 }); break; }
+      case 'gate': { const g = this.sim.level.gate; if (e.phase === 'start') for (let i = -2; i <= 2; i++) P.burst({ at: { x: g.x + i, y: this.gateY - g.height / 2 + 0.2, z: g.z + 0.9 }, n: 14, color: 0x6a594c, speed: [0.2, 1], size: [0.4, 0.9], life: [1.2, 2.8], glow: 0, gravity: 1.4, jitter: 0.6, grow: 1.2 }); break; }
       case 'respawn': this.sync(); for (const c of this.views.values()) c.resetCloth(); break;
     }
   }
@@ -222,8 +224,8 @@ export class Stage {
     }
 
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));
-    this.gate.position.y = this.gateY + sim.progress.gate * sim.level.gate.height * 0.93 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);
-    this.seal.update(t, dt, sim.progress.sealed); this.sky.update(t); this.vista.update(t); this.grass.update(t, cam.position.z); this.water.update(t); this.flames.update(t);
+    this.gate.position.y = this.gateY - sim.progress.gate * sim.level.gate.height * 1.02 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);
+    this.seal.update(t, dt, sim.progress.sealed); this.sky.update(t); this.vista.update(t); this.grass.update(t, cam.position.z); this.assets.update(cam, dt); this.water.update(t); this.flames.update(t);
     this.ash.update(t, px); const slow = gameDt * sim.clock.world; this.particles.update(slow, px); this.flares.update(gameDt, cam);
   }
 }

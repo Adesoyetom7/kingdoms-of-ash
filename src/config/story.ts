@@ -33,7 +33,7 @@ export const LINES: Record<string, Line[]> = {
   shrineNear: [{ who: 'ADE', text: 'One flame left. Someone has been tending it.', time: 3.8 }],
   causeway: [{ who: 'ADE', text: 'The king\'s aqueduct. It took forty years to raise.', time: 3.8 }],
   yard: [
-    { who: 'ADE', text: 'The wall is whole. No ram ever touched this gate.', time: 4 },
+    { who: 'ADE', text: 'The gate is whole. No ram ever touched it.', time: 4 },
   ],
   gateOpen: [{ who: 'THE ASH', text: 'It opened just as easily for us.', time: 3.8 }],
   procession: [{ who: 'ADE', text: 'My father walked me up these steps. They were taller then.', time: 3.8 }],

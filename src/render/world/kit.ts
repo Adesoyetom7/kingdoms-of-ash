@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { THRONE } from '../../level/colliders';
 import { terrainHeight } from '../../level/terrain';
 import type { LevelDef, Structure, StructureOf } from '../../level/types';
@@ -6,8 +6,9 @@ import { rng } from '../../sim/math';
 import { buildBody } from '../character/bodyMesh';
 import { pose, type PoseSpec } from '../character/pose';
 import { BIND_RIG, BONES, newRig, solve } from '../character/skeleton';
-import { acacia, arch, archRise, brick, drape, house, pillar, stairs, stall, tower, wall } from './architecture';
+import { acacia, arch, brick, drape, house, pillar, stairs, stall, tower, wall } from './architecture';
 import { Batch, block, L, rock } from './batch';
+import { hasAsset, standIns } from './assets';
 import { wildTrees } from './foliage';
 
 const ASHFOLK: Record<StructureOf<'ashfolk'>['pose'], PoseSpec> = {
@@ -77,6 +78,9 @@ function throne(b: Batch, s: StructureOf<'throne'>) {
 function structure(b: Batch, s: Structure, r: () => number) {
   const y = 'x' in s ? terrainHeight(s.x, s.z) : 0;
   switch (s.kind) {
+    case 'asset': if (!hasAsset(s.id)) for (const o of standIns(s)) structure(b, o, r); return; // the official ones are drawn by AssetField
+    case 'bound': return;
+    case 'glow': b.add(new BoxGeometry(s.w, s.h, 0.08), L.gold, { x: s.x, y: y + s.h / 2, z: s.z }); for (let k = 1; k < 5; k++) b.add(new BoxGeometry(0.16, s.h, 0.24), L.stoneDark, { x: s.x + (k / 5 - 0.5) * s.w, y: y + s.h / 2, z: s.z + 0.2 }); for (const h of [0.4, 0.72]) b.add(new BoxGeometry(s.w, 0.14, 0.2), L.stoneDark, { x: s.x, y: y + s.h * h, z: s.z + 0.2 }); return;
     case 'wall': return wall(b, s);
     case 'house': return house(b, s, r);
     case 'tower': return tower(b, s, r);
@@ -159,19 +163,6 @@ function landmarks(b: Batch, level: LevelDef) {
       b.beam([i.x, y + 1.1, i.z], [i.x + 3.6, y + 7.2, i.z - 2.9], 0.035, L.bronzeDark);
     }
   }
-  // The palace front over the Bronze Gate: a tall pointed arch, its field filled with carving and the kingdom's sun.
-  const g = level.gate, y = terrainHeight(g.x, g.z), W = g.width + 1.6, H = g.height;
-  b.add(block(W, 7.4, 2.6, 0.04, 1.2), L.stone, { x: g.x, y: y + H - 0.2, z: g.z }, 0.05);
-  for (const s of [1, -1]) {
-    const f = new Shape(), w = g.width + 0.5, rise = archRise(w); f.moveTo(-w / 2, 0); const R = w * 1.18, k = R - w / 2, an = Math.atan2(rise, k); f.absarc(k, 0, R, Math.PI, Math.PI - an, true); f.absarc(-k, 0, R, an, 0, true); f.closePath();
-    const tym = new ExtrudeGeometry(f, { depth: 0.16, bevelEnabled: false, curveSegments: 16 }); b.add(tym, L.relief, { x: g.x, y: y + H + 0.1, z: g.z + (s > 0 ? 1.28 : -1.44) });
-    for (let i = 0; i < 22; i++) { const t = i / 21, side = t < 0.5 ? -1 : 1, u = t < 0.5 ? t * 2 : (1 - t) * 2, th = Math.PI - an * u, px = side * -(k + Math.cos(th) * R), py = Math.sin(th) * R; b.add(new BoxGeometry(0.62, 0.62, 0.5), i % 2 ? L.stoneDark : L.stone, { x: g.x + px, y: y + H + 0.1 + py, z: g.z + 1.42 * s, rz: side * (Math.PI - th) }); }
-    b.add(new CylinderGeometry(0.85, 0.85, 0.16, 28).rotateX(Math.PI / 2), L.bronze, { x: g.x, y: y + H + 1.9, z: g.z + 1.52 * s }); b.add(new TorusGeometry(0.55, 0.05, 6, 28), L.gold, { x: g.x, y: y + H + 1.9, z: g.z + 1.62 * s });
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, len = i % 2 ? 0.45 : 0.8; b.add(new ConeGeometry(0.1, len, 4), L.bronze, { x: g.x + Math.sin(a) * (0.9 + len / 2), y: y + H + 1.9 + Math.cos(a) * (0.9 + len / 2), z: g.z + 1.52 * s, rz: -a }); }
-    for (const q of [-1, 1]) { b.add(block(1.0, H + 6.2, 0.9, 0.12, 2), L.stone, { x: g.x + q * (g.width / 2 + 0.75), y: y - 0.3, z: g.z + 1.4 * s }, 0.03, y); b.add(new BoxGeometry(1.06, 1.3, 0.96), L.relief, { x: g.x + q * (g.width / 2 + 0.75), y: y + 3.6, z: g.z + 1.42 * s }); }
-    b.add(new BoxGeometry(W + 0.6, 0.4, 0.5), L.stoneDark, { x: g.x, y: y + H + 6.7, z: g.z + 1.35 * s });
-  }
-  for (let i = -3; i <= 3; i++) b.add(block(0.62, 1.1 + (i === 0 ? 0.8 : 0), 1.2, 0.2), L.stone, { x: g.x + i * 1.02, y: y + H + 7.1, z: g.z }, 0.03);
 }
 
 export function buildStatics(level: LevelDef) {

@@ -1,5 +1,5 @@
 import { centreX, terrainHeight } from './terrain';
-import type { LevelDef, Structure } from './types';
+import type { LevelDef, Structure, StructureOf } from './types';
 
 /**
  * The Fallen Homeland, south to north (progress runs along -Z):
@@ -14,27 +14,41 @@ import type { LevelDef, Structure } from './types';
  */
 const ARENA = { x: 0, z: -181, r: 16, sealZ: -161.4, sealHalfWidth: 4 };
 
+type More = Partial<StructureOf<'asset'>>;
+const gate = (x: number, z: number, scale: number, more: More = {}): Structure => ({ kind: 'asset', id: 'royalGate', x, z, yaw: 0, scale, ...more });
+/** A stretch of official wall. Its decorated side faces `yaw`. */
+const wall = (x: number, z: number, yaw: number, scale: number, more: More = {}): Structure => ({ kind: 'asset', id: 'ruinedWall', x, z, yaw, scale, ...more });
+const half: More = { variant: 'half' }, turned: More = { mirror: true }, halfTurned: More = { variant: 'half', mirror: true };
+const pillar = (x: number, z: number, scale: number, more: More = {}): Structure => ({ kind: 'asset', id: 'royalPillar', x, z, yaw: (x * 7.3 + z * 3.1) % 6.28, scale, ...more });
+/** A pillar that has snapped: what still stands, and where the rest of it came down. */
+const broken = (x: number, z: number, scale: number, fallX: number, fallZ: number, fallYaw: number): Structure[] => [pillar(x, z, scale, { variant: 'stump' }), pillar(fallX, fallZ, scale, { variant: 'top', lying: true, yaw: fallYaw, tone: 0.92 })];
+
+/** The Throne Court: official walls in a ring, broken in different places, with the old columns standing inside them. */
 const ring = (): Structure[] => {
-  const out: Structure[] = [];
-  for (let i = 1; i < 18; i++) {
-    if (i === 9) continue;
-    const a = (i / 18) * Math.PI * 2;
-    out.push({ kind: 'wall', x: ARENA.x + Math.sin(a) * 20, z: ARENA.z + Math.cos(a) * 20, yaw: a, len: 7.3, h: 7.6 + ((i * 7) % 5) * 0.5, thick: 1.3, ruin: i % 5 === 2 ? 0.7 : 0.22, crest: true });
+  const out: Structure[] = [], N = 14, R = 20.4, forms: More[] = [{}, turned, { sunk: 0.7 }, halfTurned, { tone: 0.9 }, { mirror: true, sunk: 0.4 }, half];
+  for (let i = 1; i < N; i++) {
+    const a = (i / N) * Math.PI * 2, x = ARENA.x + Math.sin(a) * R, z = ARENA.z + Math.cos(a) * R; out.push({ kind: 'bound', x: ARENA.x + Math.sin(a) * (R - 0.6), z: ARENA.z + Math.cos(a) * (R - 0.6), yaw: a, len: 9.4, h: 9 });
+    if (i === N / 2) continue; const f = forms[(i * 3) % forms.length]; out.push(wall(x, z, a + Math.PI + Math.sin(i * 5.1) * 0.06, 1.55 + 0.1 * Math.sin(i * 2.7), f));
+    if (f.variant) out.push({ kind: 'rubble', x: ARENA.x + Math.sin(a + (f.mirror ? -0.1 : 0.1)) * R, z: ARENA.z + Math.cos(a + (f.mirror ? -0.1 : 0.1)) * R, r: 2.3 });
   }
   for (let i = 0; i < 12; i++) {
-    const a = ((i + 0.5) / 12) * Math.PI * 2;
-    out.push({ kind: 'pillar', x: ARENA.x + Math.sin(a) * 16, z: ARENA.z + Math.cos(a) * 16, r: 0.62, h: 6, broken: [2, 4, 7, 9].includes(i) });
+    const a = ((i + 0.5) / 12) * Math.PI * 2, x = ARENA.x + Math.sin(a) * 16, z = ARENA.z + Math.cos(a) * 16, b = a + 0.17;
+    if ([2, 7, 9].includes(i)) out.push(...broken(x, z, 1.25, ARENA.x + Math.sin(b) * 16.9, ARENA.z + Math.cos(b) * 16.9, a + 1.3)); else out.push(pillar(x, z, 1.25, { lean: i === 4 ? 0.05 : 0, tone: 0.94 + 0.02 * (i % 4) }));
   }
-  out.push({ kind: 'arch', x: 0, z: ARENA.z - 20, yaw: 0, span: 5.4, pier: 1.7, h: 15, thick: 1.8, ruin: 0.1, glow: true });
+  out.push(gate(0, ARENA.z - 20.2, 1.55), { kind: 'glow', x: 0, z: ARENA.z - 21, w: 5.6, h: 7.9 });
   for (const a of [0.62, 2.55, 3.73, 5.66]) out.push({ kind: 'brazier', x: Math.sin(a) * 14.2, z: ARENA.z + Math.cos(a) * 14.2, lit: true });
   return out;
 };
 
 const structures: Structure[] = [
   // --- Ash Road ---
-  { kind: 'arch', x: 0, z: 18, yaw: 0, span: 4.4, pier: 1.6, h: 8.5, thick: 1.6, ruin: 0.5 }, { kind: 'wall', x: -7.5, z: 18, yaw: 0, len: 8, h: 5, thick: 1.4, ruin: 0.55 }, { kind: 'wall', x: 7.5, z: 18, yaw: 0, len: 8, h: 5, thick: 1.4, ruin: 0.6 }, { kind: 'block', x: 0, y: 1, z: 19.6, w: 8, h: 3.4, d: 1.4, yaw: 0 },
-  { kind: 'arch', x: 4.6, z: -29.4, yaw: 0.05, span: 5.6, pier: 1.9, h: 11.5, thick: 1.9, ruin: 0.35 },
-  { kind: 'tree', x: -9.6, z: -2, h: 7.5, r: 0.75 }, { kind: 'pillar', x: -7.4, z: -17.5, r: 0.55, h: 5.2, broken: true }, { kind: 'pillar', x: 11.5, z: -13.5, r: 0.55, h: 5.2, broken: false },
+  wall(-6.4, 17.6, Math.PI + 0.08, 1.25), wall(6.6, 17.9, Math.PI - 0.1, 1.25, half), pillar(-2.3, 17.2, 1.2), ...broken(2.4, 17.3, 1.2, 4.6, 15.2, 0.9), { kind: 'block', x: 0, y: 1, z: 19.6, w: 8, h: 3.4, d: 1.4, yaw: 0 },
+  // The Fallen Gate: the first thing Ade sees, and the way into the village. Two columns with banners frame the walk up to it.
+  gate(4.6, -29.4, 1.25, { yaw: 0.05 }), wall(-7.4, -29.4, 0.12, 1.3, turned), wall(15.2, -30.2, -0.14, 1.15, halfTurned), { kind: 'rubble', x: 12.6, z: -28.6, r: 1.3 },
+  pillar(-1.4, -18.2, 1.35, { yaw: 0.2 }), ...broken(10.6, -18.6, 1.35, 12.6, -16.4, 0.7), { kind: 'brazier', x: 0.9, z: -26.2, lit: true }, { kind: 'brazier', x: 8.6, z: -26, lit: true },
+  // What is left of the field wall, sinking into the bank.
+  wall(-10.6, -8.8, Math.PI / 2 - 0.25, 1.05, { ...half, sunk: 0.5 }), wall(-12.4, 2.2, Math.PI / 2 + 0.12, 1.1, { sunk: 0.9, tone: 0.92 }), wall(-9.4, -22.4, 1.2, 0.95, { ...halfTurned, sunk: 0.35 }), pillar(-9.4, 6.4, 1, { variant: 'stump', sunk: 0.4 }),
+  { kind: 'tree', x: -9.6, z: -2, h: 7.5, r: 0.75 },
   { kind: 'rubble', x: -2, z: 12.6, r: 2.2 }, { kind: 'rubble', x: 2.6, z: 12.4, r: 2.6 },
   { kind: 'stele', x: -3.3, z: 1, yaw: 0.35, h: 3.3, lean: 0.06 }, { kind: 'stele', x: 3.9, z: -2.5, yaw: -0.3, h: 3.0, lean: -0.16 },
   { kind: 'stele', x: -2.1, z: -14, yaw: 0.4, h: 3.4, lean: 0.02 }, { kind: 'stele', x: 7.5, z: -17, yaw: -0.5, h: 2.6, lean: 0.24 },
@@ -42,7 +56,7 @@ const structures: Structure[] = [
   { kind: 'cart', x: 5.0, z: -9.5, yaw: 0.8 }, { kind: 'pots', x: 3.6, z: -8.2, n: 4 },
   { kind: 'spears', x: -0.6, z: -11.2, n: 4 }, { kind: 'spears', x: 7.2, z: -22.5, n: 5 },
   { kind: 'ashfolk', x: 6.0, z: -11.4, yaw: 2.9, pose: 'cower' }, { kind: 'ashfolk', x: 0.4, z: -17.6, yaw: 0.2, pose: 'reach' },
-  { kind: 'banner', x: 0.3, z: -24.5, yaw: 0.1, h: 4.4 }, { kind: 'banner', x: 8.9, z: -24.5, yaw: -0.1, h: 4.4 },
+  { kind: 'banner', x: -0.2, z: -19.2, yaw: 0.15, h: 5 }, { kind: 'banner', x: 9.3, z: -19.8, yaw: -0.15, h: 4.6 },
   { kind: 'rubble', x: -0.6, z: -21, r: 1.1 },
   // --- Village ---
   { kind: 'house', x: -6.8, z: -36, yaw: 1.1, r: 3.1, h: 2.9, ruin: 0.1, roof: 'whole' },
@@ -52,10 +66,9 @@ const structures: Structure[] = [
   { kind: 'stall', x: -6.4, z: -57.6, yaw: 1.45, w: 3.4 }, { kind: 'stall', x: -6.8, z: -62.4, yaw: 1.65, w: 3.6 }, { kind: 'house', x: -12, z: -60, yaw: 1.8, r: 3.0, h: 3.0, ruin: 0.15, roof: 'whole' },
   { kind: 'stall', x: 12.8, z: -61, yaw: -1.5, w: 3.6 }, { kind: 'stall', x: 11.6, z: -66, yaw: -1.2, w: 3.4 },
   { kind: 'drape', x: 3.2, z: -57.8, yaw: 0.08, len: 15.5, h: 5 }, { kind: 'drape', x: 2.6, z: -62.6, yaw: -0.1, len: 16, h: 5.2 }, { kind: 'drape', x: 2.4, z: -67.2, yaw: 0.05, len: 14, h: 4.8 },
-  { kind: 'tower', x: 11.4, z: -30, r: 1.9, h: 11, broken: true }, { kind: 'tower', x: -2.2, z: -29.0, r: 1.9, h: 9, broken: true }, { kind: 'wall', x: -7.2, z: -28.6, yaw: 0, len: 7, h: 5, thick: 1.2, ruin: 0.7 },
-  { kind: 'tower', x: 18.0, z: -57, r: 1.5, h: 8, broken: true },
-  { kind: 'wall', x: 11.4, z: -43.4, yaw: 0.15, len: 5, h: 1.6, thick: 0.5, ruin: 0.8 },
-  { kind: 'wall', x: -2.4, z: -53.8, yaw: 0.5, len: 5, h: 1.5, thick: 0.5, ruin: 0.8 },
+  wall(17.8, -57, -1.5, 1.15, turned), ...broken(-8.6, -53.6, 1.05, -6.6, -52.4, 1.2),
+  wall(12.2, -43.4, 0.15 + Math.PI, 0.72, { ...half, sunk: 0.3 }),
+  wall(-2.6, -53.8, 0.5, 0.7, { ...halfTurned, sunk: 0.35 }),
   { kind: 'tree', x: 4.4, z: -45.5, h: 9.5, r: 1.15 },
   { kind: 'ashfolk', x: 6.6, z: -44.2, yaw: -2.2, pose: 'kneel' }, { kind: 'ashfolk', x: 2.5, z: -44.0, yaw: 2.3, pose: 'kneel' },
   { kind: 'ashfolk', x: 3.4, z: -47.6, yaw: 0.6, pose: 'cower' }, { kind: 'ashfolk', x: 6.3, z: -47.3, yaw: -0.7, pose: 'reach' },
@@ -85,24 +98,28 @@ const structures: Structure[] = [
   { kind: 'arch', x: -11, z: -110, yaw: 1.5708, span: 5.2, pier: 1.3, h: 23, thick: 1.7, ruin: 0.12, y: -15.5 },
   { kind: 'arch', x: 13, z: -94.4, yaw: 1.5708, span: 5.2, pier: 1.3, h: 22, thick: 1.7, ruin: 0.4, y: -15.5 },
   { kind: 'arch', x: 13, z: -110, yaw: 1.5708, span: 5.2, pier: 1.3, h: 23, thick: 1.7, ruin: 0.2, y: -15.5 },
-  { kind: 'pillar', x: -6.2, z: -87.6, r: 0.5, h: 4.4, broken: false }, { kind: 'pillar', x: 6.2, z: -87.6, r: 0.5, h: 4.4, broken: true },
+  pillar(-4.6, -87.2, 0.95), pillar(4.6, -87.2, 0.95, { variant: 'stump' }),
   // --- The Warfield ---
-  { kind: 'banner', x: -8.6, z: -118.5, yaw: 0.3, h: 5.6 }, { kind: 'banner', x: 9.2, z: -118, yaw: -0.25, h: 5 }, { kind: 'banner', x: -12, z: -124.5, yaw: 0.7, h: 6 }, { kind: 'banner', x: 12.6, z: -127.5, yaw: -0.5, h: 5.6 }, { kind: 'banner', x: -10.4, z: -132, yaw: 0.5, h: 5 }, { kind: 'banner', x: 12.4, z: -138, yaw: -0.7, h: 6 }, { kind: 'banner', x: -13.6, z: -139.5, yaw: 0.6, h: 5.6 }, { kind: 'banner', x: -6.8, z: -142.6, yaw: 0.1, h: 6.4 }, { kind: 'banner', x: 6.8, z: -142.6, yaw: -0.1, h: 6.4 }, 
+  { kind: 'banner', x: -8.6, z: -118.5, yaw: 0.3, h: 5.6 }, { kind: 'banner', x: 9.2, z: -118, yaw: -0.25, h: 5 }, { kind: 'banner', x: 13.2, z: -127.5, yaw: -0.6, h: 5.6 }, { kind: 'banner', x: 12.8, z: -137, yaw: -0.8, h: 5.4 }, { kind: 'banner', x: -14.4, z: -138.5, yaw: 0.8, h: 5.4 }, 
   { kind: 'fire', x: -13.6, z: -130, size: 1.4 }, { kind: 'fire', x: 13.8, z: -131, size: 1.2 }, { kind: 'spears', x: 9.4, z: -125.5, n: 8 }, { kind: 'spears', x: -10.8, z: -122, n: 7 }, { kind: 'spears', x: 2.4, z: -140.6, n: 5 }, { kind: 'cart', x: -11.6, z: -127, yaw: 0.5 },
-  { kind: 'tower', x: -13.5, z: -121, r: 1.8, h: 9.5, broken: false }, { kind: 'tower', x: 14.0, z: -123, r: 1.8, h: 6, broken: true },
-  { kind: 'wall', x: -9.5, z: -129, yaw: 1.3, len: 5, h: 2.2, thick: 0.7, ruin: 0.7 }, { kind: 'wall', x: 10.5, z: -133, yaw: -1.2, len: 5, h: 2.4, thick: 0.7, ruin: 0.7 },
+  // The royal courtyard. A paved way runs from the ledge to the gate between columns that once held its roof; walls close it on both sides.
+  wall(-9.4, -117.4, 0.5, 1.15, half), wall(10.6, -117.2, -0.45, 1.1, halfTurned),
+  pillar(-5.8, -119.4, 1.3), pillar(5.8, -119.8, 1.3, { lean: 0.035 }), ...broken(-6.2, -126.2, 1.2, -8.9, -127.6, 1.9), pillar(6.4, -126.6, 1.2), pillar(-6.4, -133.4, 1.2, { lean: -0.03 }), ...broken(6.3, -133.6, 1.2, 8.8, -135.2, 0.35), pillar(-6.1, -139.6, 1.3), pillar(6.1, -139.8, 1.3),
+  wall(-16.6, -122.4, Math.PI / 2 - 0.1, 1.3), wall(-17.2, -130.6, Math.PI / 2 + 0.08, 1.35, { ...halfTurned, tone: 0.92 }), wall(-17, -139, Math.PI / 2, 1.3, { sunk: 0.35 }),
+  wall(16.8, -122.8, -Math.PI / 2 + 0.1, 1.3, turned), wall(17.2, -131.2, -Math.PI / 2 - 0.06, 1.35, { sunk: 0.5, tone: 0.93 }), wall(17, -139.4, -Math.PI / 2, 1.3, half),
+  // A small covered walk against the west wall, down to its last columns.
+  pillar(-12.4, -122.6, 0.95), ...broken(-12.6, -128.6, 0.95, -14.2, -130.2, 0.3), pillar(-12.3, -134.6, 0.95, { lean: 0.06 }),
   { kind: 'ashfolk', x: -4.8, z: -142.8, yaw: 0, pose: 'shield' }, { kind: 'ashfolk', x: -3.4, z: -143.3, yaw: 0.1, pose: 'shield' },
   { kind: 'ashfolk', x: 3.6, z: -143.2, yaw: -0.1, pose: 'shield' }, { kind: 'ashfolk', x: 5.0, z: -142.6, yaw: 0, pose: 'cower' },
   { kind: 'spears', x: 5.6, z: -119.5, n: 6 }, { kind: 'spears', x: -6.5, z: -136, n: 6 }, { kind: 'cart', x: 9, z: -140, yaw: 2.4 },
   { kind: 'corruption', x: 4.5, z: -128, r: 3 }, { kind: 'corruption', x: -11.5, z: -134, r: 2.2 },
-  { kind: 'brazier', x: -4.4, z: -140, lit: true }, { kind: 'brazier', x: 4.4, z: -140, lit: true }, { kind: 'fire', x: 9.2, z: -140.4, size: 0.9 },
+  { kind: 'brazier', x: -4, z: -140.8, lit: true }, { kind: 'brazier', x: 4, z: -140.8, lit: true }, { kind: 'fire', x: 9.2, z: -140.4, size: 0.9 },
   { kind: 'rubble', x: 13, z: -137, r: 2 }, { kind: 'rubble', x: -13.5, z: -126, r: 1.7 },
   // --- Palace wall and processional way ---
-  { kind: 'wall', x: -13.2, z: -146, yaw: 0, len: 21, h: 11, thick: 2.4, ruin: 0.12, crest: true },
-  { kind: 'wall', x: 13.2, z: -146, yaw: 0, len: 21, h: 11, thick: 2.4, ruin: 0.24, crest: true },
-  { kind: 'tower', x: -4.3, z: -145.4, r: 1.7, h: 16.5, broken: false }, { kind: 'tower', x: 4.3, z: -145.4, r: 1.7, h: 16.5, broken: false },
-  { kind: 'wall', x: -5.4, z: -154, yaw: Math.PI / 2, len: 15, h: 10, thick: 1.2, ruin: 0.3, crest: true, y: 5.2 },
-  { kind: 'wall', x: 5.4, z: -154, yaw: Math.PI / 2, len: 15, h: 10, thick: 1.2, ruin: 0.3, crest: true, y: 5.2 },
+  gate(0, -144.6, 1.4), wall(-12, -145.6, 0.05, 1.6), wall(12, -145.8, -0.05, 1.6, turned), wall(-20.8, -144.6, 0.3, 1.5, { sunk: 0.4 }), wall(20.8, -144.8, -0.3, 1.5, { mirror: true, sunk: 0.6 }),
+  wall(-5.9, -151, Math.PI / 2, 1.65, { y: 5.4 }), wall(5.9, -151, -Math.PI / 2, 1.65, { y: 5.4, mirror: true }), wall(-5.9, -158.4, Math.PI / 2, 1.6, { ...halfTurned, y: 8.2 }), wall(5.9, -158.2, -Math.PI / 2, 1.6, { ...half, y: 8.2 }),
+  { kind: 'bound', x: -5, z: -154, yaw: Math.PI / 2, len: 16, h: 14 }, { kind: 'bound', x: 5, z: -154, yaw: Math.PI / 2, len: 16, h: 14 },
+  pillar(-4.4, -161.4, 1.25), pillar(4.4, -161.4, 1.25),
   { kind: 'banner', x: -4.4, z: -151, yaw: Math.PI / 2, h: 5 }, { kind: 'banner', x: 4.4, z: -151, yaw: -Math.PI / 2, h: 5 },
   { kind: 'banner', x: -4.4, z: -157, yaw: Math.PI / 2, h: 5 }, { kind: 'banner', x: 4.4, z: -157, yaw: -Math.PI / 2, h: 5 },
   { kind: 'stairs', x: 0, z: -147.2, w: 9.6, n: 27, run: 0.4 },
@@ -121,7 +138,7 @@ export const FALLEN_HOMELAND: LevelDef = {
   start: 'road',
   structures,
   arena: ARENA,
-  gate: { x: 0, z: -146, width: 5.2, height: 6.4, openTime: 4.6 },
+  gate: { x: 0, z: -145.7, width: 5.2, height: 7.3, openTime: 4.6 },
   checkpoints: [
     { id: 'road', x: 0, z: 8, yaw: Math.PI },
     { id: 'shrine', x: -1.8, z: -82.2, yaw: Math.PI },
@@ -133,7 +150,7 @@ export const FALLEN_HOMELAND: LevelDef = {
     { id: 'village-2', kind: 'soldier', x: 2, z: -63.5, yaw: 0.3, behaviour: 'idle' },
     { id: 'village-3', kind: 'soldier', x: 5.6, z: -65, yaw: -0.3, behaviour: 'idle' },
     { id: 'village-4', kind: 'soldier', x: 4, z: -67.5, yaw: 0, behaviour: 'idle' },
-    { id: 'yard-1', kind: 'soldier', x: -4.5, z: -124, yaw: 0.2, behaviour: 'patrol', patrol: [[-5, -121.5], [5, -122], [4, -126], [-5, -126]] },
+    { id: 'yard-1', kind: 'soldier', x: -3.4, z: -124, yaw: 0.2, behaviour: 'patrol', patrol: [[-3.6, -121.5], [3.8, -122], [3.6, -127], [-3.6, -127]] },
     { id: 'yard-brute', kind: 'brute', x: 1, z: -134, yaw: 0, behaviour: 'idle' },
     { id: 'guardian', kind: 'guardian', x: 0, z: -186.5, yaw: 0, behaviour: 'kneel' },
   ],

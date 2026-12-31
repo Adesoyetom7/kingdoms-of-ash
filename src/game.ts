@@ -1,4 +1,4 @@
-import { Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
+import { HalfFloatType, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { GameAudio } from './audio/audio';
 import { HINTS, LINES, LORE, STORY, type Line } from './config/story';
 import { PLAYER } from './config/tuning';
@@ -27,7 +27,7 @@ export class Game {
   private queue: Line[] = []; private lineT = 0; private lineId = 0;
   private timers: { t: number; f: () => void }[] = [];
   private bars: HTMLDivElement[] = []; private dot: HTMLDivElement | null = null;
-  private fpsT = 0; private fpsN = 0; private openT = 0; private ready = false;
+  private slowT = 0; private advised = false; private fpsT = 0; private fpsN = 0; private openT = 0; private ready = false; private wantRespawn = false;
   private hintsSeen = new Set<string>();
 
   async load(scene: Scene, gl: WebGLRenderer, cam: PerspectiveCamera) {
@@ -47,8 +47,11 @@ export class Game {
     this.rig.title(0); this.stage.update(0.001, 1, cam, gl.domElement.height, 0);
     const hidden: { visible: boolean }[] = [];
     scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    // Same kind of target as the effect chain uses, otherwise three would build a second set of shaders later.
+    const target = new WebGLRenderTarget(64, 36, { type: HalfFloatType });
+    gl.setRenderTarget(target);
     await gl.compileAsync(scene, cam).catch(() => undefined);
-    gl.render(scene, cam);
+    gl.setRenderTarget(target); gl.render(scene, cam); gl.setRenderTarget(null); target.dispose();
     hidden.forEach((o) => { o.visible = false; });
     this.ready = true;
     setUi({ progress: 1, screen: 'title' });
@@ -69,7 +72,7 @@ export class Game {
   pause() { if (ui().screen !== 'playing' || ui().lore || ui().opening >= 0) return; this.input.release(); this.input.enabled = false; this.audio.setPaused(true); setUi({ screen: 'paused' }); }
   resume() { this.input.enabled = true; this.input.capture(); this.audio.setPaused(false); setUi({ screen: 'playing' }); }
   closeLore() { if (!ui().lore) return; this.audio.ui(); setUi({ lore: null }); this.input.enabled = true; this.input.capture(); }
-  respawn() { if (!this.sim.canRespawn) return; this.sim.respawn(); this.rig.snap(this.sim); this.input.yaw = this.sim.hero.yaw; this.input.pitch = 0.12; this.input.enabled = true; this.input.capture(); setUi({ screen: 'playing', boss: null, hurt: 0 }); }
+  respawn() { if (!this.sim.canRespawn) { this.wantRespawn = this.sim.hero.state.name === 'dead'; return; } this.wantRespawn = false; this.sim.respawn(); this.rig.snap(this.sim); this.input.yaw = this.sim.hero.yaw; this.input.pitch = 0.12; this.input.enabled = true; this.input.capture(); setUi({ screen: 'playing', boss: null, hurt: 0 }); }
 
   private after(t: number, f: () => void) { this.timers.push({ t, f }); }
   private say(key: string) { this.queue.push(...LINES[key]); }
@@ -80,7 +83,12 @@ export class Game {
     if (!this.ready) return;
     dt = Math.min(dt, 0.1);
     const { sim, rig, stage } = this, s = ui();
-    this.fpsT += dt; this.fpsN++; if (this.fpsT > 0.5) { setUi({ fps: Math.round(this.fpsN / this.fpsT) }); this.fpsT = 0; this.fpsN = 0; }
+    this.fpsT += dt; this.fpsN++; if (this.fpsT > 0.5) {
+      const fps = this.fpsN / this.fpsT; setUi({ fps: Math.round(fps) });
+      // Never lowers sharpness by itself. It only tells the player where the setting is.
+      this.slowT = fps < 42 && s.screen === 'playing' ? this.slowT + this.fpsT : 0;
+      if (this.slowT > 5 && !this.advised && s.quality === 'high') { this.advised = true; this.toast('Running slowly? Pause and set Graphics to Performance'); }
+      this.fpsT = 0; this.fpsN = 0; }
     this.audio.update(dt);
 
     if (s.screen === 'title') { rig.title(dt); stage.update(dt, 1, cam, viewportH, dt); return; }
@@ -101,6 +109,7 @@ export class Game {
     for (const e of sim.drain()) { this.onEvent(e); stage.onEvent(e); }
     if (this.sim.hero.state.name !== 'dead' && s.screen === 'dead') setUi({ screen: 'playing', hurt: 0 });
 
+    if (this.wantRespawn) this.respawn();
     rig.update(dt, alpha, sim, this.input);
     // Effects and cloth share the game's sense of time, including slow motion.
     stage.update(dt, alpha, cam, viewportH, dt * sim.timeScale);
@@ -181,7 +190,7 @@ export class Game {
       case 'victory': audio.victory(); this.input.release(); this.input.enabled = false; setUi({ screen: 'ended' }); break;
     }
   }
-  private toast(text: string) { setUi({ toast: text }); this.after(3.4, () => { if (ui().toast === text) setUi({ toast: null }); }); }
+  private toast(text: string) { setUi({ toast: text }); this.after(3.3, () => { if (ui().toast === text) setUi({ toast: null }); }); }
   dispose() { this.input?.dispose(); this.sim?.dispose(); }
 }
 export const game = new Game();

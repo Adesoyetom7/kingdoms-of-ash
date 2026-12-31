@@ -8,7 +8,7 @@ export const Keys = ({ text }: { text: string }): ReactNode => text.split(/(\[[^
 
 export function Hud() {
   const s = useUi();
-  if (s.screen === 'loading' || s.screen === 'title' || s.opening >= 0) return null;
+  if (s.screen === 'loading' || s.screen === 'title' || s.screen === 'dead' || s.screen === 'ended' || s.opening >= 0) return null;
   const quiet = s.letterbox || s.screen !== 'playing';
   return (
     <div className="hud">
@@ -21,7 +21,7 @@ export function Hud() {
         <div className="gourds" aria-label={`${s.heals} draughts left`}>{Array.from({ length: PLAYER.heal.charges }, (_, i) => <span key={i} className={i < s.heals ? 'full' : ''} />)}<kbd>F</kbd></div>
       </section>
       <p className={`objective ${quiet ? 'off' : ''}`} key={s.objective}>{s.objective}</p>
-      {s.boss && s.screen === 'playing' && (
+      {s.boss && !s.letterbox && s.screen === 'playing' && (
         <section className="boss" aria-label={s.boss.name}>
           <h2>{s.boss.name}</h2>
           <div className="gauge hp" style={v(s.boss.hp)}><i /><b /></div>

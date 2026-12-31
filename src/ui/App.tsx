@@ -23,14 +23,14 @@ function Loop() {
 const View = memo(function View() {
   const q = useUi((s) => s.quality), high = q === 'high';
   return (
-    <Canvas shadows frameloop={DEV ? 'never' : 'always'} dpr={high ? [1, 1.75] : [0.75, 1]} camera={{ fov: 52, near: 0.1, far: 900 }} gl={{ antialias: false, toneMapping: NoToneMapping, powerPreference: 'high-performance' }}>
+    <Canvas shadows frameloop={DEV ? 'never' : 'always'} dpr={high ? [1, 1.5] : [0.75, 1]} camera={{ fov: 52, near: 0.1, far: 900 }} gl={{ antialias: false, toneMapping: NoToneMapping, powerPreference: 'high-performance' }}>
       <Loop />
-      <EffectComposer multisampling={high ? 4 : 0} frameBufferType={HalfFloatType}>
+      <EffectComposer multisampling={high ? 4 : 2} frameBufferType={HalfFloatType}>
         <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.25} intensity={0.75} radius={0.72} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <Vignette offset={0.22} darkness={0.62} />
 
-        <BrightnessContrast brightness={0.01} contrast={0.13} />
+        <BrightnessContrast brightness={0.02} contrast={0.1} />
         <Noise premultiply opacity={0.16} />
       </EffectComposer>
     </Canvas>

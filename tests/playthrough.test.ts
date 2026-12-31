@@ -34,7 +34,7 @@ describe('full playthrough', () => {
     expect(r.log.falls).toBe(0);
     report('skilled', r);
   });
-  it('a weaker player dies, respawns and still finishes', async () => {
+  it('a less careful player still finishes', async () => {
     const r = await play(0.55, 11, 30);
     report('weaker', r);
     expect(r.sim.progress.victory).toBe(true);

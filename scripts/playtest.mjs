@@ -1,4 +1,4 @@
-// Drives the real game in headless Chromium: node scripts/play.mjs <url> <outDir> <script.json|inline>
+// Drives the real game in headless Chromium: node scripts/playtest.mjs <url> <outDir> <script.json|inline>
 // Each step: {"eval": "js, g is the game"} {"run": seconds, "until": "js condition"} {"shot": "name"}
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';

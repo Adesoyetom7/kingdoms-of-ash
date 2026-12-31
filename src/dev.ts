@@ -8,7 +8,8 @@ export function installDev(state: () => RootState) {
   const draw = () => { const s = state(); s.advance(s.clock.elapsedTime + 1e-4); };
   Object.assign(window, {
     koa: Object.assign(game, {
-      draw,
+      draw, gl: state().gl,
+      tick(dt: number) { const s = state(); game.update(dt, s.camera as never, s.gl.domElement.height); },
       autoplay(skill = 1) { game.bot = new Bot(game.sim, skill); },
       /** Runs the game for some seconds, or until a condition holds, then draws one frame. */
       drawn(seconds: number, until?: () => boolean) {

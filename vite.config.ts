@@ -27,5 +27,5 @@ function inlineEverything(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [react(), ...(mode === 'single' ? [inlineEverything()] : [])],
-  build: { outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 6000, target: 'es2022', modulePreload: false, ...(mode === 'single' ? { rollupOptions: { output: { inlineDynamicImports: true } } } : {}) },
+  build: { outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 6000, target: 'es2022', modulePreload: false, ...(mode === 'single' ? { assetsInlineLimit: 1e7, rollupOptions: { output: { inlineDynamicImports: true } } } : {}) },
 }));

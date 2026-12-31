@@ -35,6 +35,7 @@ export function createGrass(density: number) {
       const z = z0 - r() * 26, w = pathHalfWidth(z), x = centreX(z) + (r() - 0.5) * 2 * (w + 4.5), d = Math.abs(x - centreX(z));
       if (z < RAVINE.near + 3 && z > RAVINE.far - 3) continue;
       if (z < -146 || d < 1.7 + r() * 1.5) continue;
+      if (Math.hypot(terrainHeight(x + 0.4, z) - terrainHeight(x - 0.4, z), terrainHeight(x, z + 0.4) - terrainHeight(x, z - 0.4)) > 0.45) continue;
       const patch = noise2(x * 0.22 + 8, z * 0.22); if (patch < 0.38 + r() * 0.2) continue;
       const s = 0.7 + r() * 0.9;
       list.push(m.compose(new Vector3(x, terrainHeight(x, z) - 0.02, z), q.setFromAxisAngle(up, r() * 6.28), new Vector3(s, s * (0.7 + r() * 0.7), s)).clone());

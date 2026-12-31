@@ -2,9 +2,9 @@
 export const ATMOSPHERE = {
   sunDir: [-0.62, 0.36, -0.7] as const,
   sunColor: 0xffb070, sunIntensity: 4.4,
-  skyFill: 0x8fa0b8, groundFill: 0x6b4a34, fillIntensity: 1.25,
+  skyFill: 0x8fa0b8, groundFill: 0x6b4a34, fillIntensity: 1.75,
   /** Soft light from behind the camera so Ade reads against the glow. */
-  cameraFill: 0xc9b8a8, cameraFillIntensity: 0.55,
+  cameraFill: 0xc9b8a8, cameraFillIntensity: 0.75,
   fog: { near: [0.2, 0.17, 0.165] as const, sun: [0.92, 0.42, 0.16] as const, density: 0.0088, heightFalloff: 0.05, base: 2 },
   exposure: 1.0,
   wind: [1.5, 0.5] as const,

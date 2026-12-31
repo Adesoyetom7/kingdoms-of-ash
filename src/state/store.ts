@@ -27,3 +27,8 @@ export function setUi(p: Partial<UiState>) {
   const s = cur();
   for (const k of Object.keys(p) as (keyof UiState)[]) if (s[k] !== p[k]) { useUi.setState(p); return; }
 }
+
+// Settings are a convenience of this browser only. Storage may be missing or refuse, and the game must not care.
+const KEEP = ['quality', 'volume', 'showFps'] as const;
+try { const d = JSON.parse(localStorage.getItem('koa-settings') ?? '{}'); setUi({ ...(d.quality === 'low' ? { quality: 'low' } : {}), ...(typeof d.volume === 'number' ? { volume: d.volume } : {}), showFps: d.showFps === true }); } catch { /* defaults */ }
+useUi.subscribe((s, p) => { if (KEEP.some((k) => s[k] !== p[k])) try { localStorage.setItem('koa-settings', JSON.stringify({ quality: s.quality, volume: s.volume, showFps: s.showFps })); } catch { /* fine */ } });

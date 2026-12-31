@@ -102,7 +102,7 @@ export function createVista() {
     fog: false, uniforms: { uSun: { value: SUN }, uTime: { value: 0 } },
     vertexShader: 'attribute vec3 aD; varying vec3 vD, vW, vN; void main(){ vD=aD; vN=normal; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec3 vD, vW, vN; uniform vec3 uSun; uniform float uTime; ${SKY_FN}
-      void main(){ vec3 d=normalize(vW-cameraPosition); vec3 haze=koaSky(normalize(vec3(d.x,0.045,d.z)),uSun,uTime);
+      void main(){ vec3 d=normalize(vW-cameraPosition); vec3 haze=koaSky(normalize(vec3(d.x,0.045,d.z)),uSun,uTime)*vec3(0.8,0.78,0.8);
         float lit=max(dot(normalize(vN),uSun),0.0); vec3 body=vec3(0.075,0.058,0.055)+vec3(0.5,0.22,0.09)*lit*0.6;
         float a=clamp(vD.r + 0.42*exp(-max(vW.y,0.0)*0.035),0.0,1.0);
         vec3 c=mix(body,haze,a); c+=vec3(5.0,1.3,0.25)*vD.g*(0.75+0.25*sin(uTime*0.7+vW.y*0.2)); gl_FragColor=vec4(c,1.0); }`,

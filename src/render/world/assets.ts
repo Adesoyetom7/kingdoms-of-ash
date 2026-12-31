@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Frustum, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Sphere, Vector3, type Camera, type WebGLRenderer } from 'three';
+import { ATMOSPHERE } from '../../config/atmosphere';
 import { ASSETS, LYING, type AssetId } from '../../config/environment';
 import { footOf, shapeOf, type Placed } from '../../level/placement';
 import type { LevelDef, StructureOf } from '../../level/types';
@@ -68,6 +69,7 @@ export function single(id: AssetId, variant = 'whole'): Mesh | null { const a = 
 
 /** `near`: pieces this close are always drawn, because their shadow may fall into view. `detail` moves every switch nearer or farther. */
 export const FIELD = { near: 30, far: 190, every: 0.12, sway: 0.08, detail: 1 };
+const SHADED = ATMOSPHERE.shadow.extent * 1.5 + 6;
 interface Copy { matrix: Matrix4; color: Color; ball: Sphere; lod: number[]; at: number }
 
 /**
@@ -75,14 +77,17 @@ interface Copy { matrix: Matrix4; color: Color; ball: Sphere; lod: number[]; at:
  * cannot see are left out. Switching has a little slack so nothing flickers at the edge.
  */
 export class AssetField {
-  readonly group = new Group(); private sets: { copies: Copy[]; meshes: InstancedMesh[] }[] = []; private wait = 0; private seen = new Frustum(); private m = new Matrix4(); private from = new Vector3(1e9, 0, 0); private dir = new Vector3(); private last = new Vector3();
+  readonly group = new Group(); private sets: { copies: Copy[]; meshes: InstancedMesh[]; all: number[]; cast: number[] }[] = []; private wait = 0; private seen = new Frustum(); private m = new Matrix4(); private from = new Vector3(1e9, 0, 0); private dir = new Vector3(); private last = new Vector3();
   constructor(level: LevelDef) {
     const kinds = new Map<string, Placed[]>(); for (const s of level.structures) if (s.kind === 'asset' && hasAsset(s.id)) { const k = `${s.id}/${s.variant ?? 'whole'}/${s.mirror ? 1 : 0}`; kinds.set(k, [...(kinds.get(k) ?? []), s]); }
     for (const [k, list] of kinds) {
       const [id, variant, flip] = k.split('/') as [AssetId, string, string], a = loaded.get(id)!, D = ASSETS[id], geos = a.shapes.get(variant)!.map((g) => (flip === '1' ? mirrored(g) : g));
       const meshes = geos.map((g) => { const im = new InstancedMesh(g, a.material, list.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.setColorAt(0, new Color(1, 1, 1)); this.group.add(im); return im; });
       const copies = list.map((s): Copy => { const matrix = matrixOf(s), S = shapeOf(s), t = s.tone ?? 1; return { matrix, color: new Color(t, t * (0.985 + 0.015 * t), t), ball: new Sphere(new Vector3(0, S.centre, 0).applyMatrix4(matrix), S.radius * s.scale), lod: D.lod.map((d) => d * s.scale), at: 0 }; });
-      this.sets.push({ copies, meshes });
+      // The sun's shadow only covers the ground near the player: copies beyond it sit at the end of the list and are left out of that pass.
+      const all = meshes.map(() => 0), cast = meshes.map(() => 0);
+      meshes.forEach((im, i) => { im.onBeforeShadow = () => { im.count = cast[i]; }; im.onBeforeRender = () => { im.count = all[i]; }; });
+      this.sets.push({ copies, meshes, all, cast });
     }
   }
   /** Lighter meshes sooner on weaker settings. */
@@ -91,12 +96,12 @@ export class AssetField {
     cam.getWorldDirection(this.dir); this.wait -= dt; const p = cam.position;
     if (this.wait > 0 && this.last.dot(this.dir) > 0.995 && this.from.distanceToSquared(p) < 1) return; this.wait = FIELD.every; this.from.copy(p); this.last.copy(this.dir);
     cam.updateMatrixWorld(); this.seen.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const pl of this.seen.planes) pl.constant += 2; // a little early, so a fast turn never shows a gap
-    for (const { copies, meshes } of this.sets) {
-      const n = meshes.map(() => 0);
-      for (const c of copies) {
-        const d = c.ball.center.distanceTo(p) - c.ball.radius * 0.5; if (d > FIELD.far || (d > FIELD.near && !this.seen.intersectsSphere(c.ball))) continue;
+    for (const { copies, meshes, all: n, cast } of this.sets) {
+      n.fill(0); cast.fill(0);
+      for (const inside of [true, false]) for (const c of copies) {
+        const d = c.ball.center.distanceTo(p) - c.ball.radius * 0.5; if ((d < SHADED) !== inside) continue; if (d > FIELD.far || (d > FIELD.near && !this.seen.intersectsSphere(c.ball))) continue;
         let l = 0; while (l < c.lod.length && l < meshes.length - 1 && d > c.lod[l] * FIELD.detail * (c.at > l ? 1 - FIELD.sway : 1 + FIELD.sway)) l++; c.at = l;
-        meshes[l].setMatrixAt(n[l], c.matrix); meshes[l].setColorAt(n[l]++, c.color);
+        meshes[l].setMatrixAt(n[l], c.matrix); meshes[l].setColorAt(n[l]++, c.color); if (inside) cast[l]++;
       }
       meshes.forEach((m, i) => { m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
     }

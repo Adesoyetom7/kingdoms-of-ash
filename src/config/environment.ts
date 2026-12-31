@@ -27,19 +27,19 @@ const pylon = (s: 1 | -1): Proxy[] => [
 ];
 export const ASSETS: Record<AssetId, AssetDef> = {
   royalGate: {
-    url: 'models/private/royal-gate.glb', lod: [26], foot: { hx: 5.6, hz: 1.7 }, standIn: 'arch',
+    url: 'models/private/royal-gate.glb', lod: [20], foot: { hx: 5.6, hz: 1.7 }, standIn: 'arch',
     // Nothing solid between the jambs: the way through is 3.3 m wide and 5 m high, times the scale it is placed at.
     variants: { whole: { solid: [...pylon(-1), ...pylon(1), { x: 0, z: -0.2, from: 5, to: 7.6, hx: 2.3, hz: 0.9 }], radius: 7.5, centre: 4 } },
   },
   ruinedWall: {
-    url: 'models/private/ruined-wall.glb', lod: [13], foot: { hx: 3, hz: 1 }, standIn: 'wall',
+    url: 'models/private/ruined-wall.glb', lod: [9], foot: { hx: 3, hz: 1 }, standIn: 'wall',
     variants: {
       whole: { radius: 3.6, centre: 1.7, solid: [{ x: -2.5, z: -0.36, from: 0, to: 3.4, hx: 0.5, hz: 0.6 }, { x: 2.5, z: -0.36, from: 0, to: 3.4, hx: 0.5, hz: 0.6 }, { x: 0, z: -0.36, from: 0, to: 2.4, hx: 2.1, hz: 0.42 }, { x: 0, z: 0.35, from: 0, to: 0.3, hx: 2.2, hz: 0.35 }] },
       half: { radius: 3.4, centre: 1.7, solid: [{ x: -2.5, z: -0.36, from: 0, to: 3.4, hx: 0.5, hz: 0.6 }, { x: -1.1, z: -0.36, from: 0, to: 2.4, hx: 1, hz: 0.42 }, { x: 0.15, z: -0.36, from: 0, to: 1, hx: 0.4, hz: 0.42 }, { x: -1, z: 0.35, from: 0, to: 0.3, hx: 1.2, hz: 0.35 }] },
     },
   },
   royalPillar: {
-    url: 'models/private/royal-pillar.glb', lod: [12, 30], foot: { hx: 0.8, hz: 0.8 }, standIn: 'pillar',
+    url: 'models/private/royal-pillar.glb', lod: [9, 24], foot: { hx: 0.8, hz: 0.8 }, standIn: 'pillar',
     variants: {
       whole: { radius: 2.8, centre: 2.5, solid: [{ x: 0, z: 0, from: 0, to: 1.2, hx: 0.74 }, { x: 0, z: 0, from: 1.2, to: 5, hx: 0.54 }] },
       stump: { radius: 1.7, centre: 1.2, solid: [{ x: 0, z: 0, from: 0, to: 1.2, hx: 0.74 }, { x: 0, z: 0, from: 1.2, to: 2.5, hx: 0.54 }] },

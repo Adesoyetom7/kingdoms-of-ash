@@ -53,6 +53,8 @@ Ade: Model created with [Meshy](https://www.meshy.ai/) – [CC BY 4.0 License](h
 
 [docs/ASHBOUND.md](docs/ASHBOUND.md) covers the Ashbound Soldier: files, clips, blade and shield, the enemy mind, groups, balance and known limits.
 
+[docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) covers the official gate, wall and pillar: optimising, placing, collision, detail levels and measurements.
+
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) covers the structure, the main systems, the known limits and what to build next.
 

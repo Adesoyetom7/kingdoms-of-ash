@@ -15,7 +15,7 @@ import { heroModel } from './character/native/heroModel';
 import { ashboundModel } from './character/native/ashboundModel';
 import { AshboundView } from './character/native/ashboundView';
 import type { ActorView } from './character/view';
-import { ContactShadows } from './effects/contact';
+import { CONTACT, ContactShadows } from './effects/contact';
 import { createAshfall, createFlames, createSeal, Particles, type Flame } from './effects/particles';
 import { Flares, SlashTrail } from './effects/slash';
 import { createGround, createSky, createVista, createWater, skyEnvironment, SUN } from './world/backdrop';
@@ -164,8 +164,8 @@ export class Stage {
   /** Darkens the ground under a body, and under each of Ade's feet. */
   private ground(a: Actor, v: ActorView) {
     if (a.state.name === 'dead' && v.dissolve > 0.4) return; const on = a.grounded && a.state.name !== 'traverse', y = on ? a.pos.y - 0.03 : this.sim.physics.groundBelow({ x: a.pos.x, y: a.pos.y + 0.3, z: a.pos.z }, 5) ?? a.pos.y - 9, p = v.root.position, r = a.radius;
-    const down = a.state.name === 'dead' || a.state.name === 'knockdown'; this.contact.add(p, y, r * (down ? 2.6 : 1.9), r * (down ? 2.6 : 1.7), a.yaw, 0.6, Math.max(0, a.pos.y - 0.03 - y));
-    if (v.soles && on && dist2D(a.pos, this.sim.hero.pos) < 14) for (const f of v.soles()) this.contact.add(f, f.ground, 0.17, 0.3, a.yaw, 0.88, f.rise);
+    const down = a.state.name === 'dead' || a.state.name === 'knockdown'; this.contact.add(p, y, r * (down ? 2.6 : 1.9), r * (down ? 2.6 : 1.7), a.yaw, CONTACT.body, Math.max(0, a.pos.y - 0.03 - y));
+    if (v.soles && on && dist2D(a.pos, this.sim.hero.pos) < 14) for (const f of v.soles()) this.contact.add(f, f.ground, 0.15, 0.27, a.yaw, CONTACT.sole, f.rise);
   }
 
   update(dt: number, alpha: number, cam: PerspectiveCamera, viewportH: number, gameDt: number) {

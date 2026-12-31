@@ -72,13 +72,13 @@ export function worldMaterial(opts: { ground?: boolean } = {}) {
         vec3 far = texture(uCol, vec3(g * 0.043, 8.0)).rgb;
         vec4 w = vec4(1.0, vSurf.x * 1.7, vSurf.y * 2.2, vSurf.z * 1.8) * (0.35 + vec4(c0.g, c1.g, c2.g * 1.3, c3.g) * 2.2) * vec4(1.0, 0.6 + 0.8 * big, 1.0, 0.5 + big);
         float top = max(max(w.x, w.y), max(w.z, w.w)); w = max(w - top * 0.72, 0.0); w /= w.x + w.y + w.z + w.w;
-        vec3 col = c0 * vec3(0.72, 0.40, 0.235) * w.x + c1 * vec3(0.66, 0.47, 0.22) * w.y + c2 * vec3(0.66, 0.53, 0.40) * w.z + c3 * vec3(0.30, 0.235, 0.20) * w.w;
+        vec3 col = c0 * mix(vec3(0.60, 0.40, 0.27), vec3(0.50, 0.40, 0.31), wide) * w.x + c1 * mix(vec3(0.50, 0.46, 0.26), vec3(0.36, 0.42, 0.20), smoothstep(0.35, 0.7, wide)) * w.y + c2 * mix(vec3(0.64, 0.53, 0.40), vec3(0.54, 0.48, 0.40), big) * w.z + c3 * vec3(0.29, 0.25, 0.23) * w.w;
         vec3 n0 = texture(uNor, vec3(g * 0.3, 6.0)).rgb, n1 = texture(uNor, vec3(g * 0.27, 8.0)).rgb, n4 = texture(uNor, vec3(g * 0.24, 10.0)).rgb;
         vec2 nn = un(n0) * w.x * 1.4 + un(n1) * (w.y + w.w) * 1.3 + un(n4) * w.z * 1.2; gRough = n0.b * w.x + n1.b * (w.y + w.w) + n4.b * w.z * 0.85;
         float steep = smoothstep(0.80, 0.62, wn.y + (big - 0.5) * 0.16); vec3 bw = pow(abs(wn), vec3(5.0)); bw /= bw.x + bw.y + bw.z;
         vec3 rx = texture(uNor, vec3(vWp.zy * 0.15, 9.0)).rgb, rz = texture(uNor, vec3(vWp.xy * 0.15, 9.0)).rgb, ry = texture(uNor, vec3(g * 0.15, 9.0)).rgb;
         vec3 rc = texture(uCol, vec3(vWp.zy * 0.15, 9.0)).rgb * bw.x + texture(uCol, vec3(g * 0.15, 9.0)).rgb * bw.y + texture(uCol, vec3(vWp.xy * 0.15, 9.0)).rgb * bw.z;
-        float strata = 0.72 + 0.5 * n2(vec2(vWp.y * 1.1 + big, 0.5)); rc *= 0.55 + 1.5 * (texture(uCol, vec3(vWp.zy * vec2(0.037, 0.05) + 0.3, 9.0)).g * bw.x + texture(uCol, vec3(vWp.xy * vec2(0.037, 0.05) + 0.3, 9.0)).g * (1.0 - bw.x)); col = mix(col, rc * vec3(0.60, 0.42, 0.29) * strata, steep);
+        float strata = 0.72 + 0.5 * n2(vec2(vWp.y * 1.1 + big, 0.5)); rc *= 0.55 + 1.5 * (texture(uCol, vec3(vWp.zy * vec2(0.037, 0.05) + 0.3, 9.0)).g * bw.x + texture(uCol, vec3(vWp.xy * vec2(0.037, 0.05) + 0.3, 9.0)).g * (1.0 - bw.x)); col = mix(col, rc * mix(vec3(0.52, 0.37, 0.26), vec3(0.42, 0.36, 0.30), wide) * strata, steep);
         diffuseColor.rgb *= col * 1.7 * (0.74 + 0.3 * big + 0.35 * wide) * (0.72 + 0.28 * far.g * 3.1);
         // Ash corruption: glowing cracks that follow a warped cell pattern.
         vec2 q = g * 1.15 + 0.35 * vec2(n2(g * 2.1), n2(g * 2.1 + 9.0)), qi = floor(q), qf = fract(q); float d1 = 9.0, d2 = 9.0;

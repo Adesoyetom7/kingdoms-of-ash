@@ -32,7 +32,7 @@ const View = memo(function View() {
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <Vignette offset={0.22} darkness={0.62} />
 
-        <BrightnessContrast brightness={0.02} contrast={0.1} />
+        <BrightnessContrast brightness={0.02} contrast={0.15} />
         <Noise premultiply opacity={0.16} />
       </EffectComposer>
     </Canvas>

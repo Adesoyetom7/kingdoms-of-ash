@@ -48,8 +48,9 @@ function weathered(src: MeshStandardMaterial) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         float big = an(vAw.xz * 0.5 + vAw.y * 0.35) * 0.6 + an(vAw.xz * 2.1 - vAw.y * 1.3) * 0.4;
         float foot = smoothstep(0.75, 0.0, vAy + (big - 0.5) * 0.7), ledge = smoothstep(0.7, 0.98, vUp + (big - 0.5) * 0.4) * 0.35;
-        diffuseColor.rgb *= 0.86 + 0.28 * big;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.215, 0.150, 0.105) * (0.7 + 0.6 * big), max(foot * 0.55, ledge));
+        diffuseColor.rgb *= 0.86 + 0.28 * big; float grey = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), hot = clamp((diffuseColor.r - diffuseColor.b) * 3.0, 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grey) * vec3(1.12, 1.0, 0.86), 0.26 * hot); // the three were painted a little hotter than the land around them
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.185, 0.150, 0.118) * (0.7 + 0.6 * big), max(foot * 0.55, ledge));
         diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(-0.1, 0.55, vAy));`);
   };
   m.customProgramCacheKey = () => 'koa-asset-1'; return m;

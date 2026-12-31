@@ -94,6 +94,8 @@ export class Simulation {
   freeze(t: number) { this.hitstop = Math.max(this.hitstop, t); }
   slowmo(scale: number, t: number) { if (scale <= this.slow.scale || this.slow.t <= 0) this.slow = { scale, t }; }
   get frozen() { return this.hitstop > 0; }
+  /** Current slow-motion factor, for effects that should share it. */
+  get timeScale() { return this.slow.t > 0 ? this.slow.scale : 1; }
 
   /** Advances by real time. Returns the interpolation factor between the last two steps. */
   advance(dt: number, input: InputFrame): number {

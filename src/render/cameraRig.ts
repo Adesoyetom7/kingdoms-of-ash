@@ -1,0 +1,97 @@
+import { PerspectiveCamera, Vector3 } from 'three';
+import { CAMERA } from '../config/tuning';
+import type { Input } from '../input/input';
+import { terrainHeight } from '../level/terrain';
+import { lockTarget } from '../sim/player';
+import { clamp, lerp, smoothstep, wrap } from '../sim/math';
+import type { Simulation } from '../sim/simulation';
+
+const pivot = new Vector3(), want = new Vector3(), dir = new Vector3(), look = new Vector3(), a = new Vector3(), b = new Vector3();
+
+/** Over-the-shoulder camera: follow, collision, lock-on framing, execution shots, cutscene shots and shake. */
+export class CameraRig {
+  private follow = new Vector3(); private dist: number = CAMERA.distance; private shoulder: number = CAMERA.shoulder; private fov: number = CAMERA.fov;
+  private trauma = 0; private kick = new Vector3(); private t = 0;
+  private lookAt = new Vector3(); private blend = 1; private fromPos = new Vector3(); private fromLook = new Vector3();
+  private mode = ''; private orbit = 0; private exec = 0; private duel = 0;
+  constructor(readonly cam: PerspectiveCamera) {}
+
+  snap(sim: Simulation) { this.follow.set(sim.hero.pos.x, sim.hero.pos.y, sim.hero.pos.z); this.dist = CAMERA.distance; this.blend = 1; this.mode = ''; }
+  shake(v: number) { this.trauma = Math.min(1, Math.max(this.trauma, v)); }
+  punch(x: number, z: number, v: number) { this.kick.set(x * v, 0, z * v); }
+
+  title(dt: number) {
+    this.t += dt; this.orbit += dt * 0.03;
+    const x = 2.2 + Math.sin(this.orbit) * 1.4, z = -29.5 + Math.cos(this.orbit * 0.7) * 1.2;
+    this.cam.position.set(x, terrainHeight(x, z) + 2.3, z); this.cam.lookAt(1.5, 18, -330); this.setFov(46);
+    this.fromPos.copy(this.cam.position); this.mode = 'title';
+  }
+  private setFov(f: number) { if (Math.abs(this.cam.fov - f) > 0.01) { this.cam.fov = f; this.cam.updateProjectionMatrix(); } }
+
+  update(dt: number, alpha: number, sim: Simulation, input: Input) {
+    this.t += dt;
+    const h = sim.hero, cs = sim.cutscene;
+    const hx = lerp(h.prev.x, h.pos.x, alpha), hy = lerp(h.prev.y, h.pos.y, alpha), hz = lerp(h.prev.z, h.pos.z, alpha);
+    const kXZ = 1 - Math.exp(-CAMERA.followLag * dt), kY = 1 - Math.exp(-CAMERA.verticalLag * dt);
+    this.follow.x += (hx - this.follow.x) * kXZ; this.follow.z += (hz - this.follow.z) * kXZ; this.follow.y += (hy - this.follow.y) * kY;
+
+    if (cs) {
+      let t = cs.t, i = 0; const shots = cs.def.shots;
+      while (i < shots.length - 1 && t > shots[i].duration) t -= shots[i++].duration;
+      const s = shots[i], k = smoothstep(0, 1, t / s.duration);
+      a.set(s.from.x, s.from.y, s.from.z); if (s.to) a.lerp(b.set(s.to.x, s.to.y, s.to.z), k);
+      look.set(s.look.x, s.look.y, s.look.z); if (s.lookTo) look.lerp(b.set(s.lookTo.x, s.lookTo.y, s.lookTo.z), k);
+      this.cam.position.copy(a); this.cam.lookAt(look); this.setFov(42); this.lookAt.copy(look); this.mode = `cut-${cs.def.id}`;
+      input.yaw = h.yaw; input.pitch = 0.1; this.applyShake(dt);
+      return;
+    }
+
+    const target = lockTarget(sim), dead = h.state.name === 'dead';
+    if (target && !dead) {
+      const y = Math.atan2(target.pos.x - this.follow.x, target.pos.z - this.follow.z), d = Math.hypot(target.pos.x - this.follow.x, target.pos.z - this.follow.z);
+      // Aim a little inside the target so both fighters stay framed, tighter as they close.
+      const turn = 1 - Math.exp(-CAMERA.lockTurn * dt * clamp(d / 1.6, 0.25, 1));
+      input.yaw += wrap(y - input.yaw) * turn;
+      input.pitch += (CAMERA.lockPitch + clamp((3.2 - d) * 0.04, 0, 0.1) - (target.height > 2.2 ? 0.05 : 0) - input.pitch) * (1 - Math.exp(-4 * dt));
+    }
+    const executing = h.state.name === 'execute';
+    this.exec += ((executing ? 1 : 0) - this.exec) * (1 - Math.exp(-(executing ? 7 : 3.5) * dt));
+    this.duel += ((target && !dead ? 1 : 0) - this.duel) * (1 - Math.exp(-3.5 * dt));
+    const yaw = input.yaw + this.exec * 0.95 + this.duel * (1 - this.exec) * CAMERA.lockAngle, pitch = input.pitch * (1 - this.exec * 0.6) + (dead ? 0.3 : 0);
+    const wantShoulder = (target ? CAMERA.lockShoulder : CAMERA.shoulder) * (1 - this.exec * 0.7);
+    this.shoulder += (wantShoulder - this.shoulder) * (1 - Math.exp(-5 * dt));
+    const foe = target?.height ?? 0;
+    const wantDist = (dead ? 4.6 : target ? CAMERA.lockDistance + clamp(foe - 2, 0, 1) * 0.8 : CAMERA.distance + (sim.player.sprinting ? 0.35 : 0)) - this.exec * 1.0;
+
+    const f = { x: Math.sin(yaw) * Math.cos(pitch), y: -Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) };
+    const rx = -Math.cos(yaw), rz = Math.sin(yaw);
+    pivot.set(this.follow.x, this.follow.y + CAMERA.height - this.exec * 0.35, this.follow.z);
+    // Two sweeps: first out to the shoulder, then back along the view.
+    const side = Math.max(0, sim.physics.sweep(pivot, { x: rx, y: 0, z: rz }, Math.abs(this.shoulder)) - 0.02) ;
+    pivot.x += rx * Math.min(this.shoulder, side); pivot.z += rz * Math.min(this.shoulder, side);
+    const free = Math.max(0.35, sim.physics.sweep(pivot, { x: -f.x, y: -f.y, z: -f.z }, wantDist) - 0.05);
+    this.dist += (Math.min(free, wantDist) - this.dist) * (1 - Math.exp(-(free < this.dist ? CAMERA.collisionIn : CAMERA.collisionOut) * dt));
+    this.dist = Math.min(this.dist, free + 0.12);
+    want.set(pivot.x - f.x * this.dist, pivot.y - f.y * this.dist, pivot.z - f.z * this.dist);
+    dir.set(f.x, f.y, f.z); look.copy(want).addScaledVector(dir, 8);
+
+    if (this.mode.startsWith('cut') || this.mode === 'title') { this.fromPos.copy(this.cam.position); this.fromLook.copy(this.mode === 'title' ? look : this.lookAt); this.blend = this.mode === 'cut-guardian-intro' ? 1 : 0; }
+    this.mode = '';
+    if (this.blend < 1) {
+      this.blend = Math.min(1, this.blend + dt / 1.15); const k = smoothstep(0, 1, this.blend);
+      want.lerpVectors(this.fromPos, want, k); look.lerpVectors(this.fromLook, look, k);
+    }
+    this.cam.position.copy(want); this.cam.lookAt(look);
+    const wf = CAMERA.fov + (sim.player.sprinting ? CAMERA.sprintFov - CAMERA.fov : 0) - this.exec * 7;
+    this.fov += (wf - this.fov) * (1 - Math.exp(-5 * dt)); this.setFov(this.fov);
+    this.applyShake(dt);
+  }
+
+  private applyShake(dt: number) {
+    this.trauma *= Math.exp(-CAMERA.shakeDecay * dt); this.kick.multiplyScalar(Math.exp(-13 * dt));
+    this.cam.position.add(this.kick);
+    if (this.trauma < 0.004) return;
+    const s = this.trauma * 0.05, t = this.t * 47;
+    this.cam.rotateX((Math.sin(t) + Math.sin(t * 1.73)) * 0.5 * s); this.cam.rotateY((Math.sin(t * 1.21 + 2) + Math.sin(t * 2.1)) * 0.5 * s); this.cam.rotateZ(Math.sin(t * 0.9 + 1) * s * 0.7);
+  }
+}

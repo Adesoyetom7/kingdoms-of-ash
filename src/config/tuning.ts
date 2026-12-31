@@ -99,10 +99,12 @@ export const CAMERA = {
   fov: 52,
   sprintFov: 58,
   distance: 3.15,
-  lockDistance: 3.7,
+  lockDistance: 3.9,
   height: 1.52,
   shoulder: 0.58,
-  lockShoulder: 0.72,
+  lockShoulder: 0.85,
+  /** Swings the view across Ade in a duel so the opponent is never hidden behind them (radians). */
+  lockAngle: 0.24,
   minPitch: -0.75,
   maxPitch: 1.05,
   sensitivity: 0.0023,
@@ -114,6 +116,6 @@ export const CAMERA = {
   collisionOut: 3.2,
   collisionRadius: 0.22,
   lockTurn: 7.5,
-  lockPitch: 0.17,
+  lockPitch: 0.2,
   shakeDecay: 7,
 } as const;

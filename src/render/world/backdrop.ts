@@ -80,11 +80,17 @@ export function createVista() {
     n.setAttribute('aD', new BufferAttribute(col, 3)); n.deleteAttribute('uv'); parts.push(n);
   };
   const Z = -330;
-  for (let t = 0; t < 5; t++) add(new BoxGeometry(210 - t * 38, 17, 70 - t * 9), 0, 6 + t * 16, Z, 0.35 + t * 0.03);
+  for (let t = 0; t < 5; t++) {
+    const w = 210 - t * 38, y = 6 + t * 16;
+    add(new CylinderGeometry(w * 0.66, w * 0.71, 17, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.3), 0, y, Z, 0.24 + t * 0.03);
+    // Broken teeth and dark doorways give the terraces their scale.
+    for (let i = 0; i < w / 6; i++) if (r() > 0.25) add(new ConeGeometry(1.7, 4 + r() * 5, 4), -w * 0.47 + i * 5.7, y + 10, Z + w * 0.135, 0.24 + t * 0.03);
+    for (let i = 0; i < w / 14; i++) add(new BoxGeometry(2.4, 7 + r() * 3, 1), -w * 0.44 + i * 12.6 + r() * 3, y - 2, Z + w * 0.145 + 0.6, 0.05, r() > 0.82 ? 0.35 : 0);
+  }
   for (const [x, h, w] of [[-88, 62, 11], [-58, 88, 10], [58, 82, 10], [90, 50, 11], [-26, 116, 9], [27, 74, 9]] as const) {
-    add(new CylinderGeometry(w * 0.45, w, h, 9), x, h / 2, Z + 20, 0.3);
-    if (h !== 74) add(new ConeGeometry(w * 0.5, 15, 9), x, h + 7, Z + 20, 0.3);
-    for (let i = 0; i < 26; i++) { const a = r() * 6.28; add(new BoxGeometry(0.7, 0.7, w * 2.6), x, 12 + r() * (h - 20), Z + 20, 0.27); void a; }
+    add(new CylinderGeometry(w * 0.45, w, h, 9), x, h / 2, Z + 44, 0.17);
+    if (h !== 74) add(new ConeGeometry(w * 0.5, 15, 9), x, h + 7, Z + 44, 0.17);
+    for (let i = 0; i < 26; i++) { const a = r() * 6.28; add(new BoxGeometry(0.7, 0.7, w * 2.6), x, 12 + r() * (h - 20), Z + 44, 0.14); void a; }
   }
   // Broken sun-disc above the high terrace, still burning along the crack.
   for (const s of [-1, 1]) { const g = new CylinderGeometry(24, 24, 5, 30, 1, false, s > 0 ? 0.08 : Math.PI + 0.08, Math.PI - 0.16).rotateX(Math.PI / 2); g.rotateZ(s * -0.07); add(g, s * 1.8, 112, Z, 0.4); }
@@ -98,7 +104,7 @@ export function createVista() {
     fragmentShader: `varying vec3 vD, vW, vN; uniform vec3 uSun; uniform float uTime; ${SKY_FN}
       void main(){ vec3 d=normalize(vW-cameraPosition); vec3 haze=koaSky(normalize(vec3(d.x,0.045,d.z)),uSun,uTime);
         float lit=max(dot(normalize(vN),uSun),0.0); vec3 body=vec3(0.075,0.058,0.055)+vec3(0.5,0.22,0.09)*lit*0.6;
-        float a=clamp(vD.r + 0.4*exp(-max(vW.y,0.0)*0.03),0.0,1.0);
+        float a=clamp(vD.r + 0.42*exp(-max(vW.y,0.0)*0.035),0.0,1.0);
         vec3 c=mix(body,haze,a); c+=vec3(5.0,1.3,0.25)*vD.g*(0.75+0.25*sin(uTime*0.7+vW.y*0.2)); gl_FragColor=vec4(c,1.0); }`,
   });
   const mesh = new Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = -5;

@@ -36,10 +36,11 @@ export function characterMaterial(u: CharacterUniforms, cloth?: CanvasTexture) {
         if (uDissolve > 0.0 && burn < uDissolve) discard;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1,0.09,0.085), smoothstep(0.35,0.0,burn-uDissolve)*step(0.001,uDissolve));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float vein = 1.0 - smoothstep(0.0, 0.045, abs(kNoise(vBind*9.0+3.1)-0.5));
-        vein *= smoothstep(0.42,0.62,kNoise(vBind*4.0+7.7));
+        vec3 vp = vBind*11.0 + kNoise(vBind*30.0)*0.7;
+        float vein = 1.0 - smoothstep(0.0, 0.028, abs(kNoise(vp+3.1)-0.5));
+        vein *= smoothstep(0.5,0.72,kNoise(vBind*5.0+7.7)) * (0.35+0.65*grain);
         ${painted ? 'float hot = step(1.5, vMR.y); totalEmissiveRadiance += uGlowColor * hot * (0.9 + 3.2*uCrack + 3.0*uTell); vein *= 1.0 - step(0.3, vMR.y);' : 'vein = 0.0;'}
-        totalEmissiveRadiance += uGlowColor * vein * uCrack * 2.6;
+        totalEmissiveRadiance += uGlowColor * vein * uCrack * 2.2;
         totalEmissiveRadiance += uTellColor * uTell * 0.3 * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0);
         totalEmissiveRadiance += vec3(1.0,0.72,0.45) * uFlash;
         if (uDissolve > 0.0) totalEmissiveRadiance += vec3(3.4,0.9,0.15) * (1.0 - smoothstep(0.0,0.05,burn-uDissolve));`);

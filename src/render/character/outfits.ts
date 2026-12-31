@@ -45,7 +45,6 @@ function put(geo: BufferGeometry, color: number, t: T = {}, rough = 0.7, metal =
   if (t.s) g.scale(...t.s);
   if (t.r) { g.rotateX(t.r[0]); g.rotateY(t.r[1]); g.rotateZ(t.r[2]); }
   if (t.p) g.translate(...t.p);
-  if (t.s) g.computeVertexNormals();
   return g;
 }
 const metal = (g: BufferGeometry, color: number, t: T = {}) => put(g, color, t, METAL.rough, METAL.metal);
@@ -110,10 +109,11 @@ interface Flesh { skin: number; top: number; trouser: number; boot: number; m: n
 function flesh({ skin, top, trouser, boot, m, topCover, rough = 0.62 }: Flesh): Part[] {
   const out: Part[] = [
     { bone: 'hips', a: [0.05, -0.01, 0], b: [-0.05, -0.01, 0], ra: 0.115 * m, rb: 0.115 * m, color: trouser, rough: 0.9 },
-    { bone: 'spine', a: [0, 0.02, 0], b: [0, 0.2, 0.005], ra: 0.115 * m, rb: 0.125 * m, color: topCover > 0.5 ? top : skin, rough: 0.8, flat: 0.82 },
-    { bone: 'chest', a: [0.065, 0.1, 0.005], b: [-0.065, 0.1, 0.005], ra: 0.135 * m, rb: 0.135 * m, color: top, rough: 0.85, flat: 0.82 },
-    { bone: 'chest', a: [0.13, 0.215, -0.01], b: [-0.13, 0.215, -0.01], ra: 0.072 * m, rb: 0.072 * m, color: topCover > 0.8 ? top : skin, rough },
-    { bone: 'neck', a: [0, -0.03, 0], b: [0, 0.09, 0.012], ra: 0.062 * m, rb: 0.052 * m, color: skin, rough },
+    { bone: 'spine', a: [0.02, 0.02, 0], b: [-0.02, 0.18, 0.005], ra: 0.125 * m, rb: 0.13 * m, color: topCover > 0.5 ? top : skin, rough: 0.8, flat: 0.82 },
+    { bone: 'chest', a: [0.085, 0.13, 0], b: [-0.085, 0.13, 0], ra: 0.122 * m, rb: 0.122 * m, color: top, rough: 0.85, flat: 0.84 },
+    { bone: 'chest', a: [0.04, 0.02, 0], b: [-0.04, 0.02, 0], ra: 0.122 * m, rb: 0.122 * m, color: top, rough: 0.85, flat: 0.8 },
+    { bone: 'chest', a: [0.15, 0.215, -0.01], b: [-0.15, 0.215, -0.01], ra: 0.074 * m, rb: 0.074 * m, color: topCover > 0.8 ? top : skin, rough },
+    { bone: 'neck', a: [0, -0.04, -0.005], b: [0, 0.09, 0.008], ra: 0.074 * m, rb: 0.06 * m, color: skin, rough },
     { bone: 'head', a: [0, 0.12, -0.012], b: [0, 0.145, 0.004], ra: 0.098, rb: 0.094, color: skin, rough, k: 0.02 },
     { bone: 'head', a: [0, 0.05, 0.036], b: [0, 0.032, 0.056], ra: 0.057, rb: 0.04, color: skin, rough, k: 0.03 },
     { bone: 'head', a: [0, 0.118, 0.092], b: [0, 0.082, 0.112], ra: 0.013, rb: 0.02, color: skin, rough, k: 0.014 },
@@ -156,7 +156,7 @@ const belt = (color: number) => join([
 /** Cast bronze war mask: long face, heavy lids, scarification ridges, ember light behind the eyes. */
 function mask(color: number, crest: 'fan' | 'none' | 'crown') {
   const g = [
-    metal(new SphereGeometry(0.112, 18, 14, Math.PI, Math.PI), color, { s: [0.92, 1.28, 0.95], p: [0, 0.088, 0.018] }),
+    metal(new SphereGeometry(0.114, 18, 14, 0, Math.PI), color, { s: [0.92, 1.28, 0.95], p: [0, 0.088, 0.018] }),
     metal(new BoxGeometry(0.018, 0.085, 0.03), color, { p: [0, 0.09, 0.122], r: [-0.12, 0, 0] }),
     metal(new BoxGeometry(0.07, 0.014, 0.022), INK.bronzeDark, { p: [0, 0.015, 0.112] }),
     ...[1, -1].flatMap((x) => [
@@ -176,7 +176,7 @@ function mask(color: number, crest: 'fan' | 'none' | 'crown') {
 }
 /** Ade's locs, tied back and falling to the shoulder blades, with a few bronze cuffs. */
 function locs() {
-  const g = [put(new SphereGeometry(0.104, 16, 12, 0, Math.PI * 2, 0, 1.75), INK.hair, { p: [0, 0.137, -0.016], r: [-0.42, 0, 0], s: [1, 1.03, 1.04] }, 0.95)];
+  const g = [put(new SphereGeometry(0.104, 16, 12, 0, Math.PI * 2, 0, 1.75), INK.hair, { p: [0, 0.14, -0.012], r: [-0.24, 0, 0], s: [1, 1.03, 1.04] }, 0.95)];
   for (let i = 0; i < 22; i++) {
     const a = (i / 21 - 0.5) * 2.5, layer = i % 3, len = 0.17 + ((i * 37) % 10) * 0.011 + layer * 0.03;
     const x = Math.sin(a) * (0.09 - layer * 0.012), z = -Math.cos(a) * 0.085 - 0.02 - layer * 0.012;
@@ -187,10 +187,10 @@ function locs() {
   g.push(metal(new TorusGeometry(0.104, 0.0075, 6, 26).rotateX(Math.PI / 2 - 0.1), INK.gold, { p: [0, 0.162, -0.006] }));
   g.push(metal(new ConeGeometry(0.014, 0.04, 4), INK.gold, { p: [0, 0.188, 0.099], r: [-0.1, 0, 0] }));
   for (const x of [1, -1]) {
-    g.push(put(new SphereGeometry(0.0125, 8, 6), 0xd8cdbd, { p: [x * 0.036, 0.112, 0.085] }, 0.25), put(new SphereGeometry(0.0072, 8, 6), 0x140c08, { p: [x * 0.036, 0.112, 0.0935] }, 0.15));
+    g.push(put(new SphereGeometry(0.0115, 10, 8), 0xb3a797, { p: [x * 0.034, 0.112, 0.0815] }, 0.3), put(new SphereGeometry(0.0072, 8, 6), 0x140c08, { p: [x * 0.034, 0.111, 0.0875] }, 0.15), put(new SphereGeometry(0.0145, 10, 6, 0, Math.PI * 2, 0, 1.35), INK.skinAde, { p: [x * 0.034, 0.1125, 0.081], r: [0.5, 0, 0], s: [1.25, 1, 1] }, 0.6), put(new CapsuleGeometry(0.0042, 0.026, 2, 6), INK.hair, { r: [0, 0, Math.PI / 2 - x * 0.18], p: [x * 0.036, 0.137, 0.094] }, 0.95));
     g.push(put(new SphereGeometry(0.02, 8, 6), INK.skinAde, { p: [x * 0.099, 0.1, -0.005], s: [0.5, 1.3, 0.9] }, 0.6));
   }
-  g.push(put(new SphereGeometry(0.062, 14, 8, 0, Math.PI * 2, 1.45, 1.2), INK.hair, { p: [0, 0.05, 0.042], s: [1.02, 0.95, 0.98] }, 0.95));
+  g.push(put(new SphereGeometry(0.0615, 16, 8, 0, Math.PI * 2, 1.75, 1.2), INK.hair, { p: [0, 0.047, 0.036], s: [1.02, 1.05, 1], r: [-0.32, 0, 0] }, 0.95), put(new CapsuleGeometry(0.0055, 0.03, 2, 6), INK.hair, { r: [0, 0, Math.PI / 2], p: [0, 0.066, 0.1055] }, 0.95));
   return join(g);
 }
 const shards = (n: number, r: number, color: number, y = 0.2) => join(Array.from({ length: n }, (_, i) => {
@@ -202,10 +202,10 @@ export function createOutfit(kind: Kind): Outfit {
   switch (kind) {
     case 'ade': return {
       body: [
-        ...flesh({ skin: INK.skinAde, top: INK.indigo, trouser: 0x2b2522, boot: INK.leather, m: 1, topCover: 0.7 }),
+        ...flesh({ skin: INK.skinAde, top: INK.indigo, trouser: 0x2b2522, boot: INK.leather, m: 1.05, topCover: 0.7 }),
         { bone: 'hips', a: [0.05, -0.08, 0], b: [-0.05, -0.08, 0], ra: 0.128, rb: 0.128, color: INK.indigoDeep, rough: 0.95 },
-        { bone: 'legL', a: [0.005, -0.04, 0], b: [0.01, -0.26, 0], ra: 0.114, rb: 0.112, color: INK.indigoDeep, rough: 0.95 },
-        { bone: 'legR', a: [-0.005, -0.04, 0], b: [-0.01, -0.26, 0], ra: 0.114, rb: 0.112, color: INK.indigoDeep, rough: 0.95 },
+        { bone: 'legL', a: [0.005, -0.04, 0], b: [0.01, -0.26, 0], ra: 0.106, rb: 0.096, color: INK.indigoDeep, rough: 0.95 },
+        { bone: 'legR', a: [-0.005, -0.04, 0], b: [-0.01, -0.26, 0], ra: 0.106, rb: 0.096, color: INK.indigoDeep, rough: 0.95 },
       ],
       rigid: [
         { bone: 'head', geo: locs() },
@@ -261,8 +261,8 @@ export function createOutfit(kind: Kind): Outfit {
     case 'guardian': return {
       body: [
         ...flesh({ skin: INK.skinGuardian, top: 0x3f1a17, trouser: 0x241c1a, boot: 0x241a14, m: 1.06, topCover: 0.9 }),
-        { bone: 'legL', a: [0.01, -0.03, 0], b: [0.02, -0.34, 0], ra: 0.118, rb: 0.125, color: 0x3a1714, rough: 0.95 },
-        { bone: 'legR', a: [-0.01, -0.03, 0], b: [-0.02, -0.34, 0], ra: 0.118, rb: 0.125, color: 0x3a1714, rough: 0.95 },
+        { bone: 'legL', a: [0.01, -0.03, 0], b: [0.02, -0.34, 0], ra: 0.112, rb: 0.106, color: 0x3a1714, rough: 0.95 },
+        { bone: 'legR', a: [-0.01, -0.03, 0], b: [-0.02, -0.34, 0], ra: 0.112, rb: 0.106, color: 0x3a1714, rough: 0.95 },
       ],
       rigid: [
         { bone: 'head', geo: mask(INK.bronze, 'crown') },

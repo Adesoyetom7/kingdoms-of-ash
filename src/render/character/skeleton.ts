@@ -6,7 +6,7 @@ export type BoneName = (typeof BONES)[number];
 export const BONE_INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<BoneName, number>;
 
 /** Proportions in metres for a 1.8 m figure. Larger enemies scale the whole rig. */
-export const DIM = { hipY: 0.96, spine: 0.13, chest: 0.27, neck: 0.29, head: 0.09, shoulderX: 0.185, shoulderY: 0.225, arm: 0.29, fore: 0.27, legX: 0.095, legDrop: 0.03, leg: 0.44, shin: 0.43, ankle: 0.075 };
+export const DIM = { hipY: 0.96, spine: 0.13, chest: 0.27, neck: 0.29, head: 0.09, shoulderX: 0.2, shoulderY: 0.225, arm: 0.29, fore: 0.27, legX: 0.095, legDrop: 0.03, leg: 0.44, shin: 0.43, ankle: 0.075 };
 
 export interface Rig { pos: Vector3[]; quat: Quaternion[] }
 export const newRig = (): Rig => ({ pos: BONES.map(() => new Vector3()), quat: BONES.map(() => new Quaternion()) });
@@ -106,7 +106,7 @@ export function solve(rig: Rig, p: Pose): Rig {
   const spin = p[CH.spin], tumble = p[CH.tumble];
   if (Math.abs(spin) > 1e-4 || Math.abs(tumble) > 1e-4) {
     rootQ.setFromEuler(e.set(tumble, spin, 0, 'YXZ'));
-    pivot.set(0, 0.5, 0);
+    pivot.set(0, 0.42, 0);
     for (let i = 0; i < BONES.length; i++) {
       pos[i].sub(pivot).applyQuaternion(rootQ).add(pivot);
       quat[i].premultiply(pre.copy(rootQ));

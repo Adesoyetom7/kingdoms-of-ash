@@ -10,6 +10,7 @@ const WORLD_GROUP = 0x0001;
 const ACTOR_GROUP = 0x0002;
 const RAIL_GROUP = 0x0004;
 const groups = (member: number, filter: number) => (member << 16) | filter;
+const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 /** Queries that should only see level geometry. */
 const HIT_WORLD = groups(0xffff, WORLD_GROUP);
 /** What a walking character bumps into: level geometry plus the unseen rails. */
@@ -37,7 +38,7 @@ export class Physics {
     this.controller.setSlideEnabled(true);
   }
 
-  private addStatic(s: ColliderDef) {
+  addStatic(s: ColliderDef) {
     const d = s.shape === 'box' ? RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz) : RAPIER.ColliderDesc.cylinder(s.hh, s.r);
     d.setTranslation(s.x, s.y, s.z).setCollisionGroups(groups(s.shape === 'box' && s.rail ? RAIL_GROUP : WORLD_GROUP, 0xffff));
     if (s.shape === 'box') d.setRotation({ x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) });
@@ -47,12 +48,14 @@ export class Physics {
 
   /** Named geometry that moves or toggles: gates, seals. */
   addMover(id: string, s: ColliderDef) { this.movers.set(id, this.addStatic(s)); }
+  /** Told whenever something solid has moved. */
+  moved?: () => void;
   setMover(id: string, y: number, enabled = true) {
     const c = this.movers.get(id);
     if (!c) return;
     const p = c.translation();
     c.setTranslation({ x: p.x, y, z: p.z });
-    c.setEnabled(enabled);
+    c.setEnabled(enabled); this.moved?.();
     this.dirty = true;
   }
 
@@ -103,6 +106,23 @@ export class Physics {
     const hit = this.world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, dir, this.ball, 0, max, false, undefined, HIT_WORLD);
     return hit ? hit.time_of_impact : max;
   }
+
+  /** Is there room for a standing body here? */
+  roomFor(p: Vec3, r: number): boolean {
+    this.sync();
+    return !this.world.intersectionWithShape({ x: p.x, y: p.y + 1.0, z: p.z }, UPRIGHT, this.pillar(r), undefined, WALK);
+  }
+  /** Can a body walk straight from a to b? Nothing in the way, and ground underfoot all along. */
+  clearWalk(a: Vec3, b: Vec3, r: number): boolean {
+    this.sync();
+    const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, len = Math.hypot(d.x, d.z); if (len < 0.05) return true;
+    if (this.world.castShape({ x: a.x, y: a.y + 1.0, z: a.z }, UPRIGHT, d, this.pillar(r), 0, 1, false, undefined, WALK)) return false;
+    for (let s = 0.7; s < len; s += 0.7) { const k = s / len; if (this.groundBelow({ x: a.x + d.x * k, y: a.y + d.y * k + 1.1, z: a.z + d.z * k }, 2.4) === null) return false; }
+    return true;
+  }
+  private pillars = new Map<number, RAPIER.Capsule>();
+  /** Starts above step height, so kerbs and rubble edges do not count as walls. */
+  private pillar(r: number) { let p = this.pillars.get(r); if (!p) this.pillars.set(r, (p = new RAPIER.Capsule(0.5 - r * 0.5, r))); return p; }
 
   lineOfSight(a: Vec3, b: Vec3): boolean {
     this.sync();

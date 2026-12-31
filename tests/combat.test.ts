@@ -63,7 +63,7 @@ describe('player defence', () => {
   it('a timed block parries: posture damage, recoil and a riposte window', async () => {
     const { sim, foe, attack, run, saw } = await duel('soldier');
     attack('soldierSlash'); run(0.55); run(0.2, { pressed: { block: true }, blockHeld: true });
-    expect(saw('parried')).toBe(1); expect(foe.posture).toBe(PLAYER.parry.postureDamage);
+    expect(saw('parried')).toBe(1); expect(foe.posture).toBe(ENEMIES.soldier.parried);
     expect(foe.state.name).toBe('recoil'); expect(sim.player.riposte).toBeGreaterThan(0);
   });
   it('an early tap is only a block, and spamming shrinks the window', async () => {

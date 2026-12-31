@@ -60,7 +60,7 @@ describe('training ground', () => {
     const sim = await Simulation.create(trainingLevel(FALLEN_HOMELAND)), tr = new Training(sim), idle = { moveX: 0, moveZ: 0, sprint: false, walk: false, blockHeld: false, heavyHeld: false, lookYaw: Math.PI, pressed: {} };
     const foe = () => sim.actors.find((a) => a.brain)!, from = { ...foe().pos }; for (let i = 0; i < 180; i++) sim.step(idle);
     expect(Math.hypot(foe().pos.x - from.x, foe().pos.z - from.z)).toBeLessThan(0.05);
-    tr.set({ drill: 'soldierThrust' }); let seen = 0, was = ''; for (let i = 0; i < 900; i++) { sim.step(idle); const s = foe().state; if (s.name === 'attack' && was !== 'attack') { seen++; expect(s.attack!.id).toBe('soldierThrust'); } was = s.name; } expect(seen).toBeGreaterThan(1);
+    tr.set({ drill: 'soldierHeavy' }); let seen = 0, was = ''; for (let i = 0; i < 900; i++) { sim.step(idle); const s = foe().state; if (s.name === 'attack' && was !== 'attack') { seen++; expect(s.attack!.id).toBe('soldierHeavy'); } was = s.name; } expect(seen).toBeGreaterThan(1);
     sim.dispose();
   });
 });

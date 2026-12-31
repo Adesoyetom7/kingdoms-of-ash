@@ -65,7 +65,7 @@ Everything is in `config/weapons.ts`.
 - `sheath` is a place on the back for when drawing and sheathing clips exist. `setDrawn()` already moves the sword.
 - `bladeBase` and `bladeTip` become real attachment points on the sword. Trails, sparks and hit tests all use them.
 - Fingers are closed on the handle, because several clips were performed with an open hand.
-- When no blow is landing, the wrist gives way to keep the blade out of the legs and trunk (`keepClear` in `HeroView.ts`).
+- When no blow is landing, the wrist gives way to keep the blade out of the legs and trunk (`keepClear` in `nativeView.ts`, the body Ade shares with the soldiers).
 
 **Changing the hold.** In the training ground press T, then Sword fitting. Move the sliders, copy the line it prints into `hand`, and run `npm run bake:blade`. The sliders change the picture at once. Hit detection uses the recorded path, so it follows only after the bake.
 
@@ -108,7 +108,7 @@ Not tested: frame rate on a real Mac (all runs used software rendering), the sou
 
 - Sprinting feet still slip slightly, see above.
 - The blade grazes the left thigh for about 2 frames in the forward roll, and the left forearm for 1 frame as the heavy recovers. No other move tested touches the body.
-- Enemies still hit by reach and arc, not by the path of their weapon.
+- The brute and the Guardian still hit by reach and arc. The Ashbound Soldier hits with the path of his real blade (docs/ASHBOUND.md).
 
 ## Known limits of the models
 

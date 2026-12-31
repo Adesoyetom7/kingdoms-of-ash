@@ -12,6 +12,8 @@ export interface AttackSegment extends Segment {
   hit: number; through: number;
   /** Where the clip waits just before the strike, for a blow that can be held back. */
   hold?: number;
+  /** Seconds from that pause to the strike. */
+  snap?: number;
   /** A short piece of another clip shown first, until this many seconds before the strike. */
   lead?: Segment & { until: number };
 }

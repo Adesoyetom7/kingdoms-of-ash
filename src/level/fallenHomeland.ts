@@ -132,6 +132,7 @@ export const FALLEN_HOMELAND: LevelDef = {
     { id: 'village-1', kind: 'soldier', x: 8, z: -50, yaw: 0, behaviour: 'patrol', patrol: [[8.5, -40.5], [9.5, -52], [1.5, -56], [0.5, -49]] },
     { id: 'village-2', kind: 'soldier', x: 2, z: -63.5, yaw: 0.3, behaviour: 'idle' },
     { id: 'village-3', kind: 'soldier', x: 5.6, z: -65, yaw: -0.3, behaviour: 'idle' },
+    { id: 'village-4', kind: 'soldier', x: 4, z: -67.5, yaw: 0, behaviour: 'idle' },
     { id: 'yard-1', kind: 'soldier', x: -4.5, z: -124, yaw: 0.2, behaviour: 'patrol', patrol: [[-5, -121.5], [5, -122], [4, -126], [-5, -126]] },
     { id: 'yard-brute', kind: 'brute', x: 1, z: -134, yaw: 0, behaviour: 'idle' },
     { id: 'guardian', kind: 'guardian', x: 0, z: -186.5, yaw: 0, behaviour: 'kneel' },

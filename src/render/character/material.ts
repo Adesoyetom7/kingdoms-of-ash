@@ -25,7 +25,7 @@ export function adoptMaterial(src: MeshStandardMaterial, u: CharacterUniforms, g
     Object.assign(s.uniforms, u, { uGlow: glow });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
     s.fragmentShader = `#define FILL ${fill.toFixed(3)}\n` + s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vBind;\nuniform float uFlash,uDissolve,uTell,uGlow; uniform vec3 uTellColor;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vBind;\nuniform float uFlash,uDissolve,uTell,uGlow; uniform vec3 uTellColor,uGlowColor;\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float burn = uDissolve > 0.0 ? kNoise(vBind*13.0)*0.65 + kNoise(vBind*41.0)*0.35 : 1.0;
         if (burn < uDissolve) discard;
@@ -36,7 +36,7 @@ export function adoptMaterial(src: MeshStandardMaterial, u: CharacterUniforms, g
         { float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0); totalEmissiveRadiance += diffuseColor.rgb * vec3(0.30,0.27,0.27) * FILL + (0.25 + diffuseColor.rgb) * vec3(0.34,0.24,0.20) * FILL * rim * (0.6 + 0.4 * normal.y); }
         totalEmissiveRadiance += uTellColor * uTell * 0.3 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
         totalEmissiveRadiance += diffuseColor.rgb * vec3(4.0,2.4,1.4) * uFlash + vec3(0.35,0.2,0.1) * uFlash;
-        if (uDissolve > 0.0) totalEmissiveRadiance += vec3(3.4,0.9,0.15) * (1.0 - smoothstep(0.0,0.05,burn-uDissolve));`);
+        if (uDissolve > 0.0) totalEmissiveRadiance += uGlowColor * 3.4 * (1.0 - smoothstep(0.0,0.05,burn-uDissolve));`);
   };
   m.customProgramCacheKey = () => `koa-glb-${fill}`;
   return m;

@@ -1,17 +1,19 @@
 // Records the path of the sword's edge through every attack, so hits can be tested against it without a browser:
-// node scripts/bake-blade.mjs [ade.glb]. Writes src/config/heroBlade.json (positions of the edge only, nothing from the model).
+// node scripts/bake-blade.mjs. Writes src/config/heroBlade.json and ashboundBlade.json (positions of the edge only, nothing from the models).
 import { writeFileSync } from 'node:fs';
 import { Matrix4, Object3D, Quaternion, Euler, Vector3 } from 'three';
+import { ASHBOUND, ASHBOUND_ATTACKS } from '../src/config/ashbound.ts';
 import { ATTACK_CLIPS, HERO } from '../src/config/heroMotion.ts';
 import { WEAPONS, edgeOf } from '../src/config/weapons.ts';
 import { loadRig, plain } from './rig.mjs';
 
-const rig = await loadRig(process.argv[2] ?? 'public/models/private/ade-exile.glb'), w = WEAPONS.oathkeeper, k = HERO.height / HERO.modelHeight, FPS = 60, out = {};
+async function bake(model, clips, w, file) {
+const rig = await loadRig(`public/${model.url}`), k = model.height / model.modelHeight, FPS = 60, out = {};
 const z = new Vector3(...w.hand.blade).normalize(), y = new Vector3(...w.hand.flat), x = new Vector3().crossVectors(y, z).normalize(); y.crossVectors(z, x);
 const s = new Object3D(); s.position.set(...w.hand.position); s.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z)).multiply(new Quaternion().setFromEuler(new Euler(...(w.hand.turn ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180)))); s.scale.setScalar(w.hand.scale ?? 1);
 rig.get(plain(w.hand.bone)).add(s);
 const sigma = 0.12 * FPS, R = Math.round(0.28 * FPS);
-for (const [id, c] of Object.entries(ATTACK_CLIPS)) {
+for (const [id, c] of Object.entries(clips)) {
   const D = rig.clips[c.clip].duration, N = Math.floor(D * FPS), hips = [];
   for (let i = 0; i <= N; i++) { rig.pose(c.clip, i / FPS); hips.push(rig.at('mixamorigHips')); }
   const root = (i) => { let a = 0, b = 0, n = 0; for (let d = -R; d <= R; d++) { const h = hips[Math.max(0, Math.min(N, i + d))], g = Math.exp(-(d * d) / (2 * sigma * sigma)); a += h.x * g; b += h.z * g; n += g; } return [a / n, b / n]; };
@@ -22,4 +24,7 @@ for (const [id, c] of Object.entries(ATTACK_CLIPS)) {
   let far = 0; for (let i = Math.floor(c.hit * FPS); i <= c.through * FPS; i++) far = Math.max(far, p[(i - i0) * 6 + 5]);
   console.log(id.padEnd(12), c.clip.padEnd(24), `reach ahead ${far.toFixed(2)} m`);
 }
-writeFileSync(new URL('../src/config/heroBlade.json', import.meta.url), JSON.stringify(out));
+writeFileSync(new URL(`../src/config/${file}`, import.meta.url), JSON.stringify(out));
+}
+await bake(HERO, ATTACK_CLIPS, WEAPONS.oathkeeper, 'heroBlade.json');
+await bake(ASHBOUND, ASHBOUND_ATTACKS, WEAPONS.ashboundBlade, 'ashboundBlade.json');

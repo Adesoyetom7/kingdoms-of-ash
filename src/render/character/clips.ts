@@ -101,7 +101,7 @@ const cutRL = slashRL(G, 1), cutLR = slashLR(G, 1);
 export const ATTACK_CLIPS: Record<string, Clip> = {
   light1: slashRL(A), light2: slashLR(A), light3: thrust(A), light4: overhead(A),
   heavy: overhead(A, 1.35), heavyBranch: spinCut(A), lunge: thrust(A, 1.1),
-  soldierSlash: slashRL(S, 1.3), soldierDouble: slashRL(S, 1.15), soldierDouble2: slashLR(S, 1.2), soldierThrust: thrust(S, 1.2),
+  soldierSlash: slashRL(S, 1.3), soldierDouble: slashRL(S, 1.15), soldierDouble2: slashLR(S, 1.2), soldierHeavy: slashRL(S, 1.5), soldierAnswer: slashRL(S, 1.2), soldierTriple: slashRL(S, 1.15), soldierTriple2: slashLR(S, 1.2), soldierTriple3: slashRL(S, 1.35),
   bruteSweep: slashRL(B, 1.45), bruteBackhand: slashLR(B, 1.3), bruteSlam: slam(B),
   eliteCut1: cutRL, eliteCut2: from(cutLR, cutRL), eliteCut3: overhead(G, 1.2),
   eliteDelay: slashRL(G, 1.5), eliteThrust: thrust(G, 1.5), eliteCounter: slashLR(G, 1.1),

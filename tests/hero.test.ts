@@ -38,6 +38,7 @@ describe('blade against body', () => {
   it('strikes two foes in one wide cut, once each', async () => {
     const at = (id: string, x: number) => ({ id, kind: 'soldier' as const, x, z: 0, yaw: 0, behaviour: 'idle' as const });
     const sim = await Simulation.create({ ...FALLEN_HOMELAND, spawns: [at('a', -0.55), at('b', 0.55)], triggers: [], structures: [] });
+    for (const e of sim.actors) if (e.brain) e.brain.shieldRest = 1e9;
     const h = sim.hero; h.pos = { x: 0, y: 0.3, z: 1.35 }; h.yaw = Math.PI; sim.physics.place(h); sim.step(emptyInput());
     const a = ATTACKS.heavyBranch; setState(h, 'attack', a.windup + a.active + a.recovery, { attack: a, charge: 0 });
     const hit: number[] = []; for (let i = 0; i < 70; i++) { sim.step(emptyInput()); for (const e of sim.drain()) if (e.type === 'hit') hit.push(e.target); }
@@ -48,12 +49,12 @@ describe('blade against body', () => {
 describe('answers', () => {
   it('a parry opens a riposte, and it flows on into the chain', async () => {
     const { sim, attack, run, events } = await duel('soldier');
-    attack('soldierSlash'); run(0.55); run(0.2, { pressed: { block: true }, blockHeld: true }); run(0.5, { pressed: { light: true } }); run(0.5, { pressed: { light: true } });
+    attack('soldierSlash'); run(0.6); run(0.2, { pressed: { block: true }, blockHeld: true }); run(0.6, { pressed: { light: true } }); run(0.5, { pressed: { light: true } });
     expect(events.flatMap((e) => (e.type === 'swing' && e.actor === sim.hero.id ? [e.attack] : []))).toEqual(['riposte', 'light3']);
   });
   it('a perfect dodge slows the enemy, not Ade, and opens the counter', async () => {
     const { sim, foe, attack, run, saw, events } = await duel('soldier', 1.5);
-    attack('soldierSlash'); run(0.5); run(0.22, { pressed: { dodge: true }, moveX: 1 });
+    attack('soldierSlash'); run(0.58); run(0.22, { pressed: { dodge: true }, moveX: 1 });
     expect(saw('perfectDodge')).toBe(1); expect(sim.clock.world).toBeLessThan(0.3); expect(sim.timeScale).toBe(1);
     const t = foe.state.t, s = sim.hero.state.t; run(0.1); expect(foe.state.t - t).toBeLessThan(0.04); expect(sim.hero.state.t - s).toBeCloseTo(0.1, 2);
     run(0.1, { pressed: { light: true } }); run(0.3); expect(events.some((e) => e.type === 'swing' && e.attack === 'counter')).toBe(true);
@@ -61,7 +62,7 @@ describe('answers', () => {
   });
   it('slow motion cannot be chained, but the dodge still counts', async () => {
     const { sim, foe, attack, run, events } = await duel('soldier', 1.5);
-    for (let i = 0; i < 2; i++) { setState(sim.hero, 'move'); sim.player.stamina = 100; foe.pos = { ...sim.hero.pos, z: sim.hero.pos.z - 1.5 }; foe.yaw = 0; sim.physics.place(foe); attack('soldierSlash'); run(0.5); run(0.22, { pressed: { dodge: true }, moveX: 1 }); run(1.1); }
+    for (let i = 0; i < 2; i++) { setState(sim.hero, 'move'); sim.player.stamina = 100; foe.pos = { ...sim.hero.pos, z: sim.hero.pos.z - 1.5 }; foe.yaw = 0; sim.physics.place(foe); attack('soldierSlash'); run(0.58); run(0.22, { pressed: { dodge: true }, moveX: 1 }); run(1.1); }
     expect(events.flatMap((e) => (e.type === 'perfectDodge' ? [e.slowed] : []))).toEqual([true, false]);
   });
   it('time returns to normal on death and on return', async () => {

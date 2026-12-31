@@ -1,5 +1,5 @@
 /**
- * Weapons are separate models that hang from a bone; none is ever part of Ade's mesh. Everything about how one is held,
+ * Weapons and shields are separate models that hang from a bone; none is ever part of a body's mesh. Everything about how one is held,
  * where it cuts and how it glows is here. The training ground has sliders for `hand` that print the values to paste back.
  * No imports, so Node tools can read it. After changing `points` or `hand`, run `npm run bake:blade`.
  */
@@ -31,7 +31,11 @@ export interface WeaponSpec {
 }
 const hand: Omit<SocketSpec, 'position'> = { bone: 'mixamorig:RightHand', blade: [0.72, 0.1, -0.68], flat: [0, -1, 0] };
 const back: SocketSpec = { bone: 'mixamorig:Spine2', position: [-0.16, 0.24, -0.2], blade: [0.5, -0.86, 0], flat: [0, 0, -1] };
-export type WeaponId = 'oathkeeper' | 'temporary';
+export type WeaponId = 'oathkeeper' | 'temporary' | 'ashboundBlade' | 'fallenSunShield';
+/** What Ade can hold. Loaded with Ade; the rest load with the soldiers. */
+export const HERO_WEAPONS: WeaponId[] = ['oathkeeper', 'temporary'];
+/** The soldiers' shield hangs from the forearm, not the fist, so it follows the arm that braces it. */
+const forearm: SocketSpec = { bone: 'mixamorig:LeftForeArm', position: [0, 0.17, -0.06], blade: [0, 0, -1], flat: [0, 1, 0] };
 export const WEAPONS: Record<WeaponId, WeaponSpec> = {
   /** The official sword: 0.95 m, modelled around its own middle with the tip downward. */
   oathkeeper: {
@@ -45,6 +49,20 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     points: { grip: [0, 0, 0], bladeBase: [0, 0, 0.2], bladeTip: [0, 0, 0.97], flat: [0, 1, 0] },
     hand: { ...hand, position: [0.022, 0.098, 0.024] }, sheath: back,
     thickness: 0.15, reach: 0.3, glow: { rest: 0.9, heavy: 1.3, focus: 1.7, awake: 3.2 },
+  },
+  /** The soldiers' sword: 0.85 m, modelled like Oathkeeper around its own middle with the tip downward. */
+  ashboundBlade: {
+    url: 'models/private/ashbound-blade.glb', name: 'Ashbound Blade',
+    points: { grip: [0, 0.295, 0], bladeBase: [0, 0.12, 0], bladeTip: [0, -0.425, 0], flat: [0, 0, 1] },
+    hand: { ...hand, position: [0.022, 0.098, 0.024] }, sheath: back,
+    thickness: 0.12, reach: 0.22, glow: { rest: 1.1, heavy: 2.6, focus: 1.1, awake: 1.1 },
+  },
+  /** For a shield, `blade` is the way its face looks and `flat` is its upper edge. `grip` is where the arm lies against its back. */
+  fallenSunShield: {
+    url: 'models/private/fallen-sun-shield.glb', name: 'Fallen Sun Shield',
+    points: { grip: [0, 0, -0.052], bladeBase: [0, 0, -0.052], bladeTip: [0, 0, 0.052], flat: [0, 1, 0] },
+    hand: forearm, sheath: back,
+    thickness: 0, reach: 0, glow: { rest: 0.9, heavy: 1.6, focus: 0.9, awake: 0.9 },
   },
 };
 /** Start and end of the edge, measured from the middle of the handle. */

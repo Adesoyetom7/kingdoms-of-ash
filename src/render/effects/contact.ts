@@ -1,6 +1,6 @@
 import { CircleGeometry, CustomBlending, InstancedMesh, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type Vector3 } from 'three';
 
-const MAX = 28, m = new Matrix4();
+const MAX = 48, m = new Matrix4();
 /** Soft darkening where a body meets the ground. The sun's shadow is lost in shade and dusk; this is what keeps feet planted there. */
 export class ContactShadows {
   readonly mesh: InstancedMesh; private n = 0;

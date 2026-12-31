@@ -26,6 +26,8 @@ export const IMPACT = {
   hurt:         { shake: 0.42, push: 0.1, sparks: 8, speed: 5, dust: 6, flash: 0.26, rattle: 0.035, jolt: 0.7 },
   hurtHeavy:    { shake: 0.8, push: 0.16, zoom: -2, sparks: 14, speed: 7, dust: 12, debris: 10, flash: 0.5, rattle: 0.07, jolt: 1.1 },
   block:        { shake: 0.28, push: 0.05, sparks: 18, speed: 7, flare: 0.6, jolt: 0.5 },
+  /** Ade's blade stopped by a soldier's shield: it rings, and it plainly did not cut. */
+  shield:       { shake: 0.24, push: 0.04, sparks: 26, speed: 8, dust: 4, flare: 0.55, rattle: 0.035, jolt: 0.55 },
   parry:        { shake: 0.46, push: 0.05, zoom: 3, sparks: 80, speed: 14, flare: 1.05, jolt: 0.6 },
   guardBreak:   { shake: 0.7, push: 0.12, zoom: -3, sparks: 30, speed: 8, flare: 1, jolt: 1.2 },
   postureBreak: { shake: 0.55, zoom: 2.4, sparks: 56, speed: 10, debris: 14, flare: 1.1, flash: 0.6 },

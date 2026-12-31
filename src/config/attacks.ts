@@ -30,6 +30,8 @@ export interface AttackDef {
   chain?: string;
   /** If false, being parried does not end the chain. */
   parryRecoil?: boolean;
+  /** Throws an ordinary foe to the ground if its posture holds. */
+  topples?: boolean;
   /** Ground shock centred ahead of the attacker: damages all round, visual only on the ground. */
   shock?: boolean;
 }
@@ -55,14 +57,19 @@ const list: AttackDef[] = [
 
   // ---- Ade: answers. Opened by a parry, a perfect dodge, and a heavy held to the full. ----
   def({ id: 'riposte', windup: 0.15, active: 0.1, recovery: 0.42, damage: 22, posture: 22, stamina: 5, lunge: 1.0, comboAt: 0.12, hitstop: 0.12, knockback: 3, reaction: 'heavy' }),
-  def({ id: 'counter', windup: 0.3, active: 0.1, recovery: 0.42, damage: 24, posture: 26, stamina: 0, lunge: 2.2, comboAt: 0.12, hitstop: 0.13, knockback: 3, reaction: 'heavy' }),
-  def({ id: 'judgment', windup: 0.42, active: 0.1, recovery: 0.82, damage: 50, posture: 62, stamina: 14, lunge: 2.4, range: 2.6, arc: 1.2, comboAt: 0.46, hitstop: 0.17, knockback: 6, reaction: 'knockdown', shock: true }),
+  def({ topples: true, id: 'counter', windup: 0.3, active: 0.1, recovery: 0.42, damage: 24, posture: 26, stamina: 0, lunge: 2.2, comboAt: 0.12, hitstop: 0.13, knockback: 3, reaction: 'heavy' }),
+  def({ topples: true, id: 'judgment', windup: 0.42, active: 0.1, recovery: 0.82, damage: 50, posture: 62, stamina: 14, lunge: 2.4, range: 2.6, arc: 1.2, comboAt: 0.46, hitstop: 0.17, knockback: 6, reaction: 'knockdown', shock: true }),
 
-  // ---- Ashbound Soldier: honest, evenly timed cuts. Teaches block, then parry. ----
-  def({ id: 'soldierSlash', windup: 0.62, active: 0.12, recovery: 0.75, damage: 14, posture: 0, lunge: 1.2, range: 2.25 }),
-  def({ id: 'soldierDouble', windup: 0.6, active: 0.12, recovery: 0.22, damage: 12, posture: 0, lunge: 1.0, range: 2.25, chain: 'soldierDouble2' }),
-  def({ id: 'soldierDouble2', windup: 0.36, active: 0.12, recovery: 0.85, damage: 14, posture: 0, lunge: 1.0, range: 2.25 }),
-  def({ id: 'soldierThrust', windup: 0.78, active: 0.14, recovery: 0.9, damage: 18, posture: 0, lunge: 2.4, range: 2.4, arc: 0.4, reaction: 'heavy', guardDamage: 26 }),
+  // ---- Ashbound Soldier: honest cuts that wait, wound back, before they come. Every string ends in an opening. ----
+  // `range` and `arc` only decide near misses here. Whether steel meets Ade is decided by the blade's recorded path.
+  def({ id: 'soldierSlash', windup: 0.66, active: 0.12, recovery: 0.85, damage: 8, posture: 0, lunge: 1.5, range: 2.2 }),
+  def({ id: 'soldierHeavy', windup: 1.0, active: 0.13, recovery: 1.2, damage: 14, posture: 0, lunge: 1.8, range: 2.3, reaction: 'heavy', guardDamage: 32, knockback: 3.4, hitstop: 0.09, track: 0.7 }),
+  def({ id: 'soldierDouble', windup: 0.64, active: 0.12, recovery: 0.16, damage: 8, posture: 0, lunge: 1.3, range: 2.2, chain: 'soldierDouble2' }),
+  def({ id: 'soldierDouble2', windup: 0.42, active: 0.12, recovery: 0.95, damage: 8, posture: 0, lunge: 1.0, range: 2.2 }),
+  def({ id: 'soldierTriple', windup: 0.64, active: 0.12, recovery: 0.16, damage: 8, posture: 0, lunge: 1.3, range: 2.2, chain: 'soldierTriple2' }),
+  def({ id: 'soldierTriple2', windup: 0.42, active: 0.12, recovery: 0.16, damage: 8, posture: 0, lunge: 0.9, range: 2.2, chain: 'soldierTriple3' }),
+  def({ id: 'soldierTriple3', windup: 0.56, active: 0.13, recovery: 1.25, damage: 10, posture: 0, lunge: 1.2, range: 2.2, guardDamage: 24, knockback: 2.6 }),
+  def({ id: 'soldierAnswer', windup: 0.52, active: 0.12, recovery: 0.8, damage: 8, posture: 0, lunge: 1.4, range: 2.2 }),
 
   // ---- Corrupted Brute: long tells, long reach, punishing if ignored. Heavy guard damage. ----
   def({ id: 'bruteSweep', windup: 0.95, active: 0.2, recovery: 1.05, damage: 26, posture: 0, lunge: 1.1, range: 3.1, arc: 1.45, knockback: 5, reaction: 'heavy', guardDamage: 42, hitstop: 0.1, track: 0.6 }),

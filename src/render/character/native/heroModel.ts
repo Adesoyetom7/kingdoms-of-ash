@@ -1,6 +1,6 @@
 import { Group, type AnimationClip, type Mesh, type MeshStandardMaterial, type Object3D, type WebGLRenderer } from 'three';
 import { HERO } from '../../../config/heroMotion';
-import { WEAPONS, type WeaponId } from '../../../config/weapons';
+import { HERO_WEAPONS, WEAPONS, type WeaponId } from '../../../config/weapons';
 import { gltf } from '../glb/gltf';
 import { ClipBank } from './clipBank';
 
@@ -9,7 +9,12 @@ let model: HeroModel | null = null, pending: Promise<HeroModel | null> | null = 
 export const heroModel = () => model;
 
 /** A missing file can come back as a web page instead of an error, so the first bytes are checked too. */
-async function fetchGlb(url: string) { const r = await fetch(url).catch(() => null), d = r?.ok ? await r.arrayBuffer() : null; return d && d.byteLength > 1000 && new DataView(d).getUint32(0, true) === 0x46546c67 ? d : null; }
+export async function fetchGlb(url: string) { const r = await fetch(url).catch(() => null), d = r?.ok ? await r.arrayBuffer() : null; return d && d.byteLength > 1000 && new DataView(d).getUint32(0, true) === 0x46546c67 ? d : null; }
+/** Keeps textures clear at a slant. */
+export function sharpen(gl: WebGLRenderer | null, ...roots: Object3D[]) {
+  const aniso = gl ? Math.min(8, gl.capabilities.getMaxAnisotropy()) : 4;
+  for (const o of roots) o.traverse((m) => { const mat = (m as Mesh).material as MeshStandardMaterial | undefined; if (mat) for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) if (t) t.anisotropy = aniso; });
+}
 /** The weapon to show for an id: its own model, or its stand-in when the file is not here. */
 export const weaponFor = (m: HeroModel, id: WeaponId): WeaponId => (m.weapons.has(id) ? id : WEAPONS[id].standIn ?? id);
 
@@ -21,9 +26,8 @@ export function loadHero(gl: WebGLRenderer | null): Promise<HeroModel | null> {
   return (pending ??= (async () => {
     const data = await fetchGlb(HERO.url); if (!data) return null;
     const loader = gltf(), g = await loader.parseAsync(data, ''), weapons = new Map<WeaponId, Object3D>();
-    const aniso = gl ? Math.min(8, gl.capabilities.getMaxAnisotropy()) : 4;
-    await Promise.all((Object.keys(WEAPONS) as WeaponId[]).map(async (id) => { const d = await fetchGlb(WEAPONS[id].url); if (d) weapons.set(id, (await loader.parseAsync(d, '')).scene); }));
-    for (const o of [g.scene, ...weapons.values()]) o.traverse((m) => { const mat = (m as Mesh).material as MeshStandardMaterial | undefined; if (mat) for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) if (t) t.anisotropy = aniso; });
+    await Promise.all(HERO_WEAPONS.map(async (id) => { const d = await fetchGlb(WEAPONS[id].url); if (d) weapons.set(id, (await loader.parseAsync(d, '')).scene); }));
+    sharpen(gl, g.scene, ...weapons.values());
     const scene = new Group(); scene.add(g.scene); scene.updateMatrixWorld(true);
     return (model = { scene, bank: new ClipBank(scene, g.animations as AnimationClip[]), weapons });
   })().catch((e) => { console.error('Could not load the official Ade; using the older body instead.', e); return null; }));

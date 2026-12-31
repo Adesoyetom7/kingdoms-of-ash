@@ -1,3 +1,5 @@
+import type { WeaponId } from './weapons';
+
 export type EnemyKind = 'soldier' | 'brute' | 'guardian';
 
 export interface AttackChoice { id: string; min: number; max: number; weight: number }
@@ -15,9 +17,16 @@ export interface EnemyDef {
   chaseSpeed: number;
   strafeSpeed: number;
   turnRate: number;
+  /** Turning speed while winding up a blow. Slower, so stepping round a blow works. */
+  attackTurn?: number;
   sight: number;
   sightHalfAngle: number;
+  /** Notices Ade on any side within this distance, twice as far when sprinting. Sight and hearing are both stopped by walls. */
   hearing: number;
+  /** Seconds in plain view at the edge of sight before suspicion becomes certainty. Closer is quicker. */
+  notice?: number;
+  /** Seconds it goes on hunting after losing sight of Ade. It searches the last place it saw. */
+  memory?: number;
   leash: number;
   /** Distance the enemy likes to hold while waiting for a turn to attack. */
   holdRange: number;
@@ -27,6 +36,14 @@ export interface EnemyDef {
   armored: boolean;
   /** Chance to turn aside a hit when not attacking or staggered. Two hits in a row always meet a guard. */
   guard?: { chance: number; postureTaken: number; counter: string };
+  /** A shield that can be seen going up. It rises when Ade swings, lasts a moment, and cannot rise again for `rest` seconds. */
+  shield?: { raise: number; hold: [number, number]; rest: number; /** Light blows it stops before it drops. */ blocks: number; postureTaken: number; counter: string; counterChance: number };
+  /** Weapon whose recorded path decides its hits. Without one, reach and arc decide. */
+  blade?: WeaponId;
+  /** Can be thrown to the ground. */
+  topples?: boolean;
+  /** Posture lost to a perfect parry, when it is not the usual amount. */
+  parried?: number;
   brokenTime: number;
   knockbackTaken: number;
   phases?: { hp: number; posture: number; attacks: AttackChoice[]; cooldown: [number, number]; speed: number }[];
@@ -35,15 +52,18 @@ export interface EnemyDef {
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   soldier: {
     kind: 'soldier', name: 'Ashbound Soldier', radius: 0.36, height: 1.8, scale: 1,
-    hp: 62, posture: 55, postureRegen: 9,
-    walkSpeed: 1.15, chaseSpeed: 3.5, strafeSpeed: 1.25, turnRate: 5.5,
-    sight: 12, sightHalfAngle: 1.15, hearing: 3.6, leash: 24, holdRange: 3.4,
+    hp: 60, posture: 50, postureRegen: 8,
+    // Ade jogs at 4.3 and sprints at 6.7, so a soldier can always be outrun but never ignored.
+    walkSpeed: 1.15, chaseSpeed: 3.9, strafeSpeed: 1.3, turnRate: 5.5, attackTurn: 2.6,
+    sight: 13, sightHalfAngle: 1.05, hearing: 3.4, notice: 0.9, memory: 5, leash: 26, holdRange: 3.4,
     attacks: [
-      { id: 'soldierSlash', min: 0, max: 3.0, weight: 4 },
-      { id: 'soldierDouble', min: 0, max: 2.9, weight: 3 },
-      { id: 'soldierThrust', min: 2.4, max: 4.6, weight: 3 },
+      { id: 'soldierSlash', min: 0, max: 2.9, weight: 5 },
+      { id: 'soldierDouble', min: 0, max: 2.7, weight: 3 },
+      { id: 'soldierTriple', min: 0, max: 2.7, weight: 1.5 },
+      { id: 'soldierHeavy', min: 1.2, max: 3.1, weight: 2 },
     ],
-    cooldown: [0.8, 1.7], armored: false, brokenTime: 3.6, knockbackTaken: 1,
+    cooldown: [0.6, 1.3], armored: false, brokenTime: 3.6, knockbackTaken: 1, topples: true, blade: 'ashboundBlade', parried: 24,
+    shield: { raise: 0.4, hold: [0.7, 1.3], rest: 5, blocks: 2, postureTaken: 0.6, counter: 'soldierAnswer', counterChance: 0.5 },
   },
   brute: {
     kind: 'brute', name: 'Corrupted Brute', radius: 0.62, height: 2.5, scale: 1.36,

@@ -72,6 +72,14 @@ export class GameAudio {
   }
   hurt() { this.tone(110, 38, 0.8, 0.25); this.hiss(900, 200, 0.5, 0.16, 0.7, 0, 0.001, 'lowpass'); }
   block() { this.metal(430 + Math.random() * 60, 0.15, 0.22, 0, 0.35); this.tone(150, 60, 0.45, 0.12); this.hiss(3000, 1200, 0.26, 0.07, 1); }
+  /** A blade stopped by the shield: a low bronze gong with a wooden knock behind it, unlike any sound a wound makes. */
+  shield() { const r = 0.95 + Math.random() * 0.1; this.metal(212 * r, 0.24, 0.42, 0, 0.5); this.metal(318 * r, 0.1, 0.3, 0.006, 0.4); this.tone(132 * r, 58, 0.7, 0.15); this.hiss(2400, 700, 0.34, 0.06, 0.9); }
+  /** Plate under the blow, laid over the ordinary sound of a hit. */
+  armour(power: 0 | 1 | 2) { const r = 0.9 + Math.random() * 0.2; this.metal(505 * r, [0.05, 0.09, 0.12][power], [0.12, 0.2, 0.34][power], 0.004, 0.35); this.hiss(3400 * r, 1700, [0.12, 0.2, 0.26][power], 0.05, 3, 0.006); }
+  /** Loose plates shifting as a soldier runs. */
+  mail() { this.metal(1250 + Math.random() * 500, 0.012, 0.07, Math.random() * 0.02, 0.1); }
+  fallen() { this.tone(82, 36, 0.6, 0.2); this.metal(260, 0.08, 0.4, 0.01, 0.4); this.hiss(900, 240, 0.4, 0.2, 0.7); }
+  wonder() { this.tone(96, 82, 0.13, 0.5, 'sawtooth', 0, 0.8); this.hiss(380, 260, 0.1, 0.45, 3, 0, 0.12); }
   /** The one sound a player must always know: a hard steel crack, then two blades ringing slightly apart so the note shimmers. */
   parry() {
     this.hiss(8200, 3600, 0.6, 0.035, 0.7, 0, 0.0005, 'highpass'); this.hiss(5200, 2100, 0.34, 0.11, 1.4);

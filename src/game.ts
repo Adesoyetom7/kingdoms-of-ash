@@ -8,6 +8,7 @@ import { CameraRig } from './render/cameraRig';
 import { loadAllClips } from './render/character/glb/clipLibrary';
 import { loadSurfaces } from './render/world/materials';
 import { loadHero } from './render/character/native/heroModel';
+import { loadAshbound } from './render/character/native/ashboundModel';
 import { loadModels } from './render/character/glb/model';
 import { Stage } from './render/stage';
 import { Bot } from './sim/bot';
@@ -17,6 +18,7 @@ import { WEAPONS, type SocketSpec } from './config/weapons';
 import { HeroView } from './render/character/native/HeroView';
 import { hitImpact } from './config/impact';
 import { alive } from './sim/combat';
+import { engaged } from './sim/enemy';
 import { dist2D } from './sim/math';
 import { lockTarget } from './sim/player';
 import { Simulation } from './sim/simulation';
@@ -47,8 +49,8 @@ export class Game {
     setUi({ loadingText: 'Reading the land', progress: 0.05 }); await pause();
     this.sim = await Simulation.create(FALLEN_HOMELAND, (Math.random() * 1e9) | 0);
     this.stage = new Stage(this.sim);
-    const hero = loadHero(gl);
-    await Promise.all([loadSurfaces(), hero.then((h) => loadModels(gl, (u) => setUi({ loadingText: 'Calling the exile', progress: 0.05 + 0.1 * u }), h ? ['soldier', 'brute', 'guardian'] : undefined)), loadAllClips()]);
+    const official = Promise.all([loadHero(gl), loadAshbound(gl)]);
+    await Promise.all([loadSurfaces(), official.then(([h, s]) => loadModels(gl, (u) => setUi({ loadingText: 'Calling the exile', progress: 0.05 + 0.1 * u }), [...(h ? [] : ['ade' as const]), ...(s ? [] : ['soldier' as const]), 'brute', 'guardian'])), loadAllClips()]);
     const steps = this.stage.steps(scene, gl);
     for (const [i, [text, run]] of steps.entries()) { setUi({ loadingText: text, progress: 0.15 + (0.65 * i) / steps.length }); await pause(); run(); }
     scene.add(this.stage.root, this.lines.lines); this.gl = gl; gl.info.autoReset = false; this.stage.setQuality(ui().quality);
@@ -56,7 +58,8 @@ export class Game {
     this.input = new Input(gl.domElement); this.rig = new CameraRig(cam);
     this.input.onPause = () => (ui().bench ? this.bench(false) : this.pause());
     this.input.onTool = (t) => (t === 'debug' ? setUi({ debug: !ui().debug }) : this.training && this.bench(!ui().bench));
-    this.stage.onStep = (a, sp) => { if (dist2D(a.pos, this.sim.hero.pos) < 16 && ui().screen === 'playing') this.hear(a.pos, a === this.sim.hero, () => this.audio.step(a.kind === 'brute', sp > 3)); if (a.kind === 'brute' && dist2D(a.pos, this.sim.hero.pos) < 9) this.rig.shake(0.12 * ui().shake); };
+    this.stage.onStep = (a, sp) => { if (dist2D(a.pos, this.sim.hero.pos) < 16 && ui().screen === 'playing') this.hear(a.pos, a === this.sim.hero, () => { this.audio.step(a.kind === 'brute', sp > 3); if (a.kind === 'soldier' && sp > 2.4) this.audio.mail(); }); if (a.kind === 'brute' && dist2D(a.pos, this.sim.hero.pos) < 9) this.rig.shake(0.12 * ui().shake); };
+    this.stage.onFall = (a) => this.hear(a.pos, false, () => this.audio.fallen());
     this.stage.onGlint = (p) => this.audio.glint(p);
     // Compile every shader and upload every texture now. Nothing is allowed to do that mid-fight.
     setUi({ loadingText: 'Tempering the blade', progress: 0.85 }); await pause();
@@ -79,12 +82,12 @@ export class Game {
     setUi({ screen: 'playing', opening: 0 }); this.openT = 0; this.input.enabled = true;
   }
   // ---- Training ground: the same rules and the same place, with drills instead of a story ----
-  async train() {
-    if (this.training) return; this.audio.start(); this.audio.setVolume(ui().volume); this.audio.ui();
+  async train(trial = false) {
+    if (this.training) { if (trial) this.trial(); return; } this.audio.start(); this.audio.setVolume(ui().volume); this.audio.ui();
     const sim = await Simulation.create(trainingLevel(FALLEN_HOMELAND), 7); this.story = this.sim; this.storyObjective = ui().objective; this.quiet();
     this.sim = sim; this.training = new Training(sim); this.stage.show(sim); this.applyDrills();
     setUi({ screen: 'playing', training: true, opening: -1, objective: '', debug: true, bench: false }); this.take();
-    setUi({ hint: HINTS.training }); this.after(12, () => { if (ui().hint === HINTS.training) setUi({ hint: null }); });
+    if (!trial) setUi({ hint: HINTS.training }); this.after(12, () => { if (ui().hint === HINTS.training) setUi({ hint: null }); }); if (trial) this.trial();
   }
   leaveTraining() {
     if (!this.training || !this.story) return; const old = this.sim, title = !this.begun; this.quiet(); this.sim = this.story; this.story = null; this.training = null; this.stage.show(this.sim); old.dispose();
@@ -98,6 +101,8 @@ export class Game {
   /** Opens or closes the practice panel. The fight goes on; the pointer is let go so it can press buttons. */
   bench(on: boolean) { if (!this.training) return; setUi({ bench: on }); if (on) { this.input.release(); this.input.free = true; } else { this.input.free = false; this.input.capture(); } }
   setDrills(p: Partial<UiState['drills']>) { const d = { ...ui().drills, ...p }; if (p.kind && p.kind !== ui().drills.kind && d.drill && d.drill !== 'still') d.drill = DRILLS[p.kind][0]; setUi({ drills: d }); if (Object.keys(p).some((k) => k !== 'speed')) this.applyDrills(); }
+  /** The Ashbound trial: one soldier, then two, three and five, fighting for real. */
+  trial() { const d = { ...ui().drills, kind: 'soldier' as const, drill: null, endless: false, tireless: false, weakened: false, speed: 1 }; setUi({ drills: d, bench: false, debug: false, place: null }); if (ui().screen === 'paused') this.resume(); this.applyDrills(); this.training?.startTrial(); this.take(); }
   private applyDrills() { const { speed: _, ...d } = ui().drills; this.training?.set(d); }
   /** The sword's hold, live. Values go back into src/config/weapons.ts by hand. */
   get heroView() { const v = this.stage.hero(); return v instanceof HeroView ? v : null; }
@@ -159,7 +164,7 @@ export class Game {
     rig.update(dt, alpha, sim, this.input);
     // Effects and cloth share the game's sense of time, including slow motion.
     stage.update(dt, alpha, cam, viewportH, dt * sim.timeScale * (this.training ? slow : 1)); this.audio.setBend(1 - sim.clock.world);
-    const hv = this.heroView; this.lines.lines.visible = s.lines && !!hv; if (s.lines && hv) this.lines.update(sim, hv);
+    const hv = this.heroView; this.lines.lines.visible = s.lines && !!hv; if (s.lines && hv) this.lines.update(sim, hv, stage.views);
     if (s.debug) this.read(dt); this.gl.info.reset();
     this.words(dt);
     this.hud(dt, cam);
@@ -174,7 +179,7 @@ export class Game {
   }
 
   private hud(dt: number, cam: PerspectiveCamera) {
-    const { sim } = this, h = sim.hero, p = sim.player, boss = sim.actors.find((a) => a.brain?.def.phases && a.brain.mode === 'combat' && alive(a));
+    const { sim } = this, h = sim.hero, p = sim.player, boss = sim.actors.find((a) => a.brain?.def.phases && engaged(a) && alive(a));
     const pr = sim.progress.prompt();
     const cur = ui();
     const prompt = pr ? (cur.prompt?.text === pr.text && cur.prompt.blocked === !!pr.blocked ? cur.prompt : { text: pr.text, blocked: !!pr.blocked }) : null;
@@ -191,13 +196,13 @@ export class Game {
     const o = this.overlay; if (!o) return;
     if (!this.dot) {
       this.dot = document.createElement('div'); this.dot.className = 'lock'; o.append(this.dot);
-      for (let i = 0; i < 4; i++) { const b = document.createElement('div'); b.className = 'bar'; b.innerHTML = '<i></i><u></u>'; o.append(b); this.bars.push(b); }
+      for (let i = 0; i < 6; i++) { const b = document.createElement('div'); b.className = 'bar'; b.innerHTML = '<i></i><u></u>'; o.append(b); this.bars.push(b); }
     }
     const w = o.clientWidth, h = o.clientHeight, { sim } = this;
     const place = (el: HTMLElement, x: number, y: number, z: number) => { v.set(x, y, z).project(cam); if (v.z > 1) return false; el.style.transform = `translate(${((v.x * 0.5 + 0.5) * w).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * h).toFixed(1)}px)`; return true; };
     const t = sim.cutscene ? null : lockTarget(sim);
     this.dot.style.opacity = t && sim.hero.state.name !== 'execute' && place(this.dot, t.pos.x, t.pos.y + t.height * 0.62, t.pos.z) ? '1' : '0';
-    const foes = sim.actors.filter((a) => a.brain && !a.brain.def.phases && alive(a) && a.brain.mode === 'combat' && dist2D(a.pos, sim.hero.pos) < 18).slice(0, 4) as Actor[];
+    const foes = sim.actors.filter((a) => a.brain && !a.brain.def.phases && alive(a) && engaged(a) && dist2D(a.pos, sim.hero.pos) < 18).slice(0, 6) as Actor[];
     this.bars.forEach((b, i) => {
       const e = foes[i]; if (!e || sim.cutscene || !place(b, e.pos.x, e.pos.y + e.height + 0.32, e.pos.z)) { b.style.opacity = '0'; return; }
       b.style.opacity = e.state.name === 'executed' ? '0' : '1'; b.classList.toggle('broken', e.state.name === 'broken');
@@ -214,7 +219,7 @@ export class Game {
     this.readout.textContent = [
       ['State', `${s.name}${a ? ` / ${a.id}` : ''}  ${n(s.t)}${Number.isFinite(s.dur) ? ` of ${n(s.dur)}` : ''} s`], ['Phase', part], ['Clip', v ? v.clip : 'older body'], ['Playback', v ? `${n(v.time)} of ${n(v.length)} s, blend ${Math.round(v.fade * 100)}%` : ''],
       ['Stamina', `${Math.round(p.stamina)} of ${PLAYER.maxStamina}${p.exhausted ? ', spent' : ''}`], ['Health', `${Math.round(h.hp)} of ${h.maxHp}`], ['Openings', open], ['Speed', `${n(Math.hypot(h.vx, h.vz), 1)} m/s${h.grounded ? '' : ', airborne'}`],
-      ['Target', foe ? `${foe.name}, ${n(dist2D(foe.pos, h.pos), 1)} m, posture ${Math.round(foe.posture)} of ${foe.maxPosture}` : 'none'], ['Time', `all ${n(sim.timeScale)}, enemies ${n(sim.clock.world)}${sim.frozen ? ', held' : ''}`],
+      ['Target', foe ? `${foe.name}, ${n(dist2D(foe.pos, h.pos), 1)} m, health ${Math.round(foe.hp)}, posture ${Math.round(foe.posture)} of ${foe.maxPosture}` : 'none'], ['Its mind', foe ? `${foe.brain!.mode}${foe.brain!.hasToken ? ', may attack' : ''}, ${foe.state.name}${foe.state.attack ? ` / ${foe.state.attack.id}` : ''}` : ''], ['Fighting', `${sim.actors.filter((x) => engaged(x) && alive(x)).length} in the fight, ${sim.actors.filter((x) => x.brain?.hasToken).length} may attack`], ['Time', `all ${n(sim.timeScale)}, enemies ${n(sim.clock.world)}${sim.frozen ? ', held' : ''}`],
       ['Picture', `${ui().fps} fps, ${n(this.frameMs, 1)} ms, ${i.calls} draws, ${Math.round(i.triangles / 1000)}k triangles`],
     ].map(([k, x]) => `${k.padEnd(10)}${x}`).join('\n');
   }
@@ -225,10 +230,10 @@ export class Game {
       case 'swing': this.hear(at(e.actor), e.actor === me, () => audio.swing(e.heavy)); break;
       case 'hit': {
         const id = hitImpact(e, e.target === me); rig.impact(id, e.dirX, e.dirZ, K);
-        if (e.target === me) { this.hear(at(e.attacker), true, () => audio.hurt()); setUi({ hurt: 1 }); } else this.hear(e.at, true, () => audio.hit(id === 'light' ? 0 : id === 'heavy' ? 1 : 2));
+        if (e.target === me) { this.hear(at(e.attacker), true, () => audio.hurt()); setUi({ hurt: 1 }); } else this.hear(e.at, true, () => { const p = id === 'light' ? 0 : id === 'heavy' ? 1 : 2; audio.hit(p); if (sim.actor(e.target)?.kind === 'soldier') audio.armour(p); });
         break;
       }
-      case 'blocked': this.hear(at(e.attacker), true, () => audio.block()); { const f = at(e.attacker), h = sim.hero.pos, n = dist2D(f, h) || 1; rig.impact('block', (h.x - f.x) / n, (h.z - f.z) / n, K); } break;
+      case 'blocked': this.hear(at(e.attacker), true, () => (e.shield ? audio.shield() : audio.block())); { const f = at(e.attacker), h = at(e.target), n = dist2D(f, h) || 1; rig.impact(e.shield ? 'shield' : 'block', (h.x - f.x) / n, (h.z - f.z) / n, K); } break;
       case 'parried': this.hear(at(e.attacker), true, () => audio.parry()); { const f = at(e.attacker), h = sim.hero.pos, n = dist2D(f, h) || 1; rig.impact('parry', (f.x - h.x) / n, (f.z - h.z) / n, K); } break;
       case 'guardBreak': audio.break(); rig.impact('guardBreak', 0, 0, K); break;
       case 'postureBreak': this.hear(e.at, true, () => audio.break()); rig.impact('postureBreak', 0, 0, K); break;
@@ -240,6 +245,7 @@ export class Game {
       case 'executeImpact': audio.execute(e.final); rig.impact(e.final ? 'finalBlow' : 'execute', 0, 0, K); break;
       case 'death': this.hear(e.at, false, () => audio.death()); break;
       case 'alerted': audio.growl(sim.actor(e.actor)?.kind === 'guardian'); break;
+      case 'suspicious': this.hear(at(e.actor), false, () => audio.wonder()); break;
       case 'phase': audio.growl(true); audio.shock(); rig.shake(K); break;
       case 'heal': audio.heal(); break;
       case 'fell': audio.fall(); setUi({ hurt: 1 }); rig.snap(sim); break;

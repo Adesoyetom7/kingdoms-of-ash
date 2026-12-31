@@ -1,3 +1,4 @@
+import { engaged } from '../../sim/enemy';
 import type { Simulation } from '../../sim/simulation';
 import type { Actor, ActorState } from '../../sim/types';
 import { clamp, lerp, smoothstep, wrap } from '../../sim/math';
@@ -57,7 +58,7 @@ export class Animator {
     this.lean += (clamp(accel * 0.012, -0.16, 0.2) - this.lean) * (1 - Math.exp(-7 * dt));
     this.roll += (clamp(-yawRate * speed * 0.009, -0.24, 0.24) - this.roll) * (1 - Math.exp(-7 * dt));
 
-    const fighting = a.faction === 'player' ? sim.inCombat || sim.player.lockId !== null : a.brain!.mode === 'combat' || a.brain!.mode === 'alert';
+    const fighting = a.faction === 'player' ? sim.inCombat || sim.player.lockId !== null : engaged(a) || ['alerted', 'suspicious'].includes(a.brain!.mode);
     this.ready += ((fighting ? 1 : 0) - this.ready) * (1 - Math.exp(-6 * dt));
 
     const t = this.target, T = s.t + lead, u = s.dur < 1e6 ? clamp(T / s.dur, 0, 1) : 0, C = this.clips;

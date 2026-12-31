@@ -85,16 +85,36 @@ export const PLAYER = {
 export const LOCK_ON = { range: 16, breakRange: 21, halfAngle: 1.1, autoSwitchRange: 10 } as const;
 
 export const ENEMY_AI = {
-  /** How many enemies may be mid-attack at once. The rest circle and wait their turn. */
-  attackTokens: 1,
-  tokenCooldown: 0.55,
+  /** Suspicion runs from 0 to 1. Past `suspicious` it stops and looks; at 1 it is certain. */
+  suspicious: 0.3, forget: 0.3,
+  /** Seconds it stands and looks before walking over, and how long it searches there. */
+  look: 1.1, search: 3.5,
   alertDelay: 0.55,
   postureRegenDelay: 2.2,
   /** After this many hits in one stagger an enemy hardens and answers back. */
   maxStunHits: 3,
   hardenedTime: 1.5,
-  callForHelpRadius: 8,
+  callForHelpRadius: 9,
 } as const;
+
+/** How several enemies share one fight. */
+export const GROUP = {
+  /** Attack tokens by number of enemies in the fight (0, 1, 2, ...). Only a holder may attack. */
+  tokens: [0, 1, 1, 1, 2, 2],
+  /** Rest after an attacker finishes, and the least time between two attacks starting when two tokens are out. */
+  rest: 0.35, stagger: 1.0,
+  /** A holder that cannot reach Ade within this many seconds gives the token up. */
+  patience: 3.5,
+  /** Enemies nearer than this steer apart. Beyond the first `inner`, those waiting stand `outer` metres further back. */
+  spacing: 1.7, inner: 2, outer: 1.5,
+  /** Metres added to the distance of an enemy Ade cannot see when choosing who attacks next. */
+  unseen: 2.5,
+  /** Metres taken off for each second an enemy has waited for a turn, so the same one does not always go first. */
+  waited: 0.45,
+} as const;
+
+/** Finding a way round things. `cell` is the size of the grid in metres, `nodes` the most it will search, `again` seconds between searches. */
+export const NAV = { cell: 0.5, nodes: 1600, again: 0.4, step: 0.6 } as const;
 
 /** Every change to the speed of time, in one table. sim/timeDilation.ts is the only code that applies them. */
 export const TIME = {

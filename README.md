@@ -13,6 +13,7 @@ npm test               # combat rules, plus two automated playthroughs
 npm run build          # production build in dist/
 npm run build:single   # one HTML file in dist-single/, with models/ and textures/ beside it
 npm run optimize:ade        # official Ade: master file to runtime copy (needs the master, see docs/ADE.md)
+npm run optimize:ashbound   # the same for the soldier, his blade and his shield (docs/ASHBOUND.md)
 npm run optimize:oathkeeper # official Oathkeeper, and its engraving mask
 npm run bake:blade          # records where the blade travels in every attack
 ```
@@ -40,7 +41,7 @@ Gamepads work with the standard layout.
 
 ## Models that are not here
 
-The official Ade and Oathkeeper models are not in this repository. Without them the game runs with an older stand-in body. [docs/ADE.md](docs/ADE.md) says where they go.
+The official models of Ade, Oathkeeper and the Ashbound Soldier are not in this repository. Without them the game runs with older stand-in bodies. [docs/ADE.md](docs/ADE.md) says where they go.
 
 ## Credits
 
@@ -49,6 +50,8 @@ Ade: Model created with [Meshy](https://www.meshy.ai/) – [CC BY 4.0 License](h
 ## Read next
 
 [docs/ADE.md](docs/ADE.md) covers the official Ade and Oathkeeper: import, animation mapping, combat timing, impact, the training ground and known limits.
+
+[docs/ASHBOUND.md](docs/ASHBOUND.md) covers the Ashbound Soldier: files, clips, blade and shield, the enemy mind, groups, balance and known limits.
 
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) covers the structure, the main systems, the known limits and what to build next.

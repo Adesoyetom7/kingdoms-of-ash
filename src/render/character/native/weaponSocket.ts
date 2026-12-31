@@ -28,6 +28,7 @@ export class WeaponSocket {
     this.bladeBase.position.copy(at(P.bladeBase)); this.bladeTip.position.copy(at(P.bladeTip)); o.add(this.bladeBase, this.bladeTip); h.add(o);
     this.held = h; (this.drawn ? this.hand : this.sheath).add(h);
   }
+  get spec() { return WEAPONS[this.id]; }
   /** Moves the weapon between hand and back. Call it on the frame of a draw or sheathe clip where the hand meets the hilt. */
   setDrawn(on: boolean) { if (on === this.drawn || !this.held) return; this.drawn = on; (on ? this.hand : this.sheath).add(this.held); }
   /** Sets the hold in the hand. The training ground's sliders call this while the game runs. */

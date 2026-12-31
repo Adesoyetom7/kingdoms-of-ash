@@ -1,16 +1,18 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 
-/** The three cloth chains in Ade's skeleton. No clip animates them, so they are moved here: back, right side, left side. */
-const CHAINS = [['Bone_014', 'Bone_013', 'Bone_012', 'Bone_011'], ['Bone_018', 'Bone_017', 'Bone_016', 'Bone_015'], ['Bone_022', 'Bone_021', 'Bone_020', 'Bone_019']];
 const LEGS: [string, string, number, number][] = [['LeftUpLeg', 'LeftLeg', 0.115, 0.085], ['RightUpLeg', 'RightLeg', 0.115, 0.085], ['LeftLeg', 'LeftFoot', 0.085, 0.06], ['RightLeg', 'RightFoot', 0.085, 0.06]];
 const a = new Vector3(), b = new Vector3(), c = new Vector3(), d = new Vector3(), q = new Quaternion(), r = new Quaternion(), m = new Matrix4();
+
+/** Spring strength down a chain: firm where it is sewn on, loose at the hem. */
+const STIFF = [240, 90, 46, 34, 30, 28];
 
 interface Link { bone: Object3D; rest: Quaternion; at: Vector3; len: number; p: Vector3; v: Vector3 }
 /** Springs that let the coat hang, lag and swing, and keep it outside the legs. */
 export class Skirt {
   private chains: { root: Object3D; links: Link[] }[] = []; private legs: { a: Object3D; b: Object3D; r0: number; r1: number }[] = []; private started = false;
-  constructor(body: Object3D) {
-    for (const names of CHAINS) {
+  /** `chains` are bone names from root to hem. No clip animates them. */
+  constructor(body: Object3D, chains: string[][]) {
+    for (const names of chains) {
       const bones = names.map((n) => body.getObjectByName(n)); if (bones.some((o) => !o)) continue;
       this.chains.push({ root: bones[0]!.parent!, links: bones.map((o, i) => ({ bone: o!, rest: o!.quaternion.clone(), at: o!.position.clone(), len: (bones[i + 1] ?? o!).position.length(), p: new Vector3(), v: new Vector3() })) });
     }
@@ -18,7 +20,8 @@ export class Skirt {
   }
   reset() { this.started = false; }
 
-  update(dt: number, wind: Vector3) {
+  /** `board` is a shield, if there is one: cloth stays on the side of it the body is on. */
+  update(dt: number, wind: Vector3, board?: { at: Vector3; out: Vector3; r: number }) {
     // Large steps are cut up so the springs stay calm on slow machines.
     const n = dt > 0 ? Math.min(4, Math.ceil(dt * 90)) : 0, h = n ? Math.min(dt, 0.066) / n : 0;
     for (const ch of this.chains) {
@@ -31,12 +34,13 @@ export class Skirt {
       for (let s = 0; s < n; s++) {
         let head = heads[0];
         for (let i = 0; i < ch.links.length; i++) {
-          const l = ch.links[i], old = a.copy(l.p), k = [240, 90, 46, 34][i];
+          const l = ch.links[i], old = a.copy(l.p), k = STIFF[Math.min(i, STIFF.length - 1)];
           // The goal follows the link above, so a bend travels down the cloth instead of shearing it.
           c.subVectors(goals[i], heads[i]).add(head);
           l.v.addScaledVector(c.sub(l.p), k * h); l.v.y -= 5 * h; l.v.x += wind.x * 0.5 * h * (1 + Math.sin(wind.y * 1.3 + i)); l.v.z += wind.z * 0.5 * h * (1 + Math.sin(wind.y * 1.7 + i));
           l.v.multiplyScalar(Math.exp(-7.5 * h)); l.p.addScaledVector(l.v, h);
           for (const g of this.legs) this.pushOut(l.p, g, scale);
+          if (board) { const out = b.subVectors(l.p, board.at).dot(board.out); if (out > -0.03 && out < 0.3 && b.lengthSq() - out * out < board.r * board.r) l.p.addScaledVector(board.out, -0.03 - out); }
           l.p.sub(head).setLength(l.len * scale).add(head);
           l.v.copy(l.p).sub(old).divideScalar(h).clampLength(0, 9); head = l.p;
         }

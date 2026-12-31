@@ -3,6 +3,7 @@ import type { EnemyKind } from '../config/enemies';
 import { PLAYER } from '../config/tuning';
 import type { LevelDef } from '../level/types';
 import { alive, strike } from './combat';
+import { setMode } from './enemy';
 import type { Simulation } from './simulation';
 import { setState } from './state';
 import type { Actor } from './types';
@@ -13,13 +14,19 @@ export const trainingLevel = (l: LevelDef): LevelDef => ({ ...l, spawns: [], tri
 /** `null` leaves the foe to its own mind, `still` makes it a post to cut at, an attack id repeats that one attack. */
 export type Drill = null | 'still' | string;
 export const DRILLS: Record<EnemyKind, string[]> = {
-  soldier: ['soldierSlash', 'soldierDouble', 'soldierThrust'], brute: ['bruteSweep', 'bruteBackhand', 'bruteSlam'], guardian: ['eliteCut1', 'eliteDelay', 'eliteThrust'],
+  soldier: ['soldierSlash', 'soldierHeavy', 'soldierDouble', 'soldierTriple'], brute: ['bruteSweep', 'bruteBackhand', 'bruteSlam'], guardian: ['eliteCut1', 'eliteDelay', 'eliteThrust'],
 };
+
+/** The Ashbound trial: how many soldiers come in each wave. */
+export const TRIAL = [1, 2, 3, 5];
+const COUNT = ['', 'One soldier', 'Two soldiers', 'Three soldiers', '', 'Five soldiers'];
 
 /** Practice tools laid over an ordinary simulation. Everything still goes through the real combat code. */
 export class Training {
   kind: EnemyKind = 'soldier'; count = 1; drill: Drill = 'still';
   endless = true; tireless = false; weakened = false;
+  /** Which wave of the trial is on, or -1 when there is no trial. */
+  wave = -1; private fell = false;
   private wait = 0; private gone = 0;
   constructor(private sim: Simulation) {
     sim.afterStep = (dt) => this.update(dt);
@@ -31,14 +38,29 @@ export class Training {
   reset() {
     const { sim } = this, { x, z } = sim.level.arena;
     for (const e of [...this.foes]) sim.removeEnemy(e);
-    sim.clock.reset(); this.wait = 1.2; this.gone = 0;
+    sim.clock.reset(); this.wait = 1.2; this.gone = 0; if (this.wave >= 0) return this.muster();
     for (let i = 0; i < this.count; i++) {
       const e = sim.spawn({ id: `drill-${i}`, kind: this.kind, x: x + (i - (this.count - 1) / 2) * 2.6, z: z - 0.5, yaw: 0, behaviour: 'idle' });
-      e.brain!.mode = 'combat';
+      setMode(e, 'positioning'); e.brain!.awareness = 1; e.brain!.seen = { ...sim.hero.pos };
     }
   }
+  startTrial() { const { sim } = this; this.wave = 0; if (sim.hero.state.name === 'dead') sim.respawn(); sim.hero.hp = PLAYER.maxHp; sim.player.stamina = PLAYER.maxStamina; sim.player.heals = PLAYER.heal.charges; this.reset(); }
+  /** Brings a wave on in a loose arc at the far side of the court, already on their way. */
+  private muster() {
+    const { sim } = this, { x, z } = sim.level.arena, n = TRIAL[this.wave];
+    for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.42, e = sim.spawn({ id: `wave-${this.wave}-${i}`, kind: 'soldier', x: x + Math.sin(a) * 8, z: z - Math.cos(a) * 6 - 0.5, yaw: 0, behaviour: 'idle' }); e.brain!.cooldown = 0.6; setMode(e, 'alerted'); e.brain!.awareness = 1; e.brain!.seen = { ...sim.hero.pos }; }
+    sim.emit({ type: 'place', title: COUNT[n], subtitle: `Wave ${this.wave + 1} of ${TRIAL.length}` });
+  }
+  private trial(dt: number) {
+    const { sim } = this, dead = sim.hero.state.name === 'dead';
+    // Fall, and the same wave is waiting when he gets up.
+    if (this.fell && !dead) { this.fell = false; this.reset(); return; } this.fell = dead; if (dead) return;
+    this.gone = this.foes.every((e) => !alive(e)) ? this.gone + dt : 0; if (this.gone < 4) return;
+    if (++this.wave < TRIAL.length) { sim.hero.hp = Math.min(sim.hero.maxHp, sim.hero.hp + 45); sim.player.heals = PLAYER.heal.charges; this.reset(); return; }
+    this.wave = -1; this.gone = 0; this.count = 0; this.reset(); sim.emit({ type: 'place', title: 'The company is at rest', subtitle: 'Trial complete' });
+  }
   set(p: Partial<Pick<Training, 'kind' | 'count' | 'drill' | 'endless' | 'tireless' | 'weakened'>>) {
-    const kindChanged = p.kind && p.kind !== this.kind; Object.assign(this, p); if (kindChanged && this.drill && this.drill !== 'still') this.drill = DRILLS[this.kind][0];
+    const kindChanged = p.kind && p.kind !== this.kind; Object.assign(this, p); this.wave = -1; if (kindChanged && this.drill && this.drill !== 'still') this.drill = DRILLS[this.kind][0];
     this.sim.hero.hp = this.weakened ? PLAYER.maxHp * 0.2 : PLAYER.maxHp;
     this.reset();
   }
@@ -56,6 +78,7 @@ export class Training {
     if (this.endless && h.state.name !== 'dead') h.hp = Math.max(h.hp, this.weakened ? PLAYER.maxHp * 0.2 : PLAYER.maxHp);
     if (this.tireless) { sim.player.stamina = PLAYER.maxStamina; sim.player.exhausted = false; }
     if (this.endless) sim.player.heals = PLAYER.heal.charges;
+    if (this.wave >= 0) return this.trial(dt);
     const busy = this.foes.some((e) => e.state.name === 'attack');
     for (const e of this.foes) this.lead(e, busy);
     this.wait -= dt;

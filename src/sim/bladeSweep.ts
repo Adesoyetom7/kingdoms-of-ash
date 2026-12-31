@@ -12,7 +12,7 @@ export interface Contact { target: Actor; at: Vec3; cut: Vec3 }
 
 /**
  * Sweeps the edge of the sword through the step that just happened and reports every target it passed through, in order.
- * The path was recorded from Ade's real animation, so a blow lands on the frame where the steel arrives.
+ * The path was recorded from the real animation, so a blow lands on the frame where the steel arrives.
  */
 export function sweepBlade(a: Actor, atk: AttackDef, dt: number, weapon: WeaponId, targets: Actor[]): Contact[] {
   const w = WEAPONS[weapon], out: Contact[] = [], t1 = a.state.t, t0 = t1 - dt; let last: Vec3 | null = null;

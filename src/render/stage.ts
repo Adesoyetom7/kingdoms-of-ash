@@ -1,7 +1,9 @@
 import { AmbientLight, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PCFShadowMap, PointLight, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { hitImpact, IMPACT, TRAILS, type Impact, type ImpactId } from '../config/impact';
 import { ATMOSPHERE as A } from '../config/atmosphere';
+import { CORRUPTION } from '../config/ashbound';
 import { ENEMIES } from '../config/enemies';
+import { engaged } from '../sim/enemy';
 import { terrainHeight } from '../level/terrain';
 import { dist2D } from '../sim/math';
 import type { Simulation } from '../sim/simulation';
@@ -10,6 +12,8 @@ import type { Actor, SimEvent } from '../sim/types';
 import { CharacterView } from './character/CharacterView';
 import { HeroView } from './character/native/HeroView';
 import { heroModel } from './character/native/heroModel';
+import { ashboundModel } from './character/native/ashboundModel';
+import { AshboundView } from './character/native/ashboundView';
 import type { ActorView } from './character/view';
 import { ContactShadows } from './effects/contact';
 import { createAshfall, createFlames, createSeal, Particles, type Flame } from './effects/particles';
@@ -79,7 +83,7 @@ export class Stage {
         for (let i = 0; i < 4; i++) { const p = new PointLight(0xff7a2c, 0, 13, 1.7); this.lamps.push(p); root.add(p); }
         this.grass = createGrass(1, L); root.add(this.grass.group, createCanopies(L), createBanners(L), this.ash.points, this.particles.points, ...this.flares.meshes);
       }],
-      ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), 'soldier', 'brute', 'guardian'] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
+      ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), ...(ashboundModel() ? [] : ['soldier' as const]), 'brute', 'guardian'] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
     ];
   }
 
@@ -88,11 +92,24 @@ export class Stage {
     for (const [id, v] of this.views) if (!live.has(id)) { this.root.remove(v.root, v.worldParts); v.dispose(); this.views.delete(id); const t = this.trails.get(id); if (t) { this.root.remove(t.mesh); this.trails.delete(id); } }
     for (const a of this.sim.actors) {
       if (this.views.has(a.id)) continue;
-      const hero = a.kind === 'ade' ? heroModel() : null, v: ActorView = hero ? new HeroView(hero) : new CharacterView(a.kind, a.brain ? ENEMIES[a.brain.def.kind].scale : 1), t = new SlashTrail();
-      v.animator.onStep = (_, sp) => this.onStep?.(a, sp);
+      const hero = a.kind === 'ade' ? heroModel() : null, ash = a.kind === 'soldier' ? ashboundModel() : null, v: ActorView = hero ? new HeroView(hero) : ash ? new AshboundView(ash) : new CharacterView(a.kind, a.brain ? ENEMIES[a.brain.def.kind].scale : 1), t = new SlashTrail();
+      v.animator.onStep = (_, sp) => { this.onStep?.(a, sp); if (ash && sp > 2.6 && dist2D(a.pos, this.sim.hero.pos) < 16) this.puff(a.pos, 2, 0.5); };
       this.views.set(a.id, v); this.trails.set(a.id, t); this.root.add(v.root, v.worldParts, t.mesh);
     }
   }
+
+  /** Ash kicked up from the ground. */
+  private puff(at: Vec3, n: number, power: number) { this.particles.burst({ at: { x: at.x, y: at.y + 0.08, z: at.z }, n, color: 0x5d5249, speed: [0.5 * power, 2.4 * power], size: [0.16, 0.42], life: [0.35, 0.9], glow: 0, gravity: -0.2, dir: { x: 0, y: 0.15, z: 0 }, drag: 3.5, grow: 1.5, jitter: 0.25 }); }
+  /** What only the Ashbound do: a few embers leaking from the cracks, dust under a heavy blow or a falling body, and a last breath of fire. */
+  private ashbound(a: Actor, v: AshboundView, dt: number) {
+    const s = a.state, E = CORRUPTION.embers, far = dist2D(a.pos, this.sim.hero.pos), P = this.particles; if (far > E.range) return;
+    if (s.name !== 'dead' && s.name !== 'dormant' && Math.random() < dt * (engaged(a) ? E.fight : E.calm)) { const on = Math.random(), p = on < 0.35 ? v.face : on < 0.55 ? v.base : { x: a.pos.x, y: a.pos.y + 1.25, z: a.pos.z }; P.burst({ at: p, n: 1, color: 0xff3a14, intensity: 2.2, speed: [0.05, 0.35], size: [0.01, 0.022], life: [0.7, 1.5], glow: 1, gravity: -0.7, jitter: 0.28 }); }
+    const once = (t: number, f: () => void) => { if (s.t >= t && !this.landed.has(s)) { this.landed.add(s); f(); } };
+    if (s.name === 'attack' && s.attack!.reaction !== 'light') once(s.attack!.windup, () => this.puff(a.pos, 9, 1));
+    if (s.name === 'knockdown' || s.name === 'dead') once(s.name === 'dead' ? CORRUPTION.death.down[s.variant ?? 0] : 0.55, () => { this.puff(a.pos, 18, 1.1); this.onFall?.(a); });
+    if (s.name === 'broken') once(0.55, () => { this.puff(a.pos, 7, 0.7); });
+  }
+  private landed = new WeakSet<object>(); onFall?: (a: Actor) => void;
 
   /** Sparks, dust, stone chips and light for one contact. `along` is the way the steel or the blow was going. */
   private impact(id: ImpactId, at: Vec3, along: Vec3, struck?: ActorView, warm = 0xffa550) {
@@ -117,17 +134,19 @@ export class Stage {
       }
       case 'blocked': case 'parried': {
         // Sparks burst where the two blades meet, across the line between the fighters.
-        const f = this.sim.actor(e.attacker), h = this.sim.hero, me = v(e.target), id = e.type === 'parried' ? 'parry' : 'block'; if (!f || !me) break;
+        const f = this.sim.actor(e.attacker), h = this.sim.actor(e.target), me = v(e.target), id = e.type === 'parried' ? 'parry' : e.shield ? 'shield' : 'block'; if (!f || !h || !me) break;
         const n = dist2D(f.pos, h.pos) || 1, dx = (h.pos.x - f.pos.x) / n, dz = (h.pos.z - f.pos.z) / n, at = { x: me.base.x * 0.5 + me.tip.x * 0.5, y: me.base.y * 0.5 + me.tip.y * 0.5, z: me.base.z * 0.5 + me.tip.z * 0.5 };
-        if (Math.hypot(at.x - e.at.x, at.y - e.at.y, at.z - e.at.z) > 0.9) Object.assign(at, e.at);
-        this.impact(id, at, { x: dz * 0.5, y: 0.5, z: -dx * 0.5 }, undefined, 0xffc878); me.animator.jolt(IMPACT[id].jolt, dx, dz);
+        if (id === 'shield') Object.assign(at, me instanceof AshboundView ? me.face : e.at);
+        else if (Math.hypot(at.x - e.at.x, at.y - e.at.y, at.z - e.at.z) > 0.9) Object.assign(at, e.at);
+        this.impact(id, at, { x: dz * 0.5, y: 0.5, z: -dx * 0.5 }, id === 'shield' ? me : undefined, 0xffc878); me.animator.jolt(IMPACT[id].jolt, dx, dz);
         if (id === 'parry') this.flares.spawn('ring', { ...at, y: h.pos.y }, 2.6, 0.32, [1.6, 1.0, 0.45]);
         break;
       }
       case 'guardBreak': { const t = v(e.actor); if (t) { const p = { x: t.tip.x, y: t.base.y, z: t.tip.z }; this.impact('guardBreak', p, { x: 0, y: 0.6, z: 0 }, t); t.animator.jolt(1.2, 0, 1); } break; }
       case 'postureBreak': this.impact('postureBreak', e.at, { x: 0, y: 0.4, z: 0 }, v(e.actor), 0xff8a30); this.flares.spawn('ring', { ...e.at, y: e.at.y - 1.1 }, 4.5, 0.45, HOT); break;
       case 'executeImpact': this.impact(e.final ? 'finalBlow' : 'execute', e.at, { x: 0, y: 0.5, z: 0 }, v(e.target), 0xff8a38); if (e.final) this.flares.spawn('ring', { ...e.at, y: e.at.y - 1 }, 14, 0.9, HOT); break;
-      case 'death': P.burst({ at: { ...e.at, y: e.at.y + 0.6 }, n: 36, color: 0x4b4541, speed: [0.3, 1.6], size: [0.3, 0.7], life: [1, 2.4], glow: 0, gravity: -0.5, jitter: 1, grow: 1.4 }); break;
+      case 'death': if (v(e.actor) instanceof AshboundView) P.burst({ at: { ...e.at, y: e.at.y + 1.2 }, n: 34, color: 0xff3010, intensity: 2.8, speed: [0.4, 2.6], size: [0.012, 0.034], life: [0.7, 1.9], glow: 1, gravity: -1.1, drag: 1.6, jitter: 0.5 });
+        P.burst({ at: { ...e.at, y: e.at.y + 0.6 }, n: 36, color: 0x4b4541, speed: [0.3, 1.6], size: [0.3, 0.7], life: [1, 2.4], glow: 0, gravity: -0.5, jitter: 1, grow: 1.4 }); break;
       case 'shock': this.impact('shock', { ...e.at, y: e.at.y + 0.1 }, { x: 0, y: 0.6, z: 0 }); P.burst({ at: { ...e.at, y: e.at.y + 0.15 }, n: 46, color: 0x5d5048, speed: [2.5, 7], size: [0.5, 1.1], life: [0.5, 1.2], glow: 0, gravity: -0.2, spread: 1, dir: { x: 0, y: 0.15, z: 0 }, drag: 3.6, grow: 1.6 });
         P.burst({ at: { ...e.at, y: e.at.y + 0.2 }, n: 40, color: 0xff6a20, intensity: 2.6, speed: [3, 10], size: [0.016, 0.034], life: [0.3, 0.8], glow: 1, gravity: 11, dir: { x: 0, y: 0.8, z: 0 }, streak: 6 }); this.flares.spawn('ring', e.at, e.radius * 2.3, 0.5, e.actor === this.sim.hero.id ? [2.6, 1.5, 0.45] : HOT); break;
       case 'land': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.1, z: h.z }, n: e.hard ? 22 : IMPACT.land.dust, color: 0x5d5249, speed: [0.8, 2.6], size: [0.2, 0.5], life: [0.35, 0.8], glow: 0, gravity: -0.2, dir: { x: 0, y: 0.1, z: 0 }, drag: 3.5, grow: 1.5 }); break; }
@@ -146,7 +165,7 @@ export class Stage {
   private ground(a: Actor, v: ActorView) {
     if (a.state.name === 'dead' && v.dissolve > 0.4) return; const on = a.grounded && a.state.name !== 'traverse', y = on ? a.pos.y - 0.03 : this.sim.physics.groundBelow({ x: a.pos.x, y: a.pos.y + 0.3, z: a.pos.z }, 5) ?? a.pos.y - 9, p = v.root.position, r = a.radius;
     const down = a.state.name === 'dead' || a.state.name === 'knockdown'; this.contact.add(p, y, r * (down ? 2.6 : 1.9), r * (down ? 2.6 : 1.7), a.yaw, 0.6, Math.max(0, a.pos.y - 0.03 - y));
-    if (v.soles && on) for (const f of v.soles()) this.contact.add(f, f.ground, 0.17, 0.3, a.yaw, 0.88, f.rise);
+    if (v.soles && on && dist2D(a.pos, this.sim.hero.pos) < 14) for (const f of v.soles()) this.contact.add(f, f.ground, 0.17, 0.3, a.yaw, 0.88, f.rise);
   }
 
   update(dt: number, alpha: number, cam: PerspectiveCamera, viewportH: number, gameDt: number) {
@@ -159,6 +178,7 @@ export class Stage {
       if (!near) continue;
       // Enemies live in bent time; Ade does not.
       const own = a === h ? gameDt : gameDt * sim.clock.world; v.update(a, sim, own, alpha, this.wind, a === h); this.ground(a, v); v.setShadow(a === h || dist2D(a.pos, h.pos) < A.shadow.extent + 4);
+      if (v instanceof AshboundView) this.ashbound(a, v, own);
       const s = a.state, atk = s.name === 'attack' ? s.attack! : null;
       const on = atk ? s.t > atk.windup * 0.72 && s.t < atk.windup + atk.active + 0.05 : s.name === 'execute' && s.t > 0.72 && s.t < 0.95;
       const tr = this.trails.get(a.id)!;

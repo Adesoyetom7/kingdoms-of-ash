@@ -13,7 +13,7 @@ export function ReadOut() {
 
 const NAMES: Record<string, string> = {
   soldier: 'Ashbound Soldier', brute: 'Corrupted Brute', guardian: 'Exiled Guardian', still: 'Stand still', free: 'Fight freely',
-  soldierSlash: 'Slash', soldierDouble: 'Double cut', soldierThrust: 'Thrust', bruteSweep: 'Sweep', bruteBackhand: 'Backhand', bruteSlam: 'Slam (perilous)', eliteCut1: 'Three cuts', eliteDelay: 'Delayed cut', eliteThrust: 'Thrust (perilous)',
+  soldierSlash: 'Slash', soldierDouble: 'Double cut', soldierHeavy: 'Heavy swing', soldierTriple: 'Three cuts', bruteSweep: 'Sweep', bruteBackhand: 'Backhand', bruteSlam: 'Slam (perilous)', eliteCut1: 'Three cuts', eliteDelay: 'Delayed cut', eliteThrust: 'Thrust (perilous)',
 };
 const Pick = <T extends string | number>({ label, value, of, onPick }: { label: string; value: T; of: [T, string][]; onPick: (v: T) => void }) => (
   <fieldset><legend>{label}</legend>{of.map(([v, n]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onPick(v)}>{n}</button>)}</fieldset>
@@ -45,8 +45,9 @@ export function Workbench() {
   return (
     <aside className="bench" aria-label="Training ground">
       <header><h2>Training ground</h2><button type="button" onClick={() => game.bench(false)}><kbd>T</kbd>Close</button></header>
+      <fieldset><legend>Ashbound trial</legend><button type="button" onClick={() => game.trial()}>Fight 1, then 2, 3 and 5 soldiers</button></fieldset>
       <Pick label="Foe" value={d.kind} of={(['soldier', 'brute', 'guardian'] as EnemyKind[]).map((k) => [k, NAMES[k]])} onPick={(kind) => game.setDrills({ kind })} />
-      <Pick label="How many" value={d.count} of={[[0, 'None'], [1, '1'], [2, '2'], [3, '3']]} onPick={(count) => game.setDrills({ count })} />
+      <Pick label="How many" value={d.count} of={[[0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5']]} onPick={(count) => game.setDrills({ count })} />
       <Pick label="What they do" value={d.drill ?? 'free'} of={['still', ...DRILLS[d.kind], 'free'].map((k) => [k, NAMES[k]])} onPick={(k) => game.setDrills({ drill: k === 'free' ? null : k })} />
       <Pick label="Speed of play" value={d.speed} of={[[1, 'Full'], [0.5, 'Half'], [0.2, 'One fifth'], [0.05, 'Crawl']]} onPick={(speed) => game.setDrills({ speed })} />
       <fieldset><legend>Ade</legend>{flag('endless', 'Endless health')}{flag('tireless', 'Endless stamina')}{flag('weakened', 'Badly wounded')}</fieldset>

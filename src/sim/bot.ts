@@ -1,4 +1,5 @@
 import { alive } from './combat';
+import { engaged } from './enemy';
 import { dist2D, yawTo } from './math';
 import type { Simulation } from './simulation';
 import { emptyInput, type Actor, type InputFrame } from './types';
@@ -18,6 +19,8 @@ const ROUTE: Goal[] = [
  */
 export class Bot {
   step = 0;
+  /** Waits where it is between fights instead of walking the route. */
+  stay = false;
   private reacted = -1;
   private tick = 0;
   private stuck = 0;
@@ -28,9 +31,9 @@ export class Bot {
     this.tick++;
     if (sim.cutscene) return i;
     if (h.state.name === 'dead') { if (sim.canRespawn) { sim.respawn(); this.step = this.nearestStep(); } return i; }
-    const foes = sim.actors.filter((a) => a.brain && alive(a) && a.brain.mode === 'combat' && dist2D(a.pos, h.pos) < 16 && Math.abs(a.pos.y - h.pos.y) < 2.5);
+    const foes = sim.actors.filter((a) => a.brain && alive(a) && engaged(a) && dist2D(a.pos, h.pos) < 16 && Math.abs(a.pos.y - h.pos.y) < 2.5);
     if (foes.length) return this.fight(i, foes.sort((a, b) => dist2D(a.pos, h.pos) - dist2D(b.pos, h.pos)));
-    return this.travel(i);
+    return this.stay ? i : this.travel(i);
   }
 
   private nearestStep() {

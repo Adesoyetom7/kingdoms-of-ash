@@ -1,12 +1,13 @@
 import { ENEMIES } from '../config/enemies';
-import { ENEMY_AI, PLAYER, SIM, TIME } from '../config/tuning';
+import { ENEMY_AI, GROUP, PLAYER, SIM, TIME } from '../config/tuning';
 import { levelColliders } from '../level/colliders';
 import { buildTerrainMesh, terrainHeight } from '../level/terrain';
 import type { Cutscene, LevelDef, Spawn, Vec3 } from '../level/types';
 import { Abilities } from './abilities';
 import { alive, canExecute, isElite, push, resolveAttacks } from './combat';
-import { createBrain, updateEnemy } from './enemy';
-import { dist2D, rng } from './math';
+import { createBrain, engaged, setMode, updateEnemy } from './enemy';
+import { Nav } from './nav';
+import { dist2D, rng, wrap, yawTo } from './math';
 import { initPhysics, Physics } from './physics';
 import { PlayerControl, updatePlayer } from './player';
 import { Progress } from './progress';
@@ -29,6 +30,9 @@ export class Simulation {
   afterStep?: (dt: number) => void;
   progress: Progress;
   physics: Physics;
+  readonly nav: Nav;
+  /** Which way the camera looks, so that attacks from outside the view can be held back. */
+  lookYaw = Math.PI;
   time = 0;
   /** Set while a camera shot owns the screen. Ade ignores input and cannot be hurt. */
   cutscene: { def: Cutscene; t: number; dur: number; done: () => void } | null = null;
@@ -52,6 +56,7 @@ export class Simulation {
   private constructor(readonly level: LevelDef, seed: number) {
     this.random = rng(seed);
     this.physics = new Physics(buildTerrainMesh(), levelColliders(level));
+    this.nav = new Nav(this.physics);
     const g = level.gate, a = level.arena;
     this.gateY = terrainHeight(g.x, g.z) + g.height / 2 - 0.1;
     this.sealY = terrainHeight(a.x, a.sealZ) + 2.5;
@@ -120,7 +125,7 @@ export class Simulation {
       for (const k of Object.keys(input.pressed) as (keyof typeof input.pressed)[]) if (input.pressed[k]) this.player.press(k);
       return;
     }
-    this.time += dt;
+    this.time += dt; this.lookYaw = input.lookYaw;
     if (this.cutscene) {
       const c = this.cutscene; c.t += dt;
       const skip = c.t > 0.6 && (input.pressed.interact || input.pressed.light || input.pressed.dodge);
@@ -137,7 +142,7 @@ export class Simulation {
     this.moveActors(dt);
     resolveAttacks(this, dt);
     this.abilities.update(dt);
-    this.inCombat = this.actors.some((a) => a.brain?.mode === 'combat' && alive(a) && dist2D(a.pos, this.hero.pos) < 18);
+    this.inCombat = this.actors.some((a) => engaged(a) && alive(a) && dist2D(a.pos, this.hero.pos) < 18);
     this.progress.update(dt);
     if (this.victoryT > 0 && (this.victoryT -= dt) <= 0) { this.progress.victory = true; this.emit({ type: 'victory' }); }
     this.afterStep?.(dt);
@@ -175,29 +180,38 @@ export class Simulation {
   }
 
   // ---- Encounters -------------------------------------------------------------------------------------
+  /** Hands out the right to attack. Everyone else keeps their distance, so a crowd is still a readable fight. */
   private shareTokens(dt: number) {
-    this.tokenCooldown -= dt;
+    this.tokenCooldown -= dt; this.sinceAttack += dt;
+    const h = this.hero, foes = this.actors.filter((a) => engaged(a) && alive(a)).sort((a, b) => dist2D(a.pos, h.pos) - dist2D(b.pos, h.pos));
+    foes.forEach((a, i) => { a.brain!.rank = i; });
     let held = 0, next: Actor | null = null, best = Infinity;
-    for (const a of this.actors) {
-      const b = a.brain;
-      if (!b || !alive(a)) continue;
-      if (b.hasToken) { held++; continue; }
-      if (b.mode !== 'combat' || b.cooldown > 0 || a.state.name !== 'move') continue;
-      const d = dist2D(a.pos, this.hero.pos);
+    for (const a of foes) {
+      const b = a.brain!;
+      if (b.hasToken) { held++; b.waited = 0; continue; } b.waited += dt;
+      if (b.cooldown > 0 || a.state.name !== 'move' || b.mode === 'guarding' || b.unseen > 0.6) continue;
+      // Those Ade can see go first, and nobody attacks through a comrade.
+      const yaw = yawTo(h.pos, a.pos), d = dist2D(a.pos, h.pos) + (Math.abs(wrap(yaw - this.lookYaw)) > 1 ? GROUP.unseen : 0) - b.waited * GROUP.waited;
+      if (foes.some((o) => o !== a && dist2D(o.pos, h.pos) < dist2D(a.pos, h.pos) && Math.abs(wrap(yawTo(h.pos, o.pos) - yaw)) < 0.3 && o.state.name !== 'broken')) continue;
       if (d < best) { best = d; next = a; }
     }
-    if (next && held < ENEMY_AI.attackTokens && this.tokenCooldown <= 0 && this.hero.state.name !== 'execute') next.brain!.hasToken = true;
+    if (next && held < GROUP.tokens[Math.min(foes.length, GROUP.tokens.length - 1)] && this.tokenCooldown <= 0 && h.state.name !== 'execute') { next.brain!.hasToken = true; this.tokenCooldown = GROUP.stagger; }
   }
+  /** Two attackers never start together. */
+  attackBegan() { this.sinceAttack = 0; }
+  /** Has the last attack been readable for long enough that another may start? */
+  get mayAttack() { return this.sinceAttack >= GROUP.stagger; }
+  private sinceAttack = 9;
   releaseToken(a: Actor) {
     if (!a.brain?.hasToken) return;
     a.brain.hasToken = false; a.brain.nextAttack = null;
-    this.tokenCooldown = ENEMY_AI.tokenCooldown;
+    this.tokenCooldown = Math.max(this.tokenCooldown, GROUP.rest);
   }
 
   alert(e: Actor, spread: boolean) {
     const b = e.brain!;
-    if (b.mode === 'combat') return;
-    b.mode = 'combat'; b.modeT = 0; b.cooldown = Math.min(b.cooldown, 0.5);
+    if (engaged(e)) return;
+    setMode(e, 'pursuit'); b.awareness = 1; b.unseen = 0; b.seen = { ...this.hero.pos }; b.cooldown = Math.min(b.cooldown, 0.5);
     if (e.state.name === 'dormant') setState(e, 'rise', 1.15);
     if (spread) for (const o of this.actors) if (o !== e && o.brain && alive(o) && o.brain.def.kind !== 'guardian' && dist2D(o.pos, e.pos) < ENEMY_AI.callForHelpRadius) this.alert(o, false);
   }
@@ -219,11 +233,13 @@ export class Simulation {
     this.emit({ type: 'executeImpact', attacker: p.id, target: t.id, at: { x: t.pos.x, y: t.pos.y + t.height * 0.55, z: t.pos.z }, final });
   }
 
-  killEnemy(e: Actor, by: Actor, executed = false) {
+  /** `variant` tells the picture how it fell: 0 where it stood, 1 finished on its knees, 2 thrown down by a heavy blow. */
+  killEnemy(e: Actor, by: Actor, executed = false, heavy = false) {
     this.releaseToken(e);
     e.hp = 0;
-    setState(e, 'dead', Infinity, { variant: executed ? 1 : 0 });
-    if (!executed) { push(e, by, 2); this.clock.play('kill'); }
+    setState(e, 'dead', Infinity, { variant: executed ? 1 : heavy ? 2 : 0 });
+    if (heavy) e.yaw = yawTo(e.pos, by.pos);
+    if (!executed) { push(e, by, heavy ? 3.4 : 2); this.clock.play('kill'); }
     this.emit({ type: 'death', actor: e.id, at: { ...e.pos } });
     if (isElite(e)) {
       this.progress.seal(false);

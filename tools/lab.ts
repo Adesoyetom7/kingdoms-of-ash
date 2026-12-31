@@ -32,7 +32,7 @@ for (let i = 0; i < n; i++) {
   const at = attack ? ATTACKS[attack] : undefined, D = at ? at.windup + at.active + at.recovery : dur;
   const pos = { x: sideways ? 0 : px, y: 0, z: sideways ? px : 0 };
   const a = { id: 1, faction: kind === 'ade' ? 'player' : 'enemy', kind, pos, prev: { ...pos }, yaw: 0, prevYaw: 0, vx: strafe, vz: speed, grounded: true, height: 1.8, radius: 0.4, state: { name: 'move', t: 0, dur: Infinity } } as unknown as Actor;
-  if (kind !== 'ade') { a.brain = createBrain(ENEMIES[kind], { id: 'x', kind, x: 0, z: 0, yaw: 0, behaviour: 'idle' }); a.brain.mode = ready ? 'combat' : 'idle'; }
+  if (kind !== 'ade') { a.brain = createBrain(ENEMIES[kind], { id: 'x', kind, x: 0, z: 0, yaw: 0, behaviour: 'idle' }); a.brain.mode = ready ? 'positioning' : 'idle'; }
   for (let k = 0; k < 40 + (speed || strafe ? i * 4 : 0); k++) v.update(a, sim, 1 / 60, 0, wind, false);
   if (at || state) {
     a.state = { name: at ? 'attack' : state!, t: 0, dur: D, attack: at, variant, dirX: 0, dirZ: 1, link: { kind: q.get('link') ?? 'leap' } as never };

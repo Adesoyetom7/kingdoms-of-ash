@@ -20,7 +20,8 @@ function Credits() {
       <h2>Credits</h2>
       <p><b>Ade</b> Model created with <Out to="https://www.meshy.ai/">Meshy</Out> – <Out to={CC}>CC BY 4.0 License</Out>. Changed for the game: textures compressed, animations trimmed, blended and retimed.</p>
       <p><b>The Oathkeeper</b> Original model made for Kingdoms of Ash.</p>
-      <p><b>Ashbound and the Homeland</b> Built from MakeHuman base bodies and Poly Haven surface scans, both CC0.</p>
+      <p><b>The Ashbound Soldier, Ashbound Blade and Fallen Sun Shield</b> Original models made for Kingdoms of Ash.</p>
+      <p><b>Brute, Guardian and the Homeland</b> Built from MakeHuman base bodies and Poly Haven surface scans, both CC0.</p>
       <p><b>Lettering</b> Marcellus SC and Spectral, SIL Open Font License.</p>
     </div>
   );
@@ -49,7 +50,7 @@ export function TitleScreen() {
     <div className="screen title">
       <h1>Kingdoms<span>of</span>Ash</h1>
       <p className="chapter">{STORY.chapter}</p>
-      <nav><button type="button" className="main" autoFocus onClick={() => game.begin()}>Return home</button><button type="button" onClick={() => void game.train()}>Training ground</button><button type="button" onClick={() => setMore(more === 'set' ? '' : 'set')}>{more === 'set' ? 'Hide controls' : 'Controls and settings'}</button><button type="button" onClick={() => setMore(more === 'who' ? '' : 'who')}>Credits</button></nav>
+      <nav><button type="button" className="main" autoFocus onClick={() => game.begin()}>Return home</button><button type="button" onClick={() => void game.train(true)}>Ashbound trial</button><button type="button" onClick={() => void game.train()}>Training ground</button><button type="button" onClick={() => setMore(more === 'set' ? '' : 'set')}>{more === 'set' ? 'Hide controls' : 'Controls and settings'}</button><button type="button" onClick={() => setMore(more === 'who' ? '' : 'who')}>Credits</button></nav>
       {more === 'set' && <div className="panel"><Controls /><Settings /></div>}
       {more === 'who' && <Credits />}
       <p className="foot">Mouse and keyboard or a gamepad. Best with headphones.</p>
@@ -65,7 +66,7 @@ export function OpeningText() {
 
 export function PauseScreen() {
   const training = useUi((s) => s.training);
-  return <div className="screen paused"><h2>Paused</h2><nav><button type="button" className="main" autoFocus onClick={() => game.resume()}>Continue</button>{training ? <button type="button" onClick={() => game.leaveTraining()}>Leave training</button> : <button type="button" onClick={() => void game.train()}>Training ground</button>}</nav><div className="panel"><Controls /><Settings /></div></div>;
+  return <div className="screen paused"><h2>Paused</h2><nav><button type="button" className="main" autoFocus onClick={() => game.resume()}>Continue</button><button type="button" onClick={() => void game.train(true)}>{training ? 'Start the Ashbound trial' : 'Ashbound trial'}</button>{training ? <button type="button" onClick={() => game.leaveTraining()}>Leave training</button> : <button type="button" onClick={() => void game.train()}>Training ground</button>}</nav><div className="panel"><Controls /><Settings /></div></div>;
 }
 
 export function LorePanel() {

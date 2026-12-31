@@ -11,7 +11,7 @@ export async function duel(kind: 'soldier' | 'brute' | 'guardian', gap = 1.8) {
   const foe = sim.actors.find((a) => a.brain)!;
   for (const [a, z] of [[sim.hero, gap], [foe, 0]] as [Actor, number][]) { a.pos = { x: 0, y: a.pos.y, z }; a.pos.y = 0.3; sim.physics.place(a); }
   sim.hero.yaw = Math.PI; foe.yaw = 0;
-  foe.brain!.mode = 'combat'; foe.brain!.cooldown = 1e9;
+  foe.brain!.mode = 'positioning'; foe.brain!.awareness = 1; foe.brain!.shieldRest = 1e9; foe.brain!.cooldown = 1e9;
   const events: SimEvent[] = [];
   const run = (seconds: number, input: Partial<InputFrame> = {}) => {
     for (let i = 0; i < Math.round(seconds * 60); i++) {

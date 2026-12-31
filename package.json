@@ -12,7 +12,8 @@
     "test": "vitest run",
     "bake:blade": "node scripts/bake-blade.mjs",
     "optimize:oathkeeper": "node scripts/optimize-oathkeeper.mjs",
-    "optimize:ade": "node scripts/optimize-ade.mjs"
+    "optimize:ade": "node scripts/optimize-ade.mjs",
+    "optimize:ashbound": "node scripts/optimize-ashbound.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

@@ -1,6 +1,6 @@
 # Characters, weapons and animation
 
-This page is about the enemies and Ade's stand-in body. The official Ade and Oathkeeper are in [ADE.md](ADE.md).
+This page is about the brute, the Guardian and the stand-in bodies. The official Ashbound Soldier is in [ASHBOUND.md](ASHBOUND.md). The official Ade and Oathkeeper are in [ADE.md](ADE.md).
 
 ```
 art/ (Blender, Python) ─► public/models/*.glb ─► gltf.ts ─► boneMap + rest pose ─► driver ─► screen

@@ -3,6 +3,7 @@ import { ATTACKS, HEAVY_BRANCH_FROM, LIGHT_CHAIN, type AttackDef } from '../conf
 import { LOCK_ON, PLAYER } from '../config/tuning';
 import type { WeaponId } from '../config/weapons';
 import { alive, isElite, isHostile } from './combat';
+import { engaged } from './enemy';
 import { approach, clamp, dist2D, turnTo, wrap, yawTo } from './math';
 import type { Simulation } from './simulation';
 import { setState } from './state';
@@ -376,7 +377,7 @@ function updateLock(sim: Simulation, input: InputFrame) {
   if (pc.take('lock')) { pc.lockId = cur ? null : pick(LOCK_ON.range, LOCK_ON.halfAngle)?.id ?? null; return; }
   if (!cur) { pc.lockId = null; return; }
   if (!alive(cur) || (cur.brain && cur.hp <= 0 && cur.state.name === 'executed' && !isElite(cur))) {
-    pc.lockId = sim.actors.some((e) => e.brain?.mode === 'combat' && alive(e)) ? pick(LOCK_ON.autoSwitchRange, Math.PI, cur)?.id ?? null : null;
+    pc.lockId = sim.actors.some((e) => engaged(e) && alive(e)) ? pick(LOCK_ON.autoSwitchRange, Math.PI, cur)?.id ?? null : null;
     return;
   }
   if (dist2D(cur.pos, p.pos) > LOCK_ON.breakRange) { pc.lockId = null; return; }

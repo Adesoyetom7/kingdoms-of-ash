@@ -52,10 +52,12 @@ export interface Actor {
   brain?: EnemyBrain;
 }
 
+export type EnemyMode = 'idle' | 'patrol' | 'suspicious' | 'alerted' | 'pursuit' | 'positioning' | 'preparing' | 'attacking' | 'guarding' | 'staggered' | 'recovering' | 'returning' | 'dead';
+
 export interface EnemyBrain {
   def: EnemyDef;
   spawn: Spawn;
-  mode: 'idle' | 'alert' | 'combat' | 'return';
+  mode: EnemyMode;
   modeT: number;
   cooldown: number;
   strafe: number; strafeT: number;
@@ -67,6 +69,19 @@ export interface EnemyBrain {
   guardStreak: number;
   phase: number;
   stuck: number;
+  /** 0 unaware to 1 certain. Seconds since it last had a clear view of Ade, and where that was. */
+  awareness: number; unseen: number; seen: Vec3 | null;
+  sees: boolean; seesT: number;
+  /** Shield: seconds until it may go up again, seconds it stays up, blows stopped so far, and the last swing it made up its mind about. */
+  shieldRest: number; shieldT: number; blocks: number; answered?: ActorState;
+  /** Where it was at the last check for being stuck. */
+  was?: { x: number; z: number };
+  /** Seconds since its last turn to attack. */
+  waited: number;
+  /** Place in the queue around Ade, 0 nearest. */
+  rank: number;
+  /** Corners left to walk through: empty is straight ahead, null is no way found. */
+  route: Vec3[] | null; routeT: number;
   /** Set by the training ground: stands where it is, facing Ade, until it is told to act. */
   held?: boolean;
 }
@@ -89,7 +104,7 @@ export type SimEvent =
   | { type: 'swing'; actor: number; attack: string; heavy: boolean }
   | { type: 'telegraph'; actor: number; perilous: boolean }
   | { type: 'hit'; attacker: number; target: number; at: Vec3; dirX: number; dirZ: number; damage: number; heavy: boolean; attack: string; /** Which way the blade was travelling, when known. */ cut?: Vec3 }
-  | { type: 'blocked'; attacker: number; target: number; at: Vec3 }
+  | { type: 'blocked'; attacker: number; target: number; at: Vec3; /** Stopped by a shield rather than a blade. */ shield?: boolean }
   | { type: 'parried'; attacker: number; target: number; at: Vec3 }
   | { type: 'guardBreak'; actor: number }
   | { type: 'jump'; actor: number } | { type: 'land'; actor: number; hard: boolean }
@@ -101,8 +116,9 @@ export type SimEvent =
   | { type: 'executeStart'; attacker: number; target: number }
   | { type: 'executeImpact'; attacker: number; target: number; at: Vec3; final: boolean }
   | { type: 'death'; actor: number; at: Vec3 }
+  | { type: 'toppled'; actor: number }
   | { type: 'playerDeath' } | { type: 'respawn' }
-  | { type: 'alerted'; actor: number }
+  | { type: 'alerted'; actor: number } | { type: 'suspicious'; actor: number }
   | { type: 'phase'; actor: number; at: Vec3 }
   | { type: 'heal'; actor: number }
   | { type: 'traverse'; actor: number; kind: 'leap' | 'climb' }

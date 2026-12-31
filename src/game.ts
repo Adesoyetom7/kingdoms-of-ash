@@ -20,7 +20,7 @@ import { hitImpact } from './config/impact';
 import { alive } from './sim/combat';
 import { engaged } from './sim/enemy';
 import { dist2D } from './sim/math';
-import { lockTarget } from './sim/player';
+import { aimTarget, lockTarget } from './sim/targeting';
 import { Simulation } from './sim/simulation';
 import type { Actor, SimEvent } from './sim/types';
 import { setUi, useUi, type UiState } from './state/store';
@@ -200,7 +200,7 @@ export class Game {
     }
     const w = o.clientWidth, h = o.clientHeight, { sim } = this;
     const place = (el: HTMLElement, x: number, y: number, z: number) => { v.set(x, y, z).project(cam); if (v.z > 1) return false; el.style.transform = `translate(${((v.x * 0.5 + 0.5) * w).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * h).toFixed(1)}px)`; return true; };
-    const t = sim.cutscene ? null : lockTarget(sim);
+    const hard = lockTarget(sim), t = sim.cutscene ? null : aimTarget(sim); this.dot.classList.toggle('soft', !hard);
     this.dot.style.opacity = t && sim.hero.state.name !== 'execute' && place(this.dot, t.pos.x, t.pos.y + t.height * 0.62, t.pos.z) ? '1' : '0';
     const foes = sim.actors.filter((a) => a.brain && !a.brain.def.phases && alive(a) && engaged(a) && dist2D(a.pos, sim.hero.pos) < 18).slice(0, 6) as Actor[];
     this.bars.forEach((b, i) => {
@@ -213,7 +213,7 @@ export class Game {
   /** Everything worth knowing about Ade at this instant. */
   private read(dt: number) {
     if (!this.readout || (this.readT -= dt) > 0) return; this.readT = 0.05;
-    const { sim } = this, h = sim.hero, s = h.state, p = sim.player, a = s.attack, v = this.heroView?.debug, n = (x: number, d = 2) => x.toFixed(d), i = this.gl.info.render, foe = lockTarget(sim);
+    const { sim } = this, h = sim.hero, s = h.state, p = sim.player, a = s.attack, v = this.heroView?.debug, n = (x: number, d = 2) => x.toFixed(d), i = this.gl.info.render, foe = aimTarget(sim);
     const part = s.name === 'attack' ? (s.t < a!.windup ? `wind-up${s.charge ? ` (held ${n(s.charge)} s)` : ''}` : s.t < a!.windup + a!.active ? 'CUTTING' : 'recovery') : s.name === 'dodge' ? (s.t < PLAYER.dodge.perfectWindow ? 'perfect window' : 'committed') : s.name === 'block' ? (p.parryTimer > 0 ? 'PARRY WINDOW' : 'guard') : sim.inCombat ? 'ready' : 'at ease';
     const open = [p.riposte > 0 && `riposte ${n(p.riposte)}`, p.counter > 0 && `counter ${n(p.counter)}`, p.focus > 0 && `focus ${n(p.focus)}`, p.invuln > 0 && `untouchable ${n(p.invuln)}`].filter(Boolean).join(', ') || 'none';
     this.readout.textContent = [

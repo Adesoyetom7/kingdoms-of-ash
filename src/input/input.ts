@@ -14,6 +14,10 @@ export class Input {
   onTool?: (t: 'debug' | 'bench') => void;
   /** While a panel is open the pointer is free: clicks do not strike, and dragging the view turns it. */
   free = false;
+  /** True while a hard lock is held: only then does a flick of the mouse ask for the next foe. Otherwise looking is just looking. */
+  locked = false;
+  /** Seconds since the player last turned the view. Camera help waits for this. */
+  idle = 9;
   private held = new Set<string>();
   private pressed: InputFrame['pressed'] = {};
   private walk = false;
@@ -66,13 +70,15 @@ export class Input {
   look(dx: number, dy: number) {
     dx = Math.max(-0.35, Math.min(0.35, dx)); dy = Math.max(-0.35, Math.min(0.35, dy));
     this.yaw -= dx; this.pitch = Math.max(CAMERA.minPitch, Math.min(CAMERA.maxPitch, this.pitch + dy));
+    if (Math.abs(dx) + Math.abs(dy) > 0.0015) this.idle = 0;
     // A hard sideways flick while locked on asks for the next target.
     this.flick = this.flick * 0.8 + dx;
+    if (!this.locked) this.flick = 0;
     if (Math.abs(this.flick) > 0.5) { this.pressed[this.flick > 0 ? 'lockNext' : 'lockPrev'] = true; this.flick = 0; }
   }
 
   read(dt: number): InputFrame {
-    const f = emptyInput(), h = this.held;
+    const f = emptyInput(), h = this.held; this.idle += dt;
     if (!this.enabled) { f.lookYaw = this.yaw; return f; }
     let mx = (h.has('KeyD') ? 1 : 0) - (h.has('KeyA') ? 1 : 0), my = (h.has('KeyW') ? 1 : 0) - (h.has('KeyS') ? 1 : 0);
     const n = Math.hypot(mx, my); if (n > 1) { mx /= n; my /= n; }

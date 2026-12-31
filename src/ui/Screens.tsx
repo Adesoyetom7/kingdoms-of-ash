@@ -7,7 +7,7 @@ import { Keys } from './Hud';
 
 const CONTROLS: [string, string][] = [
   ['Move', '[W] [A] [S] [D]'], ['Look', '[Mouse] or arrow keys'], ['Sprint / walk', '[Shift] / [C]'], ['Dodge', '[Space]'], ['Light attack', '[Left mouse] or [J]'], ['Heavy, hold to charge', '[R] or [K]'],
-  ['Block, tap to parry', '[Right mouse] or [L]'], ['Lock on, switch', '[Q], [Wheel]'], ['Execute, interact, climb', '[E]'], ['Jump', '[V]'], ['Drink', '[F]'], ['Pause', '[Esc] or [P]'], ['Read-out', '[F3]'],
+  ['Block, tap to parry', '[Right mouse] or [L]'], ['Switch target', '[Wheel]'], ['Hard lock', '[Q]'], ['Execute, interact, climb', '[E]'], ['Jump', '[V]'], ['Drink', '[F]'], ['Pause', '[Esc] or [P]'], ['Read-out', '[F3]'],
 ];
 const Controls = () => <dl className="controls">{CONTROLS.map(([k, c]) => <div key={k}><dt>{k}</dt><dd><Keys text={c} /></dd></div>)}</dl>;
 

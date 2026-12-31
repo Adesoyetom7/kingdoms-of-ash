@@ -70,7 +70,6 @@ export const PLAYER = {
   heal: { charges: 3, amount: 55, duration: 1.15, applyAt: 0.72, moveSpeed: 1.1 },
   execution: { range: 2.7, duration: 2.15, impactAt: 0.86, spacing: 1.2, healAmount: 14 },
   fall: { depth: 5.5, damage: 18 },
-  softTarget: { range: 4.6, halfAngle: 1.25 },
   /** `arise` is the climb back to the feet. A dodge can cut it short. */
   hurt: { light: 0.42, heavy: 0.72, knockdown: 1.2, arise: 0.95, ariseCancelAt: 0.3, guardBreak: 1.25, invulnAfter: 0.35 },
   jump: { speed: 6.3, stamina: 8, airControl: 7, landing: 0.2 },
@@ -80,6 +79,24 @@ export const PLAYER = {
   strikeDistance: 1.15,
   /** Below this share of health Ade walks and stands wounded. Running, dodging and fighting are not affected. */
   wounded: 0.25,
+} as const;
+
+/**
+ * Soft targeting: who the next blow is meant for, chosen without a key. Lowest score wins.
+ * `distance` is per metre and `view` and `stick` per radian away from where the player looks and pushes.
+ */
+export const AIM = {
+  range: 7.5, breakRange: 10, height: 2.2,
+  score: { distance: 1, view: 1.5, stick: 3, threat: 1.6, swinging: 1.2, unaware: 2.5, current: 1.3 },
+  /** Seconds between looks, seconds out of sight before letting go, seconds a hand-picked target is kept. */
+  every: 0.1, lose: 0.7, keep: 3,
+  /** Blows turn to a foe this close on any side, and this far only when the player looks or pushes that way. */
+  strike: 3.6, strikeAhead: 5.6, ahead: 1.0,
+  /** A foe who has not noticed Ade is only struck at when it is where the player looks or pushes. */
+  turn: [11, 17], wait: { angle: 1.1, most: 0.13 },
+  squareUp: 4.5, squareUpTurn: 5,
+  /** The camera leaves the target alone inside `free` radians of centre and drifts to it outside. The mouse always wins. */
+  camera: { free: 0.5, rate: 1.7, striking: 2.6, rest: 0.7, back: 0.45 },
 } as const;
 
 export const LOCK_ON = { range: 16, breakRange: 21, halfAngle: 1.1, autoSwitchRange: 10 } as const;

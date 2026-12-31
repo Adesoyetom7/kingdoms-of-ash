@@ -69,7 +69,7 @@ export const LORE: Record<string, { title: string; body: string[] }> = {
 
 export const HINTS: Record<string, { title: string; body: string }> = {
   move: { title: 'Movement', body: '[WASD] move\n[Shift] sprint\n[C] walk\n[Mouse] look' },
-  fight: { title: 'Blade', body: '[Left mouse] light chain\n[R] heavy, hold to charge\n[Q] lock on' },
+  fight: { title: 'Blade', body: '[Left mouse] light chain\n[R] heavy, hold to charge\nBlows turn to the nearest threat. [Wheel] switches, [Q] holds one' },
   parry: { title: 'Parry', body: 'Tap [Right mouse] as a blow lands, then strike at once to answer. Break their posture, then [E] to execute.' },
   brute: { title: 'Perilous attacks', body: 'A red glint cannot be blocked. [Space] through it at the last moment and time bends: strike to answer.' },
   training: { title: 'Training ground', body: '[T] drills, speed and sword fitting\n[F3] read-out\n[G] Ancestral Awakening\n[Esc] pause or leave' },

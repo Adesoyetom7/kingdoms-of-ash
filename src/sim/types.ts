@@ -27,6 +27,8 @@ export interface ActorState {
   /** Metres an attack will travel to reach its target. */
   travel?: number;
   ability?: AbilityId;
+  /** Seconds a blow has waited for the body to turn. */
+  held?: number;
 }
 
 export type Faction = 'player' | 'ally' | 'enemy';

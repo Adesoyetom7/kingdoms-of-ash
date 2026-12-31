@@ -90,7 +90,7 @@ export class Simulation {
     return a;
   }
 
-  removeEnemy(e: Actor) { this.releaseToken(e); this.physics.removeActor(e); this.actors.splice(this.actors.indexOf(e), 1); if (this.player.lockId === e.id) this.player.lockId = null; }
+  removeEnemy(e: Actor) { this.releaseToken(e); this.physics.removeActor(e); this.actors.splice(this.actors.indexOf(e), 1); if (this.player.lockId === e.id) this.player.lockId = null; if (this.player.aimId === e.id) this.player.aimId = null; }
   spawn(s: Spawn) {
     const d = ENEMIES[s.kind];
     const e = this.addActor({ id: 0, faction: 'enemy', kind: d.kind, name: d.name, pos: this.ground(s.x, s.z), yaw: s.yaw, radius: d.radius, height: d.height, maxHp: d.hp, maxPosture: d.posture });
@@ -268,7 +268,7 @@ export class Simulation {
 
   // ---- Death and return -------------------------------------------------------------------------------
   killPlayer() {
-    this.deadT = 0; this.player.lockId = null;
+    this.deadT = 0; this.player.lockId = this.player.aimId = null;
     setState(this.hero, 'dead');
     this.clock.reset(); this.clock.play('death'); this.abilities.reset();
     this.emit({ type: 'playerDeath' });

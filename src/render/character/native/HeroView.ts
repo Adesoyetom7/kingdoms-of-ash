@@ -3,6 +3,7 @@ import { CARRY, HERO } from '../../../config/heroMotion';
 import { WEAPONS } from '../../../config/weapons';
 import { clamp, lerp, wrap } from '../../../sim/math';
 import type { Simulation } from '../../../sim/simulation';
+import { aimTarget } from '../../../sim/targeting';
 import type { Actor } from '../../../sim/types';
 import { HeroAnimator } from './heroAnimator';
 import { weaponFor, type HeroModel } from './heroModel';
@@ -61,7 +62,7 @@ export class HeroView extends NativeView {
     const tired = 1 - sim.player.stamina / 100; this.breath += dt * (1.5 + tired * 2.6);
     const b = Math.sin(this.breath) * (0.012 + tired * 0.02) * live * (1 - M.stride * 0.6); turnInWorld(this.spine[1], q.setFromAxisAngle(side, -b)); turnInWorld(this.neck, q.setFromAxisAngle(side, b * 0.8));
     this.fold(dt);
-    const foe = sim.player.lockId !== null ? sim.actor(sim.player.lockId) : undefined, watch = foe && M.upright > 0.5 && live && !['attack', 'execute', 'deflect', 'hit', 'dodge'].includes(a.state.name);
+    const foe = aimTarget(sim), watch = foe && M.upright > 0.5 && live && !['attack', 'execute', 'deflect', 'hit', 'dodge'].includes(a.state.name);
     this.lookAt(watch ? { x: foe.pos.x, y: foe.pos.y + foe.height * 0.86, z: foe.pos.z } : null, dt);
   }
 

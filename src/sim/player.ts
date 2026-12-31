@@ -1,12 +1,12 @@
 import { ABILITIES } from '../config/abilities';
 import { ATTACKS, HEAVY_BRANCH_FROM, LIGHT_CHAIN, type AttackDef } from '../config/attacks';
-import { LOCK_ON, PLAYER } from '../config/tuning';
+import { AIM, PLAYER } from '../config/tuning';
 import type { WeaponId } from '../config/weapons';
 import { alive, isElite, isHostile } from './combat';
-import { engaged } from './enemy';
 import { approach, clamp, dist2D, turnTo, wrap, yawTo } from './math';
 import type { Simulation } from './simulation';
 import { setState } from './state';
+import { aimTarget, lockTarget, strikeTarget, updateAim } from './targeting';
 import type { ActionName, Actor, InputFrame } from './types';
 
 /** Player-only resources and timers. The body itself is an ordinary Actor. */
@@ -23,7 +23,12 @@ export class PlayerControl {
   weapon: WeaponId = 'oathkeeper';
   focus = 0;
   invuln = 0;
+  /** Hard lock: chosen with a key, held until it is let go. */
   lockId: number | null = null;
+  /** Soft target: chosen for the player while there is someone to fight. It never steers the feet. */
+  aimId: number | null = null;
+  /** Seconds a target picked by hand stays picked, and seconds the current one has been out of sight. */
+  aimHeld = 0; aimLost = 0; aimLook = 0;
   combo = 0;
   comboGrace = 0;
   sprinting = false;
@@ -90,7 +95,7 @@ export function updatePlayer(sim: Simulation, input: InputFrame, dt: number) {
   for (const a of Object.keys(input.pressed) as ActionName[]) if (input.pressed[a]) pc.press(a);
   pc.tick(dt, p);
   s.t += dt;
-  updateLock(sim, input);
+  updateAim(sim, input, dt);
   if (pc.take('block')) pc.raiseGuard();
 
   const target = lockTarget(sim);
@@ -219,7 +224,9 @@ function locomote(sim: Simulation, input: InputFrame, mag: number, target: Actor
     const dx = tx - p.vx, dz = tz - p.vz, d = Math.hypot(dx, dz);
     const k = d > rate ? rate / d : 1;
     p.vx += dx * k; p.vz += dz * k;
-    p.yaw = turnTo(p.yaw, target ? yawTo(p.pos, target.pos) : input.lookYaw, PLAYER.turnRate * dt);
+    // A raised guard meets whoever is being fought, wherever the camera points.
+    const foe = target ?? aimTarget(sim);
+    p.yaw = turnTo(p.yaw, foe ? yawTo(p.pos, foe.pos) : input.lookYaw, PLAYER.turnRate * dt);
   } else {
     // Unlocked: speed is carried along the facing, so turning has mass.
     const v = Math.hypot(p.vx, p.vz);
@@ -229,7 +236,12 @@ function locomote(sim: Simulation, input: InputFrame, mag: number, target: Actor
       const eased = speed * (diff > 1.9 ? 0.25 : diff > 0.9 ? 0.7 : 1);
       const nv = approach(v, eased, (eased > v ? (pc.sprinting ? PLAYER.sprintAccel : PLAYER.accel) : PLAYER.decel) * dt);
       p.vx = Math.sin(p.yaw) * nv; p.vz = Math.cos(p.yaw) * nv;
-    } else brake(p, dt);
+    } else {
+      brake(p, dt);
+      // Standing in a fight, Ade squares up to the foe. Any step the player takes overrules it.
+      const foe = aimTarget(sim);
+      if (foe && dist2D(p.pos, foe.pos) < AIM.squareUp && Math.hypot(p.vx, p.vz) < 0.5) p.yaw = turnTo(p.yaw, yawTo(p.pos, foe.pos), AIM.squareUpTurn * dt);
+    }
   }
 }
 
@@ -293,7 +305,8 @@ function startAttack(sim: Simulation, id: string, input: InputFrame, mag: number
   pc.combo = chainIndex >= 0 ? chainIndex + 1 : id === 'riposte' || id === 'counter' ? 2 : 0;
   if (id === 'counter') pc.counter = 0;
   if (id === 'riposte') pc.riposte = 0;
-  const t = softTarget(sim, mag > 0.1 ? moveYaw(input) : p.yaw);
+  const t = strikeTarget(sim, input.lookYaw, mag > 0.3 ? moveYaw(input) : null);
+  if (t) pc.aimId = t.id;
   setState(p, 'attack', atk.windup + atk.active + atk.recovery, { attack: atk, charge: 0, otherId: t?.id, dirZ: t ? undefined : mag > 0.1 ? moveYaw(input) : p.yaw });
 }
 
@@ -305,7 +318,12 @@ function updateAttack(sim: Simulation, input: InputFrame, mag: number, target: A
     if (s.charge! >= 0.7) return startAttack(sim, 'judgment', input, mag);
   }
   const victim = (s.otherId !== undefined && sim.actor(s.otherId)) || target;
-  if (s.t < atk.windup) p.yaw = turnTo(p.yaw, victim ? yawTo(p.pos, victim.pos) : s.dirZ ?? p.yaw, 11 * dt);
+  if (s.t < atk.windup) {
+    const want = victim ? yawTo(p.pos, victim.pos) : s.dirZ ?? p.yaw, off = Math.abs(wrap(want - p.yaw));
+    p.yaw = turnTo(p.yaw, want, clamp(off / 0.13, AIM.turn[0], AIM.turn[1]) * dt);
+    // A foe behind: the blow waits at the top of the swing for the body to come round, never longer than a moment.
+    if (off > AIM.wait.angle && s.t > atk.windup * 0.45 && (s.held ?? 0) < AIM.wait.most) { s.held = (s.held ?? 0) + dt; s.t -= dt; }
+  }
   lungeMotion(sim, p, atk, dt);
   if (!s.variant && s.t >= (atk.id === 'heavy' ? atk.windup - 0.05 : atk.windup * 0.72)) { s.variant = 1; sim.emit({ type: 'swing', actor: p.id, attack: atk.id, heavy: atk.reaction === 'heavy' }); }
 
@@ -341,58 +359,10 @@ export function lungeMotion(sim: Simulation, a: Actor, atk: AttackDef, dt: numbe
     const gap = dist2D(a.pos, o.pos) - a.radius - o.radius;
     if (gap < (mine ? PLAYER.strikeDistance - 0.72 : 0.55) && Math.abs(wrap(yawTo(a.pos, o.pos) - a.yaw)) < 0.9) v = 0;
   }
+  // Still coming round: the feet wait, so Ade never slides sideways past the foe.
+  const aim = mine && a.state.otherId !== undefined ? sim.actor(a.state.otherId) : undefined;
+  if (aim) v *= clamp(Math.cos(wrap(yawTo(a.pos, aim.pos) - a.yaw)) * 1.5, 0, 1);
   a.vx = Math.sin(a.yaw) * v; a.vz = Math.cos(a.yaw) * v;
-}
-
-function softTarget(sim: Simulation, yaw: number): Actor | null {
-  const locked = lockTarget(sim);
-  if (locked) return dist2D(locked.pos, sim.hero.pos) < 7 ? locked : null;
-  let best: Actor | null = null, score = Infinity;
-  for (const e of sim.actors) {
-    if (e.faction !== 'enemy' || !alive(e)) continue;
-    const d = dist2D(e.pos, sim.hero.pos), off = Math.abs(wrap(yawTo(sim.hero.pos, e.pos) - yaw));
-    if (d > PLAYER.softTarget.range || off > PLAYER.softTarget.halfAngle) continue;
-    const v = d + off * 1.6;
-    if (v < score) { score = v; best = e; }
-  }
-  return best;
-}
-
-export const lockTarget = (sim: Simulation) => (sim.player.lockId === null ? null : sim.actor(sim.player.lockId) ?? null);
-const lockable = (sim: Simulation, e: Actor) => e.faction === 'enemy' && alive(e) && e.state.name !== 'dormant' && Math.abs(e.pos.y - sim.hero.pos.y) < 5;
-
-function updateLock(sim: Simulation, input: InputFrame) {
-  const pc = sim.player, p = sim.hero, cur = lockTarget(sim);
-  const pick = (range: number, half: number, except?: Actor) => {
-    let best: Actor | null = null, score = Infinity;
-    for (const e of sim.actors) {
-      if (!lockable(sim, e) || e === except) continue;
-      const d = dist2D(e.pos, p.pos), off = Math.abs(wrap(yawTo(p.pos, e.pos) - input.lookYaw));
-      if (d > range || off > half) continue;
-      const v = d * 0.5 + off * 6;
-      if (v < score) { score = v; best = e; }
-    }
-    return best;
-  };
-  if (pc.take('lock')) { pc.lockId = cur ? null : pick(LOCK_ON.range, LOCK_ON.halfAngle)?.id ?? null; return; }
-  if (!cur) { pc.lockId = null; return; }
-  if (!alive(cur) || (cur.brain && cur.hp <= 0 && cur.state.name === 'executed' && !isElite(cur))) {
-    pc.lockId = sim.actors.some((e) => engaged(e) && alive(e)) ? pick(LOCK_ON.autoSwitchRange, Math.PI, cur)?.id ?? null : null;
-    return;
-  }
-  if (dist2D(cur.pos, p.pos) > LOCK_ON.breakRange) { pc.lockId = null; return; }
-  const side = pc.take('lockNext') ? 1 : pc.take('lockPrev') ? -1 : 0;
-  if (side) {
-    const from = yawTo(p.pos, cur.pos);
-    let best: Actor | null = null, score = Infinity;
-    for (const e of sim.actors) {
-      if (!lockable(sim, e) || e === cur || dist2D(e.pos, p.pos) > LOCK_ON.range) continue;
-      // Screen-right is clockwise, which is decreasing yaw.
-      const off = -wrap(yawTo(p.pos, e.pos) - from) * side;
-      if (off > 0 && off < score) { score = off; best = e; }
-    }
-    if (best) pc.lockId = best.id;
-  }
 }
 
 function updateTraverse(sim: Simulation, p: Actor) {

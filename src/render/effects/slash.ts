@@ -1,0 +1,72 @@
+import { BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3, AdditiveBlending } from 'three';
+
+const KEEP = 12, SUB = 4, SEG = (KEEP - 1) * SUB;
+const spline = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+
+/** Ribbon swept by a blade, smoothed between frames so fast arcs stay round. */
+export class SlashTrail {
+  readonly mesh: Mesh;
+  private pts: { b: Vector3; t: Vector3; age: number; on: boolean }[] = Array.from({ length: KEEP }, () => ({ b: new Vector3(), t: new Vector3(), age: 9, on: false }));
+  private geo = new BufferGeometry(); private pos = new Float32Array((SEG + 1) * 6); private al = new Float32Array((SEG + 1) * 2);
+  readonly color = new Color(1, 0.85, 0.65);
+  constructor() {
+    const idx: number[] = [], side = new Float32Array((SEG + 1) * 2);
+    for (let i = 0; i <= SEG; i++) { side[i * 2 + 1] = 1; if (i < SEG) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
+    const p = new BufferAttribute(this.pos, 3), a = new BufferAttribute(this.al, 1); p.setUsage(DynamicDrawUsage); a.setUsage(DynamicDrawUsage);
+    this.geo.setAttribute('position', p); this.geo.setAttribute('aA', a); this.geo.setAttribute('aS', new BufferAttribute(side, 1)); this.geo.setIndex(idx);
+    this.mesh = new Mesh(this.geo, new ShaderMaterial({
+      transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { uC: { value: this.color } },
+      vertexShader: 'attribute float aA,aS; varying float vA,vS; void main(){ vA=aA; vS=aS; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }',
+      fragmentShader: 'varying float vA,vS; uniform vec3 uC; void main(){ float e=smoothstep(0.0,0.75,vS)*smoothstep(1.0,0.93,vS); float a=vA*vA*e; gl_FragColor=vec4(uC*a*(0.45+1.3*smoothstep(0.7,1.0,vS)), a*0.12); }',
+    }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = false;
+  }
+  update(dt: number, base: Vector3, tip: Vector3, on: boolean) {
+    for (const p of this.pts) p.age += dt;
+    if (dt > 0) { const last = this.pts.pop()!; last.b.copy(base).lerp(tip, 0.25); last.t.copy(tip); last.age = 0; last.on = on; this.pts.unshift(last); }
+    let any = false;
+    for (let i = 0; i <= SEG; i++) {
+      const s = Math.min(KEEP - 2, Math.floor(i / SUB)), t = i / SUB - s, P = this.pts, a = P[Math.max(0, s - 1)], b = P[s], c = P[s + 1], d = P[Math.min(KEEP - 1, s + 2)];
+      const o = i * 6;
+      for (const [k, off] of [['b', 0], ['t', 3]] as const) {
+        this.pos[o + off] = spline(a[k].x, b[k].x, c[k].x, d[k].x, t); this.pos[o + off + 1] = spline(a[k].y, b[k].y, c[k].y, d[k].y, t); this.pos[o + off + 2] = spline(a[k].z, b[k].z, c[k].z, d[k].z, t);
+      }
+      const v = b.on && c.on ? Math.max(0, 1 - (b.age + (c.age - b.age) * t) / 0.17) : 0;
+      this.al[i * 2] = this.al[i * 2 + 1] = v; if (v > 0.01) any = true;
+    }
+    this.mesh.visible = any;
+    if (any) { this.geo.attributes.position.needsUpdate = true; this.geo.attributes.aA.needsUpdate = true; }
+  }
+}
+
+/** Four-point glint and ground shock ring, pooled. */
+export class Flares {
+  readonly meshes: Mesh[] = [];
+  private live: { m: Mesh; t: number; dur: number; size: number; ring: boolean }[] = [];
+  private make(ring: boolean) {
+    const m = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: ring, blending: AdditiveBlending, side: DoubleSide, uniforms: { uC: { value: new Color() }, uK: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv-0.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: ring
+        ? 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ float r=length(vUv)*2.0; float e=smoothstep(uK-0.28,uK,r)*smoothstep(uK+0.03,uK,r); gl_FragColor=vec4(uC*e*(1.0-uK)*2.0,1.0); }'
+        : 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ vec2 a=abs(vUv)*2.0; float s=0.012/(a.x*a.y*14.0+0.012)*max(0.0,1.0-length(a)); float core=pow(max(0.0,1.0-length(a)*2.4),3.0); gl_FragColor=vec4(uC*(s+core*1.5)*sin(uK*3.1416)*3.0,1.0); }',
+    }));
+    m.frustumCulled = false; m.visible = false; m.renderOrder = 8; this.meshes.push(m); return m;
+  }
+  private pool = { glint: [0, 1, 2, 3].map(() => this.make(false)), ring: [0, 1, 2].map(() => this.make(true)) };
+  spawn(kind: 'glint' | 'ring', at: { x: number; y: number; z: number }, size: number, dur: number, color: [number, number, number]) {
+    const m = this.pool[kind].shift()!; this.pool[kind].push(m); this.live = this.live.filter((l) => l.m !== m);
+    m.position.set(at.x, at.y + (kind === 'ring' ? 0.12 : 0), at.z); m.visible = true;
+    (m.material as ShaderMaterial).uniforms.uC.value.setRGB(...color);
+    m.scale.setScalar(size); if (kind === 'ring') m.rotation.set(-Math.PI / 2, 0, 0);
+    this.live.push({ m, t: 0, dur, size, ring: kind === 'ring' });
+    return m;
+  }
+  update(dt: number, cam: { quaternion: Mesh['quaternion'] }) {
+    this.live = this.live.filter((l) => {
+      l.t += dt; const k = l.t / l.dur; (l.m.material as ShaderMaterial).uniforms.uK.value = Math.min(1, k);
+      if (!l.ring) { l.m.quaternion.copy(cam.quaternion); l.m.rotateZ(k * 0.8 + 0.3); }
+      if (k >= 1) { l.m.visible = false; return false; } return true;
+    });
+  }
+}

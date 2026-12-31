@@ -12,6 +12,7 @@ import { Driver } from './glb/driver';
 import { instantiate, meshesOf, modelFor, type LoadedModel } from './glb/model';
 import { adoptMaterial, characterMaterial, createUniforms, type CharacterUniforms } from './material';
 import { createOutfit, type ClothSpec, type Outfit } from './outfits';
+import type { ActorView } from './view';
 import { BONE_INDEX, BONES, DIM, newRig, solve, type BoneName, type Dim, type Rig } from './skeleton';
 
 interface Kit { outfit: Outfit; body: BufferGeometry }
@@ -34,7 +35,7 @@ const FACE = ['blink', 'fierce', 'shout'] as const;
 interface Shape { blade: [number, number]; cloth: ClothSpec[]; bulk: number; update(rig: Rig, pose: Pose, dt: number, world: Matrix4): void; face(blink: number, fierce: number, shout: number): void; reset(): void; dispose(): void }
 
 /** Draws one actor. Reads the simulation, never writes to it. */
-export class CharacterView {
+export class CharacterView implements ActorView {
   readonly root = new Group();
   readonly worldParts = new Group();
   readonly uniforms: CharacterUniforms;
@@ -177,5 +178,5 @@ export class CharacterView {
   setShadow(on: boolean) { if (on === this.shadowed) return; this.shadowed = on; for (const g of [this.root, this.worldParts]) for (const m of meshesOf(g)) m.castShadow = on; }
 
   resetCloth() { this.cloth.forEach((c) => c.reset()); this.shape.reset(); }
-  dispose() { this.cloth.forEach((c) => c.dispose()); this.shape.dispose(); }
+  dispose() { this.root.traverse((o) => (o as SkinnedMesh).skeleton?.dispose()); this.cloth.forEach((c) => c.dispose()); this.shape.dispose(); }
 }

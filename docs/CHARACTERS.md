@@ -1,5 +1,7 @@
 # Characters, weapons and animation
 
+This page is about the enemies and Ade's stand-in body. The official Ade and Oathkeeper are in [ADE.md](ADE.md).
+
 ```
 art/ (Blender, Python) ─► public/models/*.glb ─► gltf.ts ─► boneMap + rest pose ─► driver ─► screen
                                                                                       ▲

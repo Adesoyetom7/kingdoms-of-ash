@@ -1,8 +1,8 @@
 import { CAMERA } from '../config/tuning';
 import { emptyInput, type ActionName, type InputFrame } from '../sim/types';
 
-const KEYS: Record<string, ActionName> = { KeyR: 'heavy', Space: 'dodge', KeyQ: 'lock', Tab: 'lock', KeyE: 'interact', KeyF: 'heal', KeyJ: 'light', KeyK: 'heavy', KeyL: 'block' };
-const PAD: [number, ActionName][] = [[5, 'light'], [7, 'heavy'], [4, 'block'], [1, 'dodge'], [11, 'lock'], [0, 'interact'], [2, 'heal']];
+const KEYS: Record<string, ActionName> = { KeyR: 'heavy', Space: 'dodge', KeyQ: 'lock', Tab: 'lock', KeyE: 'interact', KeyF: 'heal', KeyJ: 'light', KeyK: 'heavy', KeyL: 'block', KeyV: 'jump', KeyG: 'ability' };
+const PAD: [number, ActionName][] = [[5, 'light'], [7, 'heavy'], [4, 'block'], [1, 'dodge'], [11, 'lock'], [0, 'interact'], [2, 'heal'], [3, 'jump'], [12, 'ability']];
 
 /** Turns devices into InputFrames. Rebinding or touch controls would be added here and nowhere else. */
 export class Input {
@@ -10,6 +10,10 @@ export class Input {
   enabled = false;
   usingPad = false;
   onPause?: () => void;
+  /** Tools: the read-out (F3 or `) and the practice panel (T). */
+  onTool?: (t: 'debug' | 'bench') => void;
+  /** While a panel is open the pointer is free: clicks do not strike, and dragging the view turns it. */
+  free = false;
   private held = new Set<string>();
   private pressed: InputFrame['pressed'] = {};
   private walk = false;
@@ -25,6 +29,8 @@ export class Input {
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       if (e.code === 'Escape' || e.code === 'KeyP') { this.onPause?.(); return; }
+      if (e.code === 'F3' || e.code === 'Backquote') { e.preventDefault(); this.onTool?.('debug'); return; }
+      if (e.code === 'KeyT') { this.onTool?.('bench'); return; }
       this.usingPad = false; this.held.add(e.code);
       if (e.code === 'KeyC') this.walk = !this.walk;
       const a = KEYS[e.code]; if (a) this.pressed[a] = true;
@@ -33,6 +39,7 @@ export class Input {
     on('blur', () => this.held.clear());
     on('mousedown', (e) => {
       if (!this.enabled) return;
+      if (this.free) return;
       this.usingPad = false; this.capture();
       if (e.button === 0) this.pressed.light = true;
       if (e.button === 1) { e.preventDefault(); this.pressed.lock = true; }
@@ -41,7 +48,7 @@ export class Input {
     on('mouseup', (e) => { if (e.button === 2) this.held.delete('Mouse2'); });
     on('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
     on('wheel', (e) => { if (this.enabled && Math.abs(e.deltaY) > 8) this.pressed[e.deltaY > 0 ? 'lockNext' : 'lockPrev'] = true; }, { passive: true });
-    on('mousemove', (e) => { if (this.enabled) this.look(e.movementX * CAMERA.sensitivity, e.movementY * CAMERA.sensitivity); });
+    on('mousemove', (e) => { if (this.enabled && (!this.free || (e.buttons && e.target === this.el))) this.look(e.movementX * CAMERA.sensitivity, e.movementY * CAMERA.sensitivity); });
     const change = () => {
       if (document.pointerLockElement) this.lockedOnce = true;
       else if (this.lockedOnce && this.enabled) this.onPause?.(); // Esc releases the mouse: treat it as pause

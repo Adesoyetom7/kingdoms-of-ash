@@ -53,6 +53,11 @@ const list: AttackDef[] = [
   def({ id: 'heavyBranch', windup: 0.36, active: 0.17, recovery: 0.58, damage: 23, posture: 38, stamina: 20, lunge: 0.9, range: 2.5, arc: 2.3, comboAt: 0.34, hitstop: 0.12, knockback: 4, reaction: 'heavy' }),
   def({ id: 'lunge', windup: 0.2, active: 0.12, recovery: 0.46, damage: 19, posture: 18, stamina: 13, lunge: 2.6, range: 2.6, arc: 0.55, comboAt: 0.16, hitstop: 0.09, knockback: 2.6, reaction: 'heavy' }),
 
+  // ---- Ade: answers. Opened by a parry, a perfect dodge, and a heavy held to the full. ----
+  def({ id: 'riposte', windup: 0.15, active: 0.1, recovery: 0.42, damage: 22, posture: 22, stamina: 5, lunge: 1.0, comboAt: 0.12, hitstop: 0.12, knockback: 3, reaction: 'heavy' }),
+  def({ id: 'counter', windup: 0.3, active: 0.1, recovery: 0.42, damage: 24, posture: 26, stamina: 0, lunge: 2.2, comboAt: 0.12, hitstop: 0.13, knockback: 3, reaction: 'heavy' }),
+  def({ id: 'judgment', windup: 0.42, active: 0.1, recovery: 0.82, damage: 50, posture: 62, stamina: 14, lunge: 2.4, range: 2.6, arc: 1.2, comboAt: 0.46, hitstop: 0.17, knockback: 6, reaction: 'knockdown', shock: true }),
+
   // ---- Ashbound Soldier: honest, evenly timed cuts. Teaches block, then parry. ----
   def({ id: 'soldierSlash', windup: 0.62, active: 0.12, recovery: 0.75, damage: 14, posture: 0, lunge: 1.2, range: 2.25 }),
   def({ id: 'soldierDouble', windup: 0.6, active: 0.12, recovery: 0.22, damage: 12, posture: 0, lunge: 1.0, range: 2.25, chain: 'soldierDouble2' }),

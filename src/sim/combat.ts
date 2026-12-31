@@ -1,5 +1,8 @@
 import type { AttackDef } from '../config/attacks';
-import { ENEMY_AI, FEEL, PLAYER } from '../config/tuning';
+import { ENEMY_AI, PLAYER, TIME } from '../config/tuning';
+import type { Vec3 } from '../level/types';
+import { sweepBlade } from './bladeSweep';
+import { hasBlade } from './heroMotion';
 import { clamp, dist2D, wrap, yawTo } from './math';
 import type { Simulation } from './simulation';
 import type { Actor } from './types';
@@ -10,17 +13,18 @@ export const alive = (a: Actor) => a.state.name !== 'dead';
 const chest = (a: Actor) => ({ x: a.pos.x, y: a.pos.y + a.height * 0.68, z: a.pos.z });
 
 /** Tests every attack that is in its active frames and applies whatever the defender made of it. */
-export function resolveAttacks(sim: Simulation) {
+export function resolveAttacks(sim: Simulation, dt: number) {
   for (const a of sim.actors) {
     const s = a.state, atk = s.attack;
     if (s.name !== 'attack' || !atk) continue;
     const into = s.t - atk.windup;
-    if (into < 0 || into > atk.active) continue;
+    if (into < 0 || into > atk.active + (a === sim.hero ? dt : 0)) continue;
     if (atk.shock && !s.fired) {
       s.fired = true;
       const f = atk.arc >= 3 ? 0 : 1.7;
       sim.emit({ type: 'shock', actor: a.id, at: { x: a.pos.x + Math.sin(a.yaw) * f, y: a.pos.y, z: a.pos.z + Math.cos(a.yaw) * f }, radius: atk.range });
     }
+    if (a === sim.hero && hasBlade(atk.id)) { resolveBlade(sim, a, atk, dt); continue; }
     for (const t of sim.actors) {
       if (t === a || !alive(t) || a.hitIds.has(t.id) || !isHostile(a, t)) continue;
       if (dist2D(a.pos, t.pos) > atk.range + t.radius * 0.6) continue;
@@ -35,13 +39,30 @@ export function resolveAttacks(sim: Simulation) {
   }
 }
 
+/** Ade's blows are decided by where the steel really goes. One target is struck once per swing at most. */
+function resolveBlade(sim: Simulation, a: Actor, atk: AttackDef, dt: number) {
+  const s = a.state, open = sim.actors.filter((t) => t !== a && alive(t) && !a.hitIds.has(t.id) && isHostile(a, t));
+  const hits: { target: Actor; at?: Vec3; cut?: Vec3 }[] = sweepBlade(a, atk, dt, sim.player.weapon, open);
+  if (s.t >= atk.windup + atk.active) for (const t of open) {
+    const near = dist2D(a.pos, t.pos) < a.radius + t.radius + PLAYER.closeAssist.distance && Math.abs(a.pos.y - t.pos.y) < 1.4;
+    if (near && !hits.some((h) => h.target === t) && Math.abs(wrap(yawTo(a.pos, t.pos) - a.yaw)) < PLAYER.closeAssist.halfAngle) hits.push({ target: t });
+  }
+  for (const h of hits) {
+    if (!sim.physics.lineOfSight(chest(a), chest(h.target))) continue;
+    a.hitIds.add(h.target.id);
+    strike(sim, a, h.target, atk, h);
+    if (a.state !== s) return;
+  }
+}
+
 const untouchable = (t: Actor) => ['execute', 'executed', 'rise', 'phaseShift', 'traverse', 'dormant'].includes(t.state.name);
 
-export function strike(sim: Simulation, a: Actor, t: Actor, atk: AttackDef) {
+interface Touch { at?: Vec3; cut?: Vec3 }
+export function strike(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch: Touch = {}) {
   if (t.faction === 'enemy' && t.state.name === 'dormant') { sim.wake(t); }
   else if (untouchable(t)) return;
   if (t.faction === 'player') strikePlayer(sim, a, t, atk);
-  else strikeEnemy(sim, a, t, atk);
+  else strikeEnemy(sim, a, t, atk, touch);
 }
 
 function contactPoint(a: Actor, t: Actor) {
@@ -51,15 +72,15 @@ function contactPoint(a: Actor, t: Actor) {
 
 function strikePlayer(sim: Simulation, a: Actor, p: Actor, atk: AttackDef) {
   const s = p.state, at = contactPoint(a, p);
-  if (s.name === 'dodge' && s.t >= PLAYER.dodge.invulnFrom && s.t <= PLAYER.dodge.invulnTo) {
-    if (s.t <= PLAYER.dodge.perfectWindow) {
-      sim.player.focus = PLAYER.focus.duration;
-      sim.slowmo(PLAYER.focus.slowmo, PLAYER.focus.slowmoTime);
-      sim.emit({ type: 'perfectDodge', actor: p.id });
+  if (s.name === 'dodge' && s.t >= PLAYER.dodge.invulnFrom && s.t <= (s.variant === 1 ? PLAYER.dodge.step : s.variant === 2 ? PLAYER.dodge.back : PLAYER.dodge.roll).invulnTo) {
+    if (s.t <= PLAYER.dodge.perfectWindow && !sim.player.perfect) {
+      // Once per dodge, however many blades pass.
+      sim.player.perfect = true; sim.player.focus = PLAYER.focus.duration; sim.player.counter = PLAYER.focus.counterTime;
+      sim.emit({ type: 'perfectDodge', actor: p.id, slowed: sim.clock.bend() });
     }
     return;
   }
-  if (sim.player.invuln > 0 || s.name === 'knockdown') return;
+  if (sim.player.invuln > 0 || s.name === 'knockdown' || s.name === 'arise') return;
 
   const facing = Math.abs(wrap(yawTo(p.pos, a.pos) - p.yaw)) < PLAYER.parry.facing;
   const guarding = s.name === 'block' || s.name === 'deflect';
@@ -69,11 +90,10 @@ function strikePlayer(sim: Simulation, a: Actor, p: Actor, atk: AttackDef) {
       sim.player.riposte = PLAYER.parry.riposteTime;
       sim.player.stamina = Math.min(PLAYER.maxStamina, sim.player.stamina + PLAYER.parry.staminaGain);
       p.yaw = yawTo(p.pos, a.pos);
-      setState(p, 'deflect', 0.26, { variant: (sim.player.parryCount++) % 2 });
+      setState(p, 'deflect', 0.34, { variant: (sim.player.parryCount++) % 2 });
       push(p, a, 1.4);
       sim.emit({ type: 'parried', attacker: a.id, target: p.id, at });
-      sim.freeze(FEEL.parryHitstop);
-      sim.slowmo(FEEL.slowmoOnParry.scale, FEEL.slowmoOnParry.time);
+      sim.clock.freeze(TIME.hold.parry); sim.clock.play('parry');
       a.sinceHurt = 0;
       if (addPosture(sim, a, PLAYER.parry.postureDamage)) return;
       if (atk.parryRecoil !== false) setState(a, 'recoil', a.brain?.def.armored ? 0.75 : 0.95);
@@ -82,7 +102,7 @@ function strikePlayer(sim: Simulation, a: Actor, p: Actor, atk: AttackDef) {
     sim.player.stamina -= atk.guardDamage;
     sim.player.staminaDelay = PLAYER.staminaRegenDelay;
     sim.emit({ type: 'blocked', attacker: a.id, target: p.id, at });
-    sim.freeze(FEEL.blockHitstop);
+    sim.clock.freeze(TIME.hold.block);
     push(p, a, 1.5 + atk.guardDamage * 0.06);
     if (sim.player.stamina <= 0) {
       sim.player.stamina = 0;
@@ -97,8 +117,8 @@ function strikePlayer(sim: Simulation, a: Actor, p: Actor, atk: AttackDef) {
   p.hp = Math.max(0, p.hp - atk.damage);
   p.sinceHurt = 0;
   const heavy = atk.reaction !== 'light';
-  sim.emit({ type: 'hit', attacker: a.id, target: p.id, at, dirX: Math.sin(a.yaw), dirZ: Math.cos(a.yaw), damage: atk.damage, heavy });
-  sim.freeze(atk.hitstop);
+  sim.emit({ type: 'hit', attacker: a.id, target: p.id, at, dirX: Math.sin(a.yaw), dirZ: Math.cos(a.yaw), damage: atk.damage, heavy, attack: atk.id });
+  sim.clock.freeze(atk.hitstop);
   push(p, a, atk.knockback);
   if (p.hp <= 0) { sim.killPlayer(); return; }
   sim.player.invuln = PLAYER.hurt.invulnAfter;
@@ -108,8 +128,8 @@ function strikePlayer(sim: Simulation, a: Actor, p: Actor, atk: AttackDef) {
   else setState(p, 'hit', heavy ? PLAYER.hurt.heavy : PLAYER.hurt.light, { ...dir, variant: heavy ? 1 : 0 });
 }
 
-function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef) {
-  const b = t.brain!, at = contactPoint(a, t), pc = sim.player;
+function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch: Touch) {
+  const b = t.brain!, at = touch.at ?? contactPoint(a, t), pc = sim.player;
   if (b.mode !== 'combat') sim.alert(t, true);
 
   let damage = atk.damage, posture = atk.posture;
@@ -127,7 +147,13 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef) {
     b.guardStreak = 0;
     t.sinceHurt = 0;
     sim.emit({ type: 'blocked', attacker: a.id, target: t.id, at });
-    sim.freeze(FEEL.blockHitstop);
+    if (atk.reaction !== 'light') {
+      // A heavy blow is not turned aside. It beats the guard open.
+      sim.emit({ type: 'guardBreak', actor: t.id }); sim.clock.freeze(atk.hitstop); push(t, a, atk.knockback * b.def.knockbackTaken);
+      if (addPosture(sim, t, posture)) return;
+      sim.releaseToken(t); setState(t, 'recoil', 0.85); return;
+    }
+    sim.clock.freeze(TIME.hold.block);
     push(a, t, 2.4);
     if (addPosture(sim, t, posture * b.def.guard.postureTaken)) return;
     setState(t, 'block', 0.2, { variant: 1 });
@@ -139,8 +165,8 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef) {
   t.hp = Math.max(0, t.hp - damage);
   t.sinceHurt = 0;
   const heavy = atk.reaction !== 'light';
-  sim.emit({ type: 'hit', attacker: a.id, target: t.id, at, dirX: Math.sin(a.yaw), dirZ: Math.cos(a.yaw), damage, heavy });
-  sim.freeze(atk.hitstop);
+  sim.emit({ type: 'hit', attacker: a.id, target: t.id, at, dirX: Math.sin(a.yaw), dirZ: Math.cos(a.yaw), damage, heavy, attack: atk.id, cut: touch.cut });
+  sim.clock.freeze(atk.hitstop);
   push(t, a, atk.knockback * b.def.knockbackTaken);
 
   if (t.state.name === 'broken') { if (t.hp <= 0 && !isElite(t)) sim.killEnemy(t, a); return; }
@@ -159,9 +185,10 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef) {
     b.stunHits = 0; b.hardened = ENEMY_AI.hardenedTime; b.cooldown = 0;
     return;
   }
-  const rel = wrap(yawTo(t.pos, a.pos) - t.yaw);
+  // The body goes the way the blade was going: a cut from the left turns the target to its right.
+  const from = yawTo(t.pos, a.pos), c = touch.cut, side = c ? clamp(c.x * Math.cos(from) - c.z * Math.sin(from), -1, 1) * 0.8 : 0, rel = wrap(from - side - t.yaw);
   sim.releaseToken(t);
-  setState(t, 'hit', heavy ? 0.78 : 0.44, { dirX: Math.sin(rel), dirZ: Math.cos(rel), variant: heavy ? 1 : 0 });
+  setState(t, 'hit', atk.reaction === 'knockdown' ? 1.1 : heavy ? 0.78 : 0.44, { dirX: Math.sin(rel), dirZ: Math.cos(rel), variant: heavy ? 1 : 0 });
 }
 
 export const isElite = (t: Actor) => !!t.brain?.def.phases;
@@ -179,7 +206,7 @@ export function breakPosture(sim: Simulation, t: Actor) {
   t.posture = t.maxPosture;
   sim.releaseToken(t);
   setState(t, 'broken', t.brain!.def.brokenTime);
-  sim.slowmo(FEEL.slowmoOnBreak.scale, FEEL.slowmoOnBreak.time);
+  sim.clock.play('postureBreak');
   sim.emit({ type: 'postureBreak', actor: t.id, at: chest(t) });
 }
 

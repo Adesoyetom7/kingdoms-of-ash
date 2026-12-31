@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3, AdditiveBlending } from 'three';
 
-const KEEP = 12, SUB = 4, SEG = (KEEP - 1) * SUB;
+const KEEP = 16, SUB = 4, SEG = (KEEP - 1) * SUB;
 const spline = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 
 /** Ribbon swept by a blade, smoothed between frames so fast arcs stay round. */
@@ -8,7 +8,7 @@ export class SlashTrail {
   readonly mesh: Mesh;
   private pts: { b: Vector3; t: Vector3; age: number; on: boolean }[] = Array.from({ length: KEEP }, () => ({ b: new Vector3(), t: new Vector3(), age: 9, on: false }));
   private geo = new BufferGeometry(); private pos = new Float32Array((SEG + 1) * 6); private al = new Float32Array((SEG + 1) * 2);
-  readonly color = new Color(1, 0.85, 0.65);
+  readonly color = new Color(1, 0.85, 0.65); fade = 0.17;
   constructor() {
     const idx: number[] = [], side = new Float32Array((SEG + 1) * 2);
     for (let i = 0; i <= SEG; i++) { side[i * 2 + 1] = 1; if (i < SEG) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
@@ -17,13 +17,14 @@ export class SlashTrail {
     this.mesh = new Mesh(this.geo, new ShaderMaterial({
       transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { uC: { value: this.color } },
       vertexShader: 'attribute float aA,aS; varying float vA,vS; void main(){ vA=aA; vS=aS; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'varying float vA,vS; uniform vec3 uC; void main(){ float e=smoothstep(0.0,0.75,vS)*smoothstep(1.0,0.93,vS); float a=vA*vA*e; gl_FragColor=vec4(uC*a*(0.45+1.3*smoothstep(0.7,1.0,vS)), a*0.12); }',
+      fragmentShader: 'varying float vA,vS; uniform vec3 uC; void main(){ float e=pow(smoothstep(0.1,1.0,vS),1.8)*smoothstep(1.0,0.93,vS); float a=vA*vA*e; gl_FragColor=vec4(uC*a*(0.35+1.1*smoothstep(0.8,1.0,vS)), a*0.12); }',
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = false;
   }
   update(dt: number, base: Vector3, tip: Vector3, on: boolean) {
     for (const p of this.pts) p.age += dt;
     if (dt > 0) { const last = this.pts.pop()!; last.b.copy(base).lerp(tip, 0.25); last.t.copy(tip); last.age = 0; last.on = on; this.pts.unshift(last); }
+    else { const p = this.pts[0]; p.b.copy(base).lerp(tip, 0.25); p.t.copy(tip); p.age = 0; } // held on contact: the streak still reaches the steel
     let any = false;
     for (let i = 0; i <= SEG; i++) {
       const s = Math.min(KEEP - 2, Math.floor(i / SUB)), t = i / SUB - s, P = this.pts, a = P[Math.max(0, s - 1)], b = P[s], c = P[s + 1], d = P[Math.min(KEEP - 1, s + 2)];
@@ -31,7 +32,7 @@ export class SlashTrail {
       for (const [k, off] of [['b', 0], ['t', 3]] as const) {
         this.pos[o + off] = spline(a[k].x, b[k].x, c[k].x, d[k].x, t); this.pos[o + off + 1] = spline(a[k].y, b[k].y, c[k].y, d[k].y, t); this.pos[o + off + 2] = spline(a[k].z, b[k].z, c[k].z, d[k].z, t);
       }
-      const v = b.on && c.on ? Math.max(0, 1 - (b.age + (c.age - b.age) * t) / 0.17) : 0;
+      const v = b.on && c.on ? Math.max(0, 1 - (b.age + (c.age - b.age) * t) / this.fade) : 0;
       this.al[i * 2] = this.al[i * 2 + 1] = v; if (v > 0.01) any = true;
     }
     this.mesh.visible = any;
@@ -48,8 +49,8 @@ export class Flares {
       transparent: true, depthWrite: false, depthTest: ring, blending: AdditiveBlending, side: DoubleSide, uniforms: { uC: { value: new Color() }, uK: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv-0.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: ring
-        ? 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ float r=length(vUv)*2.0; float e=smoothstep(uK-0.28,uK,r)*smoothstep(uK+0.03,uK,r); gl_FragColor=vec4(uC*e*e*(1.0-uK)*0.8,1.0); }'
-        : 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ vec2 a=abs(vUv)*2.0; float s=0.012/(a.x*a.y*14.0+0.012)*max(0.0,1.0-length(a)); float core=pow(max(0.0,1.0-length(a)*2.4),3.0); gl_FragColor=vec4(uC*(s+core*1.5)*sin(uK*3.1416)*3.0,1.0); }',
+        ? 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ float r=length(vUv)*2.0; float w=min(0.28,uK*0.55); float e=smoothstep(uK-w,uK,r)*smoothstep(uK+0.03,uK,r); gl_FragColor=vec4(uC*e*e*(1.0-uK)*smoothstep(0.0,0.2,uK)*0.6,1.0); }'
+        : 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ vec2 a=abs(vUv)*2.0; float s=0.012/(a.x*a.y*14.0+0.012)*max(0.0,1.0-length(a)); float core=pow(max(0.0,1.0-length(a)*2.4),3.0); gl_FragColor=vec4(uC*(s+core*0.7)*sin(uK*3.1416)*3.0,1.0); }',
     }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 8; this.meshes.push(m); return m;
   }

@@ -1,10 +1,11 @@
 import type { AttackDef } from '../config/attacks';
+import type { AbilityId } from '../config/abilities';
 import type { EnemyDef } from '../config/enemies';
 import type { Interactable, Spawn, TraversalLink, Vec3 } from '../level/types';
 
 export type StateName =
   | 'move' | 'attack' | 'dodge' | 'block' | 'deflect' | 'heal' | 'interact' | 'traverse'
-  | 'hit' | 'knockdown' | 'guardBreak' | 'recoil' | 'broken' | 'execute' | 'executed'
+  | 'hit' | 'knockdown' | 'arise' | 'jump' | 'ability' | 'guardBreak' | 'recoil' | 'broken' | 'execute' | 'executed'
   | 'dormant' | 'rise' | 'phaseShift' | 'dead';
 
 export interface ActorState {
@@ -23,6 +24,9 @@ export interface ActorState {
   interactable?: Interactable;
   fired?: boolean;
   variant?: number;
+  /** Metres an attack will travel to reach its target. */
+  travel?: number;
+  ability?: AbilityId;
 }
 
 export type Faction = 'player' | 'ally' | 'enemy';
@@ -63,6 +67,8 @@ export interface EnemyBrain {
   guardStreak: number;
   phase: number;
   stuck: number;
+  /** Set by the training ground: stands where it is, facing Ade, until it is told to act. */
+  held?: boolean;
 }
 
 /** What a controller (human, bot, replay) asks for this step. Directions are already in world space. */
@@ -74,7 +80,7 @@ export interface InputFrame {
   lookYaw: number;
   pressed: Partial<Record<ActionName, boolean>>;
 }
-export type ActionName = 'light' | 'heavy' | 'block' | 'dodge' | 'lock' | 'interact' | 'heal' | 'lockNext' | 'lockPrev';
+export type ActionName = 'light' | 'heavy' | 'block' | 'dodge' | 'lock' | 'interact' | 'heal' | 'lockNext' | 'lockPrev' | 'jump' | 'ability';
 
 export const emptyInput = (): InputFrame => ({ moveX: 0, moveZ: 0, sprint: false, walk: false, blockHeld: false, heavyHeld: false, lookYaw: Math.PI, pressed: {} });
 
@@ -82,12 +88,14 @@ export const emptyInput = (): InputFrame => ({ moveX: 0, moveZ: 0, sprint: false
 export type SimEvent =
   | { type: 'swing'; actor: number; attack: string; heavy: boolean }
   | { type: 'telegraph'; actor: number; perilous: boolean }
-  | { type: 'hit'; attacker: number; target: number; at: Vec3; dirX: number; dirZ: number; damage: number; heavy: boolean }
+  | { type: 'hit'; attacker: number; target: number; at: Vec3; dirX: number; dirZ: number; damage: number; heavy: boolean; attack: string; /** Which way the blade was travelling, when known. */ cut?: Vec3 }
   | { type: 'blocked'; attacker: number; target: number; at: Vec3 }
   | { type: 'parried'; attacker: number; target: number; at: Vec3 }
   | { type: 'guardBreak'; actor: number }
+  | { type: 'jump'; actor: number } | { type: 'land'; actor: number; hard: boolean }
+  | { type: 'ability'; id: AbilityId; phase: 'start' | 'peak' | 'end' }
   | { type: 'postureBreak'; actor: number; at: Vec3 }
-  | { type: 'perfectDodge'; actor: number }
+  | { type: 'perfectDodge'; actor: number; /** False when time was bent too recently to bend again. */ slowed: boolean }
   | { type: 'dodge'; actor: number }
   | { type: 'shock'; actor: number; at: Vec3; radius: number }
   | { type: 'executeStart'; attacker: number; target: number }

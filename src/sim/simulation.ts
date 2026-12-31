@@ -1,8 +1,9 @@
 import { ENEMIES } from '../config/enemies';
-import { ENEMY_AI, FEEL, PLAYER, SIM } from '../config/tuning';
+import { ENEMY_AI, PLAYER, SIM, TIME } from '../config/tuning';
 import { levelColliders } from '../level/colliders';
 import { buildTerrainMesh, terrainHeight } from '../level/terrain';
 import type { Cutscene, LevelDef, Spawn, Vec3 } from '../level/types';
+import { Abilities } from './abilities';
 import { alive, canExecute, isElite, push, resolveAttacks } from './combat';
 import { createBrain, updateEnemy } from './enemy';
 import { dist2D, rng } from './math';
@@ -10,6 +11,7 @@ import { initPhysics, Physics } from './physics';
 import { PlayerControl, updatePlayer } from './player';
 import { Progress } from './progress';
 import { setState } from './state';
+import { TimeDilation } from './timeDilation';
 import { emptyInput, type Actor, type InputFrame, type SimEvent } from './types';
 
 /**
@@ -20,6 +22,11 @@ export class Simulation {
   actors: Actor[] = [];
   hero!: Actor;
   player = new PlayerControl();
+  /** The only thing that may change the speed of time. */
+  readonly clock = new TimeDilation();
+  readonly abilities = new Abilities(this);
+  /** Runs after each step. The training ground uses it; the story does not. */
+  afterStep?: (dt: number) => void;
   progress: Progress;
   physics: Physics;
   time = 0;
@@ -31,8 +38,6 @@ export class Simulation {
 
   private events: SimEvent[] = [];
   private nextId = 1;
-  private hitstop = 0;
-  private slow = { scale: 1, t: 0 };
   private tokenCooldown = 0;
   private acc = 0;
   private deadT = 0;
@@ -80,28 +85,24 @@ export class Simulation {
     return a;
   }
 
-  private spawn(s: Spawn) {
+  removeEnemy(e: Actor) { this.releaseToken(e); this.physics.removeActor(e); this.actors.splice(this.actors.indexOf(e), 1); if (this.player.lockId === e.id) this.player.lockId = null; }
+  spawn(s: Spawn) {
     const d = ENEMIES[s.kind];
     const e = this.addActor({ id: 0, faction: 'enemy', kind: d.kind, name: d.name, pos: this.ground(s.x, s.z), yaw: s.yaw, radius: d.radius, height: d.height, maxHp: d.hp, maxPosture: d.posture });
     e.brain = createBrain(d, s);
     if (s.behaviour === 'kneel') setState(e, 'dormant');
+    return e;
   }
 
   actor(id: number) { return this.actors.find((a) => a.id === id); }
   emit(e: SimEvent) { this.events.push(e); }
   drain(): SimEvent[] { const e = this.events; this.events = []; return e; }
-  /** Hit-stop: the world holds its breath on contact. */
-  freeze(t: number) { this.hitstop = Math.max(this.hitstop, t); }
-  slowmo(scale: number, t: number) { if (scale <= this.slow.scale || this.slow.t <= 0) this.slow = { scale, t }; }
-  get frozen() { return this.hitstop > 0; }
-  /** Current slow-motion factor, for effects that should share it. */
-  get timeScale() { return this.slow.t > 0 ? this.slow.scale : 1; }
+  get frozen() { return this.clock.frozen; }
+  get timeScale() { return this.clock.scale; }
 
   /** Advances by real time. Returns the interpolation factor between the last two steps. */
   advance(dt: number, input: InputFrame): number {
-    let scaled = Math.min(dt, SIM.maxStepsPerFrame * SIM.step);
-    if (this.slow.t > 0) { this.slow.t -= dt; scaled *= this.slow.scale; if (this.slow.t <= 0) this.slow.scale = 1; }
-    this.acc += scaled;
+    this.acc += this.clock.real(Math.min(dt, SIM.maxStepsPerFrame * SIM.step));
     let first = true;
     while (this.acc >= SIM.step) {
       this.acc -= SIM.step;
@@ -115,8 +116,7 @@ export class Simulation {
   step(input: InputFrame) {
     const dt = SIM.step;
     for (const a of this.actors) { a.prev.x = a.pos.x; a.prev.y = a.pos.y; a.prev.z = a.pos.z; a.prevYaw = a.yaw; }
-    if (this.hitstop > 0) {
-      this.hitstop -= dt;
+    if (!this.clock.step(dt)) {
       for (const k of Object.keys(input.pressed) as (keyof typeof input.pressed)[]) if (input.pressed[k]) this.player.press(k);
       return;
     }
@@ -133,18 +133,21 @@ export class Simulation {
     if (this.hero.state.name === 'dead') { this.hero.state.t += dt; this.deadT += dt; this.hero.vx = this.hero.vz = 0; }
     else updatePlayer(this, input, dt);
     this.shareTokens(dt);
-    for (const a of this.actors) if (a.brain && !(this.cutscene && a.state.name === 'move')) updateEnemy(this, a, dt);
+    for (const a of this.actors) if (a.brain && !(this.cutscene && a.state.name === 'move')) updateEnemy(this, a, dt * this.clock.world);
     this.moveActors(dt);
-    resolveAttacks(this);
+    resolveAttacks(this, dt);
+    this.abilities.update(dt);
     this.inCombat = this.actors.some((a) => a.brain?.mode === 'combat' && alive(a) && dist2D(a.pos, this.hero.pos) < 18);
     this.progress.update(dt);
     if (this.victoryT > 0 && (this.victoryT -= dt) <= 0) { this.progress.victory = true; this.emit({ type: 'victory' }); }
+    this.afterStep?.(dt);
   }
 
-  private moveActors(dt: number) {
+  private moveActors(step: number) {
     const fixed = (a: Actor) => a.state.name === 'traverse' || a.state.name === 'dead';
     for (const a of this.actors) {
       if (fixed(a)) continue;
+      const dt = a.brain ? step * this.clock.world : step;
       const decay = Math.exp(-8 * dt);
       a.kx *= decay; a.kz *= decay;
       let dx = (a.vx + a.kx) * dt, dz = (a.vz + a.kz) * dt;
@@ -157,7 +160,7 @@ export class Simulation {
       }
       const resting = a.grounded && Math.abs(dx) + Math.abs(dz) < 1e-5;
       if (resting && a.brain) continue;
-      a.vy = a.grounded ? -2 : Math.max(-SIM.maxFall, a.vy - SIM.gravity * dt);
+      a.vy = a.grounded && a.vy <= 0 ? -2 : Math.max(-SIM.maxFall, a.vy - SIM.gravity * dt);
       this.physics.move(a, dx, a.vy * dt, dz);
     }
     const h = this.hero, safe = this.player.safe;
@@ -210,8 +213,7 @@ export class Simulation {
   executeImpact(p: Actor, t: Actor) {
     const final = isElite(t) && t.brain!.phase >= t.brain!.def.phases!.length;
     t.hp = 0;
-    const slow = final ? FEEL.slowmoOnFinalBlow : FEEL.slowmoOnExecute;
-    this.freeze(0.14); this.slowmo(slow.scale, slow.time);
+    this.clock.freeze(TIME.hold.execute); this.clock.play(final ? 'finalBlow' : 'execute');
     p.hp = Math.min(p.maxHp, p.hp + PLAYER.execution.healAmount);
     this.player.stamina = PLAYER.maxStamina; this.player.exhausted = false;
     this.emit({ type: 'executeImpact', attacker: p.id, target: t.id, at: { x: t.pos.x, y: t.pos.y + t.height * 0.55, z: t.pos.z }, final });
@@ -221,7 +223,7 @@ export class Simulation {
     this.releaseToken(e);
     e.hp = 0;
     setState(e, 'dead', Infinity, { variant: executed ? 1 : 0 });
-    if (!executed) { push(e, by, 2); this.slowmo(0.4, 0.16); }
+    if (!executed) { push(e, by, 2); this.clock.play('kill'); }
     this.emit({ type: 'death', actor: e.id, at: { ...e.pos } });
     if (isElite(e)) {
       this.progress.seal(false);
@@ -243,6 +245,7 @@ export class Simulation {
   }
 
   startCutscene(def: Cutscene, done: () => void) {
+    this.clock.reset();
     this.cutscene = { def, t: 0, dur: def.shots.reduce((n, s) => n + s.duration, 0), done };
     this.emit({ type: 'cutscene', id: def.id, on: true });
   }
@@ -251,7 +254,7 @@ export class Simulation {
   killPlayer() {
     this.deadT = 0; this.player.lockId = null;
     setState(this.hero, 'dead');
-    this.slowmo(0.3, 0.8);
+    this.clock.reset(); this.clock.play('death'); this.abilities.reset();
     this.emit({ type: 'playerDeath' });
   }
   get canRespawn() { return this.hero.state.name === 'dead' && this.deadT > 1.6; }
@@ -264,6 +267,7 @@ export class Simulation {
     setState(h, 'move');
     this.physics.place(h);
     this.player = new PlayerControl();
+    this.clock.reset(); this.abilities.reset();
     this.player.safe = { ...h.pos, yaw: h.yaw };
     for (const e of [...this.actors]) {
       if (!e.brain || !alive(e)) continue;

@@ -1,0 +1,30 @@
+import { Group, type AnimationClip, type Mesh, type MeshStandardMaterial, type Object3D, type WebGLRenderer } from 'three';
+import { HERO } from '../../../config/heroMotion';
+import { WEAPONS, type WeaponId } from '../../../config/weapons';
+import { gltf } from '../glb/gltf';
+import { ClipBank } from './clipBank';
+
+export interface HeroModel { scene: Object3D; bank: ClipBank; weapons: Map<WeaponId, Object3D> }
+let model: HeroModel | null = null, pending: Promise<HeroModel | null> | null = null;
+export const heroModel = () => model;
+
+/** A missing file can come back as a web page instead of an error, so the first bytes are checked too. */
+async function fetchGlb(url: string) { const r = await fetch(url).catch(() => null), d = r?.ok ? await r.arrayBuffer() : null; return d && d.byteLength > 1000 && new DataView(d).getUint32(0, true) === 0x46546c67 ? d : null; }
+/** The weapon to show for an id: its own model, or its stand-in when the file is not here. */
+export const weaponFor = (m: HeroModel, id: WeaponId): WeaponId => (m.weapons.has(id) ? id : WEAPONS[id].standIn ?? id);
+
+/**
+ * Loads the official Ade once and keeps him. The file is not in the public repository, so a copy of the project without
+ * it is normal: then this quietly returns null and the older body in models/ade.glb plays instead.
+ */
+export function loadHero(gl: WebGLRenderer | null): Promise<HeroModel | null> {
+  return (pending ??= (async () => {
+    const data = await fetchGlb(HERO.url); if (!data) return null;
+    const loader = gltf(), g = await loader.parseAsync(data, ''), weapons = new Map<WeaponId, Object3D>();
+    const aniso = gl ? Math.min(8, gl.capabilities.getMaxAnisotropy()) : 4;
+    await Promise.all((Object.keys(WEAPONS) as WeaponId[]).map(async (id) => { const d = await fetchGlb(WEAPONS[id].url); if (d) weapons.set(id, (await loader.parseAsync(d, '')).scene); }));
+    for (const o of [g.scene, ...weapons.values()]) o.traverse((m) => { const mat = (m as Mesh).material as MeshStandardMaterial | undefined; if (mat) for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) if (t) t.anisotropy = aniso; });
+    const scene = new Group(); scene.add(g.scene); scene.updateMatrixWorld(true);
+    return (model = { scene, bank: new ClipBank(scene, g.animations as AnimationClip[]), weapons });
+  })().catch((e) => { console.error('Could not load the official Ade; using the older body instead.', e); return null; }));
+}

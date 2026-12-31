@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three';
+import { BEND_LOOK, IMPACT, type Impact, type ImpactId } from '../config/impact';
 import { CAMERA } from '../config/tuning';
 import type { Input } from '../input/input';
 import { terrainHeight } from '../level/terrain';
@@ -11,14 +12,15 @@ const pivot = new Vector3(), want = new Vector3(), dir = new Vector3(), look = n
 /** Over-the-shoulder camera: follow, collision, lock-on framing, execution shots, cutscene shots and shake. */
 export class CameraRig {
   private follow = new Vector3(); private dist: number = CAMERA.distance; private shoulder: number = CAMERA.shoulder; private fov: number = CAMERA.fov;
-  private trauma = 0; private kick = new Vector3(); private t = 0;
+  private trauma = 0; private zoom = 0; private bend = 0; private leap = 0; private kick = new Vector3(); private t = 0;
   private lookAt = new Vector3(); private blend = 1; private fromPos = new Vector3(); private fromLook = new Vector3();
   private mode = ''; private orbit = 0; private exec = 0; private duel = 0;
   constructor(readonly cam: PerspectiveCamera) {}
 
   snap(sim: Simulation) { this.follow.set(sim.hero.pos.x, sim.hero.pos.y, sim.hero.pos.z); this.dist = CAMERA.distance; this.blend = 1; this.mode = ''; }
   shake(v: number) { this.trauma = Math.min(1, Math.max(this.trauma, v)); }
-  punch(x: number, z: number, v: number) { this.kick.set(x * v, 0, z * v); }
+  /** Everything one contact does to the camera. `strength` is the player's own setting. */
+  impact(id: ImpactId, x = 0, z = 0, strength = 1) { const i: Impact = IMPACT[id]; this.shake(i.shake * strength); if (i.push) this.kick.set(x * i.push * strength, 0, z * i.push * strength); if (i.zoom) this.zoom = i.zoom * strength; }
 
   title(dt: number) {
     this.t += dt; this.orbit += dt * 0.03;
@@ -54,18 +56,21 @@ export class CameraRig {
       input.yaw += wrap(y - input.yaw) * turn;
       input.pitch += (CAMERA.lockPitch + clamp((3.2 - d) * 0.04, 0, 0.1) - (target.height > 2.2 ? 0.05 : 0) - input.pitch) * (1 - Math.exp(-4 * dt));
     }
+    this.bend += (1 - sim.clock.world - this.bend) * (1 - Math.exp(-9 * dt)); this.zoom *= Math.exp(-9 * dt);
     const executing = h.state.name === 'execute';
     this.exec += ((executing ? 1 : 0) - this.exec) * (1 - Math.exp(-(executing ? 7 : 3.5) * dt));
     this.duel += ((target && !dead ? 1 : 0) - this.duel) * (1 - Math.exp(-3.5 * dt));
+    // The great finisher leaves the ground, so the camera stands back and looks up a little instead of closing in.
+    this.leap += ((executing && h.state.variant ? 1 : 0) - this.leap) * (1 - Math.exp(-6 * dt));
     const yaw = input.yaw + this.exec * 0.95 + this.duel * (1 - this.exec) * CAMERA.lockAngle, pitch = input.pitch * (1 - this.exec * 0.6) + (dead ? 0.3 : 0);
     const wantShoulder = (target ? CAMERA.lockShoulder : CAMERA.shoulder) * (1 - this.exec * 0.7);
     this.shoulder += (wantShoulder - this.shoulder) * (1 - Math.exp(-5 * dt));
     const foe = target?.height ?? 0;
-    const wantDist = (dead ? 4.6 : target ? CAMERA.lockDistance + clamp(foe - 2, 0, 1) * 0.8 : CAMERA.distance + (sim.player.sprinting ? 0.35 : 0)) - this.exec * 1.0;
+    const wantDist = (dead ? 4.6 : target ? CAMERA.lockDistance + clamp(foe - 2, 0, 1) * 0.8 : CAMERA.distance + (sim.player.sprinting ? 0.35 : 0)) - this.exec * 1.0 + this.leap * 1.5 - this.bend * BEND_LOOK.near;
 
     const f = { x: Math.sin(yaw) * Math.cos(pitch), y: -Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) };
     const rx = -Math.cos(yaw), rz = Math.sin(yaw);
-    pivot.set(this.follow.x, this.follow.y + CAMERA.height - this.exec * 0.35, this.follow.z);
+    pivot.set(this.follow.x, this.follow.y + CAMERA.height - this.exec * 0.35 + this.leap * 0.65, this.follow.z);
     // Two sweeps: first out to the shoulder, then back along the view.
     const side = Math.max(0, sim.physics.sweep(pivot, { x: rx, y: 0, z: rz }, Math.abs(this.shoulder)) - 0.02) ;
     pivot.x += rx * Math.min(this.shoulder, side); pivot.z += rz * Math.min(this.shoulder, side);
@@ -83,7 +88,7 @@ export class CameraRig {
     }
     this.cam.position.copy(want); this.cam.lookAt(look);
     const wf = CAMERA.fov + (sim.player.sprinting ? CAMERA.sprintFov - CAMERA.fov : 0) - this.exec * 7;
-    this.fov += (wf - this.fov) * (1 - Math.exp(-5 * dt)); this.setFov(this.fov);
+    this.fov += (wf - this.fov) * (1 - Math.exp(-5 * dt)); this.setFov(this.fov - this.zoom - this.bend * BEND_LOOK.zoom);
     this.applyShake(dt);
   }
 

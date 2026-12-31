@@ -1,25 +1,33 @@
 import { AmbientLight, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PCFShadowMap, PointLight, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
+import { hitImpact, IMPACT, TRAILS, type Impact, type ImpactId } from '../config/impact';
 import { ATMOSPHERE as A } from '../config/atmosphere';
 import { ENEMIES } from '../config/enemies';
 import { terrainHeight } from '../level/terrain';
 import { dist2D } from '../sim/math';
 import type { Simulation } from '../sim/simulation';
+import type { Vec3 } from '../level/types';
 import type { Actor, SimEvent } from '../sim/types';
 import { CharacterView } from './character/CharacterView';
+import { HeroView } from './character/native/HeroView';
+import { heroModel } from './character/native/heroModel';
+import type { ActorView } from './character/view';
+import { ContactShadows } from './effects/contact';
 import { createAshfall, createFlames, createSeal, Particles, type Flame } from './effects/particles';
 import { Flares, SlashTrail } from './effects/slash';
 import { createGround, createSky, createVista, createWater, skyEnvironment, SUN } from './world/backdrop';
 import { createBanners, createCanopies, createGrass } from './world/foliage';
+import { QUALITY, type Quality } from '../config/quality';
 import { buildGate, buildStatics } from './world/kit';
 import { worldMaterial } from './world/materials';
 
+type RGB = [number, number, number];
 const HOT: [number, number, number] = [3.2, 1.7, 0.7], RED: [number, number, number] = [4.5, 0.25, 0.12], PALE: [number, number, number] = [2.4, 2.1, 1.7];
 
 /** Everything visible in the region. Built from level data, then only reads simulation state. */
 export class Stage {
   readonly root = new Group();
   readonly particles = new Particles(); readonly flares = new Flares();
-  readonly views = new Map<number, CharacterView>();
+  readonly views = new Map<number, ActorView>();
   onStep?: (actor: Actor, speed: number) => void;
   onGlint?: (perilous: boolean) => void;
   private trails = new Map<number, SlashTrail>();
@@ -30,7 +38,14 @@ export class Stage {
   private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private gateY = 0; private shrineFlame = -1;
   private wind = new Vector3(); private t = 0; private smokeT = 0;
 
+  private contact = new ContactShadows();
+
   constructor(private sim: Simulation) {}
+
+  /** Shows another run of the game in the same place: the training ground, or the story again. */
+  show(sim: Simulation) { this.sim = sim; this.sync(); for (const v of this.views.values()) v.resetCloth(); }
+  hero() { return this.views.get(this.sim.hero.id); }
+  setQuality(q: Quality) { const n = QUALITY[q].shadow, s = this.sun.shadow; if (s.mapSize.x === n) return; s.mapSize.setScalar(n); s.map?.dispose(); s.map = null as never; }
 
   /** Construction is split into steps so the loading bar is honest and the page never freezes for long. */
   steps(scene: Scene, gl: WebGLRenderer): [string, () => void][] {
@@ -43,7 +58,7 @@ export class Stage {
         root.add(this.sky.mesh, this.vista.mesh);
         this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(A.shadow.size); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.035;
         const c = this.sun.shadow.camera, e = A.shadow.extent; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 1; c.far = 110;
-        root.add(this.sun, this.sun.target, this.fill, this.fill.target, new HemisphereLight(A.skyFill, A.groundFill, A.fillIntensity), new AmbientLight(0xffffff, 0.12));
+        root.add(this.contact.mesh, this.sun, this.sun.target, this.fill, this.fill.target, new HemisphereLight(A.skyFill, A.groundFill, A.fillIntensity), new AmbientLight(0xffffff, 0.12));
       }],
       ['Laying the ash', () => { root.add(createGround(L), this.water.group); }],
       ['Building the homeland', () => {
@@ -64,7 +79,7 @@ export class Stage {
         for (let i = 0; i < 4; i++) { const p = new PointLight(0xff7a2c, 0, 13, 1.7); this.lamps.push(p); root.add(p); }
         this.grass = createGrass(1, L); root.add(this.grass.group, createCanopies(L), createBanners(L), this.ash.points, this.particles.points, ...this.flares.meshes);
       }],
-      ['Waking the dead', () => { for (const k of ['ade', 'soldier', 'brute', 'guardian'] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
+      ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), 'soldier', 'brute', 'guardian'] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
     ];
   }
 
@@ -73,33 +88,52 @@ export class Stage {
     for (const [id, v] of this.views) if (!live.has(id)) { this.root.remove(v.root, v.worldParts); v.dispose(); this.views.delete(id); const t = this.trails.get(id); if (t) { this.root.remove(t.mesh); this.trails.delete(id); } }
     for (const a of this.sim.actors) {
       if (this.views.has(a.id)) continue;
-      const v = new CharacterView(a.kind, a.brain ? ENEMIES[a.brain.def.kind].scale : 1), t = new SlashTrail();
+      const hero = a.kind === 'ade' ? heroModel() : null, v: ActorView = hero ? new HeroView(hero) : new CharacterView(a.kind, a.brain ? ENEMIES[a.brain.def.kind].scale : 1), t = new SlashTrail();
       v.animator.onStep = (_, sp) => this.onStep?.(a, sp);
       this.views.set(a.id, v); this.trails.set(a.id, t); this.root.add(v.root, v.worldParts, t.mesh);
     }
+  }
+
+  /** Sparks, dust, stone chips and light for one contact. `along` is the way the steel or the blow was going. */
+  private impact(id: ImpactId, at: Vec3, along: Vec3, struck?: ActorView, warm = 0xffa550) {
+    const i: Impact = IMPACT[id], P = this.particles, d = { x: along.x * 0.8, y: along.y * 0.8 + 0.25, z: along.z * 0.8 };
+    if (i.sparks) {
+      P.burst({ at, n: i.sparks, color: warm, intensity: 3.2, speed: [1.5, i.speed ?? 6], size: [0.012, 0.024], life: [0.12, 0.5], glow: 1, gravity: 13, drag: 2.6, dir: d, spread: 0.75, streak: 7 });
+      P.burst({ at, n: Math.ceil(i.sparks / 5), color: 0xff7a28, intensity: 2, speed: [0.5, 2.5], size: [0.02, 0.05], life: [0.2, 0.6], glow: 1, gravity: 4, dir: d, drag: 3 });
+    }
+    if (i.dust) P.burst({ at, n: i.dust, color: 0x4a4340, speed: [0.6, 2.8], size: [0.18, 0.42], life: [0.4, 0.9], glow: 0, gravity: -0.3, dir: { x: along.x, y: 0.2, z: along.z }, drag: 3.5, grow: 1.4 });
+    if (i.debris) P.burst({ at, n: i.debris, color: 0x2a2421, speed: [1.5, 5.5], size: [0.03, 0.075], life: [0.5, 1.1], glow: 0, gravity: 13, dir: { x: along.x * 0.6, y: 0.9, z: along.z * 0.6 }, spread: 0.6, drag: 0.6 });
+    if (i.flare) this.flares.spawn('glint', at, i.flare, 0.13 + i.flare * 0.04, HOT);
+    if (struck) { if (i.flash) struck.uniforms.uFlash.value = i.flash; if (i.rattle) struck.shake = i.rattle; }
   }
 
   onEvent(e: SimEvent) {
     const P = this.particles, v = (id: number) => this.views.get(id);
     switch (e.type) {
       case 'hit': {
-        const t = v(e.target); if (t) { t.uniforms.uFlash.value = e.heavy ? 0.5 : 0.26; t.shake = e.heavy ? 0.07 : 0.035; t.animator.jolt(e.heavy ? 1.1 : 0.7); }
-        const player = this.sim.hero.id === e.target;
-        P.burst({ at: e.at, n: e.heavy ? 26 : 14, color: player ? 0xff5030 : 0xff7a28, intensity: 2.4, speed: [2, e.heavy ? 9 : 6], size: [0.025, 0.06], life: [0.15, 0.45], glow: 1, gravity: 9, dir: { x: e.dirX * 0.7, y: 0.35, z: e.dirZ * 0.7 }, spread: 0.7, drag: 3 });
-        P.burst({ at: e.at, n: e.heavy ? 12 : 7, color: player ? 0x3c1512 : 0x4a4340, speed: [0.6, 2.6], size: [0.2, 0.42], life: [0.4, 0.9], glow: 0, gravity: -0.3, dir: { x: e.dirX, y: 0.2, z: e.dirZ }, drag: 3.5, grow: 1.4 });
+        const t = v(e.target), player = this.sim.hero.id === e.target, id = hitImpact(e, player), i: Impact = IMPACT[id];
+        this.impact(id, e.at, e.cut ?? { x: e.dirX, y: 0, z: e.dirZ }, t, player ? 0xff6a38 : 0xffa550); t?.animator.jolt(i.jolt ?? 0.7, e.dirX, e.dirZ);
         break;
       }
-      case 'blocked': P.burst({ at: e.at, n: 16, color: 0xffc070, intensity: 2.4, speed: [2, 7], size: [0.02, 0.045], life: [0.1, 0.35], glow: 1, gravity: 10 }); this.flares.spawn('glint', e.at, 0.7, 0.12, HOT); break;
-      case 'parried': P.burst({ at: e.at, n: 52, color: 0xffd08a, intensity: 3.4, speed: [3, 13], size: [0.02, 0.055], life: [0.15, 0.6], glow: 1, gravity: 12, drag: 2.5 }); this.flares.spawn('glint', e.at, 1.5, 0.16, [2, 1.5, 0.85]); break;
-      case 'postureBreak': P.burst({ at: e.at, n: 60, color: 0xff8a30, intensity: 3, speed: [2, 10], size: [0.025, 0.07], life: [0.3, 0.9], glow: 1, gravity: 6 }); this.flares.spawn('glint', e.at, 2.1, 0.28, HOT); this.flares.spawn('ring', { ...e.at, y: e.at.y - 1.1 }, 4.5, 0.45, HOT); { const t = v(e.actor); if (t) t.uniforms.uFlash.value = 1.1; } break;
-      case 'executeImpact': { const t = v(e.target); if (t) { t.uniforms.uFlash.value = 1.3; t.shake = 0.08; }
-        P.burst({ at: e.at, n: e.final ? 220 : 90, color: 0xff6a20, intensity: 3.2, speed: [1.5, e.final ? 13 : 8], size: [0.025, 0.08], life: [0.3, 1.3], glow: 1, gravity: 4 });
-        P.burst({ at: e.at, n: e.final ? 60 : 24, color: 0x3a3431, speed: [0.5, 3.4], size: [0.4, 0.9], life: [0.7, 1.8], glow: 0, gravity: -0.4, grow: 1.7 });
-        if (e.final) this.flares.spawn('ring', { ...e.at, y: e.at.y - 1 }, 14, 0.9, HOT); break; }
+      case 'blocked': case 'parried': {
+        // Sparks burst where the two blades meet, across the line between the fighters.
+        const f = this.sim.actor(e.attacker), h = this.sim.hero, me = v(e.target), id = e.type === 'parried' ? 'parry' : 'block'; if (!f || !me) break;
+        const n = dist2D(f.pos, h.pos) || 1, dx = (h.pos.x - f.pos.x) / n, dz = (h.pos.z - f.pos.z) / n, at = { x: me.base.x * 0.5 + me.tip.x * 0.5, y: me.base.y * 0.5 + me.tip.y * 0.5, z: me.base.z * 0.5 + me.tip.z * 0.5 };
+        if (Math.hypot(at.x - e.at.x, at.y - e.at.y, at.z - e.at.z) > 0.9) Object.assign(at, e.at);
+        this.impact(id, at, { x: dz * 0.5, y: 0.5, z: -dx * 0.5 }, undefined, 0xffc878); me.animator.jolt(IMPACT[id].jolt, dx, dz);
+        if (id === 'parry') this.flares.spawn('ring', { ...at, y: h.pos.y }, 2.6, 0.32, [1.6, 1.0, 0.45]);
+        break;
+      }
+      case 'guardBreak': { const t = v(e.actor); if (t) { const p = { x: t.tip.x, y: t.base.y, z: t.tip.z }; this.impact('guardBreak', p, { x: 0, y: 0.6, z: 0 }, t); t.animator.jolt(1.2, 0, 1); } break; }
+      case 'postureBreak': this.impact('postureBreak', e.at, { x: 0, y: 0.4, z: 0 }, v(e.actor), 0xff8a30); this.flares.spawn('ring', { ...e.at, y: e.at.y - 1.1 }, 4.5, 0.45, HOT); break;
+      case 'executeImpact': this.impact(e.final ? 'finalBlow' : 'execute', e.at, { x: 0, y: 0.5, z: 0 }, v(e.target), 0xff8a38); if (e.final) this.flares.spawn('ring', { ...e.at, y: e.at.y - 1 }, 14, 0.9, HOT); break;
       case 'death': P.burst({ at: { ...e.at, y: e.at.y + 0.6 }, n: 36, color: 0x4b4541, speed: [0.3, 1.6], size: [0.3, 0.7], life: [1, 2.4], glow: 0, gravity: -0.5, jitter: 1, grow: 1.4 }); break;
-      case 'shock': P.burst({ at: { ...e.at, y: e.at.y + 0.15 }, n: 46, color: 0x5d5048, speed: [2.5, 7], size: [0.5, 1.1], life: [0.5, 1.2], glow: 0, gravity: -0.2, spread: 1, dir: { x: 0, y: 0.15, z: 0 }, drag: 3.6, grow: 1.6 }); P.burst({ at: { ...e.at, y: e.at.y + 0.2 }, n: 40, color: 0xff6a20, intensity: 2.6, speed: [3, 10], size: [0.03, 0.07], life: [0.3, 0.8], glow: 1, gravity: 11, dir: { x: 0, y: 0.8, z: 0 } }); this.flares.spawn('ring', e.at, e.radius * 2.3, 0.5, HOT); break;
+      case 'shock': this.impact('shock', { ...e.at, y: e.at.y + 0.1 }, { x: 0, y: 0.6, z: 0 }); P.burst({ at: { ...e.at, y: e.at.y + 0.15 }, n: 46, color: 0x5d5048, speed: [2.5, 7], size: [0.5, 1.1], life: [0.5, 1.2], glow: 0, gravity: -0.2, spread: 1, dir: { x: 0, y: 0.15, z: 0 }, drag: 3.6, grow: 1.6 });
+        P.burst({ at: { ...e.at, y: e.at.y + 0.2 }, n: 40, color: 0xff6a20, intensity: 2.6, speed: [3, 10], size: [0.016, 0.034], life: [0.3, 0.8], glow: 1, gravity: 11, dir: { x: 0, y: 0.8, z: 0 }, streak: 6 }); this.flares.spawn('ring', e.at, e.radius * 2.3, 0.5, e.actor === this.sim.hero.id ? [2.6, 1.5, 0.45] : HOT); break;
+      case 'land': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.1, z: h.z }, n: e.hard ? 22 : IMPACT.land.dust, color: 0x5d5249, speed: [0.8, 2.6], size: [0.2, 0.5], life: [0.35, 0.8], glow: 0, gravity: -0.2, dir: { x: 0, y: 0.1, z: 0 }, drag: 3.5, grow: 1.5 }); break; }
+      case 'ability': { const h = this.sim.hero.pos; if (e.phase === 'peak') { this.flares.spawn('ring', h, 9, 0.8, [2.4, 1.5, 0.5]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 130, color: 0xffc05a, intensity: 2.6, speed: [1, 7], size: [0.018, 0.045], life: [0.5, 1.6], glow: 1, gravity: -1.5, drag: 2.2, jitter: 0.6 }); } break; }
       case 'phase': P.burst({ at: { ...e.at, y: e.at.y + 1.2 }, n: 240, color: 0xff5a18, intensity: 3.2, speed: [3, 14], size: [0.03, 0.09], life: [0.5, 1.6], glow: 1, gravity: 2 }); this.flares.spawn('ring', e.at, 13, 0.8, RED); { const t = v(e.actor); if (t) { t.uniforms.uCrack.value = 1.5; t.uniforms.uFlash.value = 1.2; } } break;
-      case 'perfectDodge': { const h = this.sim.hero.pos; this.flares.spawn('ring', h, 3.6, 0.5, PALE); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 26, color: 0xcfd8ff, intensity: 1.6, speed: [0.5, 3], size: [0.02, 0.05], life: [0.4, 1], glow: 1, gravity: -1, jitter: 0.9 }); break; }
+      case 'perfectDodge': { const h = this.sim.hero.pos; this.flares.spawn('ring', h, e.slowed ? 4.2 : 2.6, 0.5, [0.75, 0.68, 0.56]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 26, color: 0xcfd8ff, intensity: 1.6, speed: [0.5, 3], size: [0.02, 0.05], life: [0.4, 1], glow: 1, gravity: -1, jitter: 0.9 }); break; }
       case 'dodge': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.12, z: h.z }, n: 10, color: 0x5d5249, speed: [0.5, 1.8], size: [0.25, 0.5], life: [0.35, 0.8], glow: 0, gravity: -0.2, jitter: 0.5, grow: 1.5 }); break; }
       case 'heal': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.9, z: h.z }, n: 46, color: 0xffb257, intensity: 2, speed: [0.2, 1.1], size: [0.02, 0.05], life: [0.7, 1.6], glow: 1, gravity: -1.6, jitter: 1.1 }); break; }
       case 'checkpoint': if (e.rest) { const f = this.flameList[this.shrineFlame]; this.flames.setSize(this.shrineFlame, 1.0); f.size = 1.0; P.burst({ at: f, n: 110, color: 0xffa040, intensity: 2.6, speed: [0.5, 4], size: [0.02, 0.06], life: [0.8, 2.2], glow: 1, gravity: -1.2, dir: { x: 0, y: 0.8, z: 0 } }); } break;
@@ -108,21 +142,31 @@ export class Stage {
     }
   }
 
+  /** Darkens the ground under a body, and under each of Ade's feet. */
+  private ground(a: Actor, v: ActorView) {
+    if (a.state.name === 'dead' && v.dissolve > 0.4) return; const on = a.grounded && a.state.name !== 'traverse', y = on ? a.pos.y - 0.03 : this.sim.physics.groundBelow({ x: a.pos.x, y: a.pos.y + 0.3, z: a.pos.z }, 5) ?? a.pos.y - 9, p = v.root.position, r = a.radius;
+    const down = a.state.name === 'dead' || a.state.name === 'knockdown'; this.contact.add(p, y, r * (down ? 2.6 : 1.9), r * (down ? 2.6 : 1.7), a.yaw, 0.6, Math.max(0, a.pos.y - 0.03 - y));
+    if (v.soles && on) for (const f of v.soles()) this.contact.add(f, f.ground, 0.17, 0.3, a.yaw, 0.88, f.rise);
+  }
+
   update(dt: number, alpha: number, cam: PerspectiveCamera, viewportH: number, gameDt: number) {
     this.t += dt; const t = this.t, { sim } = this, h = sim.hero;
     this.wind.set(A.wind[0], t * 2.2, A.wind[1]);
-    this.sync();
+    this.sync(); this.contact.begin();
     for (const a of sim.actors) {
       const v = this.views.get(a.id)!, near = a === h || dist2D(a.pos, h.pos) < 48;
       v.root.visible = near; v.worldParts.visible = near;
       if (!near) continue;
-      v.update(a, sim, gameDt, alpha, this.wind, a === h); v.setShadow(a === h || dist2D(a.pos, h.pos) < A.shadow.extent + 4);
+      // Enemies live in bent time; Ade does not.
+      const own = a === h ? gameDt : gameDt * sim.clock.world; v.update(a, sim, own, alpha, this.wind, a === h); this.ground(a, v); v.setShadow(a === h || dist2D(a.pos, h.pos) < A.shadow.extent + 4);
       const s = a.state, atk = s.name === 'attack' ? s.attack! : null;
       const on = atk ? s.t > atk.windup * 0.72 && s.t < atk.windup + atk.active + 0.05 : s.name === 'execute' && s.t > 0.72 && s.t < 0.95;
       const tr = this.trails.get(a.id)!;
-      if (a === h) sim.player.focus > 0 ? tr.color.setRGB(0.95, 1.3, 2.4) : atk?.reaction === 'heavy' ? tr.color.setRGB(1.1, 0.62, 0.24) : tr.color.setRGB(0.55, 0.42, 0.27);
-      else atk && !atk.blockable ? tr.color.setRGB(3.4, 0.35, 0.15) : tr.color.setRGB(1.7, 0.72, 0.32);
-      tr.update(sim.frozen ? 0 : gameDt, v.base, v.tip, on);
+      if (a === h) { const might = (atk && atk.reaction !== 'light') || s.name === 'execute' || sim.player.focus > 0; if (on) { tr.color.setRGB(...((sim.abilities.active('ancestralAwakening') ? TRAILS.awake : might ? TRAILS.gold : TRAILS.steel) as RGB)); tr.fade = might ? TRAILS.fade.gold : TRAILS.fade.steel; } }
+      else tr.color.setRGB(...((atk && !atk.blockable ? TRAILS.perilous : TRAILS.enemy) as RGB));
+      if (a === h && on && atk && atk.reaction !== 'light' && !sim.frozen) this.particles.burst({ at: v.tip, n: 1, color: 0xffc05a, intensity: 2, speed: [0.1, 0.8], size: [0.012, 0.026], life: [0.3, 0.8], glow: 1, gravity: -0.4, jitter: 0.16 });
+      if (a === h && sim.abilities.active('ancestralAwakening') && Math.random() < gameDt * 30) { const u = Math.random(); this.particles.burst({ at: { x: v.base.x + (v.tip.x - v.base.x) * u, y: v.base.y + (v.tip.y - v.base.y) * u, z: v.base.z + (v.tip.z - v.base.z) * u }, n: 1, color: 0xffb84a, intensity: 2.2, speed: [0.05, 0.4], size: [0.012, 0.028], life: [0.5, 1.2], glow: 1, gravity: -1, jitter: 0.05 }); }
+      tr.update(sim.frozen ? 0 : own, v.base, v.tip, on);
       if (a.brain && atk) {
         // Tells: perilous attacks burn red for the whole windup; the rest flash steel just before they land.
         const left = atk.windup - s.t, u = v.uniforms;
@@ -132,6 +176,8 @@ export class Stage {
       if (a.brain?.def.kind === 'guardian' && a.brain.phase > 0 && a.state.name !== 'dead' && Math.random() < dt * 26) this.particles.burst({ at: { x: a.pos.x, y: a.pos.y + 1.2, z: a.pos.z }, n: 1, color: 0xff6a20, intensity: 2.4, speed: [0.1, 0.7], size: [0.02, 0.05], life: [0.8, 1.6], glow: 1, gravity: -1.4, jitter: 1 });
       if (v.dissolve > 0.02 && v.dissolve < 0.95 && Math.random() < dt * 50) this.particles.burst({ at: { x: a.pos.x, y: a.pos.y + 0.5, z: a.pos.z }, n: 2, color: 0xff7a30, intensity: 2, speed: [0.1, 0.8], size: [0.015, 0.045], life: [0.8, 2], glow: 1, gravity: -1.2, jitter: 1.1 });
     }
+
+    this.contact.end();
 
     // Shadows cover the ground around Ade, snapped to texels so edges do not crawl.
     const e = A.shadow.extent, texel = (e * 2) / A.shadow.size, f = this.sun.target.position, fx = cam.position.x * 0.35 + h.pos.x * 0.65, fz = cam.position.z * 0.35 + h.pos.z * 0.65;
@@ -154,6 +200,6 @@ export class Stage {
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.gate.position.y = this.gateY + sim.progress.gate * sim.level.gate.height * 0.93 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);
     this.seal.update(t, dt, sim.progress.sealed); this.sky.update(t); this.vista.update(t); this.grass.update(t, cam.position.z); this.water.update(t); this.flames.update(t);
-    this.ash.update(t, px); this.particles.update(gameDt, px); this.flares.update(gameDt, cam);
+    this.ash.update(t, px); const slow = gameDt * sim.clock.world; this.particles.update(slow, px); this.flares.update(gameDt, cam);
   }
 }

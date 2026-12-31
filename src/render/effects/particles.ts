@@ -5,26 +5,30 @@ export interface Burst {
   at: { x: number; y: number; z: number }; n: number; color: number; speed: [number, number]; size: [number, number]; life: [number, number];
   /** 0 = opaque dust, 1 = pure light. */
   glow: number; gravity?: number; dir?: { x: number; y: number; z: number }; spread?: number; drag?: number; jitter?: number; intensity?: number; grow?: number;
+  /** Sparks are drawn as short lines along their flight. This is their length in widths; 0 draws a round mote. */
+  streak?: number;
 }
 
 /** One ring buffer of GPU-simulated points. Emitting writes a few attributes; nothing is updated per frame. */
 export class Particles {
   readonly points: Points;
   private geo = new BufferGeometry(); private head = 0; private dirty: [number, number] | null = null;
-  private pos = new Float32Array(MAX * 3); private vel = new Float32Array(MAX * 3); private col = new Float32Array(MAX * 4); private a = new Float32Array(MAX * 4); private b = new Float32Array(MAX * 2);
+  private pos = new Float32Array(MAX * 3); private vel = new Float32Array(MAX * 3); private col = new Float32Array(MAX * 4); private a = new Float32Array(MAX * 4); private b = new Float32Array(MAX * 3);
   private mat: ShaderMaterial; private time = 0; private c = new Color();
   constructor() {
     this.a.fill(-100);
-    for (const [k, arr, n] of [['position', this.pos, 3], ['aVel', this.vel, 3], ['aCol', this.col, 4], ['aLife', this.a, 4], ['aB', this.b, 2]] as const) { const at = new BufferAttribute(arr, n); at.setUsage(DynamicDrawUsage); this.geo.setAttribute(k, at); }
+    for (const [k, arr, n] of [['position', this.pos, 3], ['aVel', this.vel, 3], ['aCol', this.col, 4], ['aLife', this.a, 4], ['aB', this.b, 3]] as const) { const at = new BufferAttribute(arr, n); at.setUsage(DynamicDrawUsage); this.geo.setAttribute(k, at); }
     this.mat = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { uTime: { value: 0 }, uPx: { value: 1 } },
-      vertexShader: `attribute vec3 aVel; attribute vec4 aCol, aLife; attribute vec2 aB; uniform float uTime, uPx; varying vec4 vC; varying float vK;
+      vertexShader: `attribute vec3 aVel; attribute vec4 aCol, aLife; attribute vec3 aB; uniform float uTime, uPx; varying vec4 vC; varying float vK; varying vec3 vS;
         void main(){ float age=uTime-aLife.x, k=age/max(aLife.y,0.001); vK=k; vC=aCol;
           if(k<0.0||k>=1.0){ gl_Position=vec4(2.0,2.0,2.0,1.0); gl_PointSize=0.0; return; }
           float dr=max(aB.x,0.001), f=(1.0-exp(-dr*age))/dr; vec3 p=position+aVel*f; p.y-=0.5*aLife.w*age*age;
           vec4 mv=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mv;
-          gl_PointSize=clamp(aLife.z*(1.0+aB.y*k)*uPx/max(-mv.z,0.1),0.0,220.0); }`,
-      fragmentShader: `varying vec4 vC; varying float vK; void main(){ vec2 d=gl_PointCoord-0.5; float r=length(d)*2.0; if(r>1.0) discard;
+          float L=1.0; vS=vec3(1.0,0.0,1.0);
+          if(aB.z>0.0){ vec3 vel=aVel*exp(-dr*age); vel.y-=aLife.w*age; vec2 d=(modelViewMatrix*vec4(vel,0.0)).xy; float l=length(d); L=1.0+aB.z*min(1.0,l/6.0); vS=vec3(l>1e-3?d/l:vec2(1.0,0.0),L); }
+          gl_PointSize=clamp(aLife.z*(aB.z>0.0?L:1.0+aB.y*k)*uPx/max(-mv.z,0.1),0.0,220.0); }`,
+      fragmentShader: `varying vec4 vC; varying float vK; varying vec3 vS; void main(){ vec2 d=gl_PointCoord-0.5; if(vS.z>1.01){ d.y=-d.y; d=vec2(dot(d,vS.xy),dot(d,vec2(-vS.y,vS.x))*vS.z); } float r=length(d)*2.0; if(r>1.0) discard;
           float s = vC.a>0.5 ? pow(1.0-r,1.6) : smoothstep(1.0,0.1,r)*0.42; float fade=(1.0-vK)*smoothstep(0.0,0.06,vK+0.03); float a=s*fade;
           gl_FragColor=vec4(vC.rgb*a, a*(1.0-vC.a)); }`,
     });
@@ -40,7 +44,7 @@ export class Particles {
       this.vel.set([(d.x + q * Math.cos(th) * sp) * v, (d.y + u * sp) * v, (d.z + q * Math.sin(th) * sp) * v], i * 3);
       this.col.set([this.c.r, this.c.g, this.c.b, o.glow], i * 4);
       this.a.set([this.time + R() * 0.02, o.life[0] + R() * (o.life[1] - o.life[0]), o.size[0] + R() * (o.size[1] - o.size[0]), o.gravity ?? 0], i * 4);
-      this.b.set([o.drag ?? 2, o.grow ?? 0], i * 2);
+      this.b.set([o.drag ?? 2, o.grow ?? 0, o.streak ?? 0], i * 3);
       this.dirty = this.dirty ? [Math.min(this.dirty[0], i), Math.max(this.dirty[1], i)] : [i, i];
     }
   }

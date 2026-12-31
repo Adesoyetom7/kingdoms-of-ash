@@ -5,28 +5,8 @@ import { PLAYER } from '../src/config/tuning';
 import { FALLEN_HOMELAND } from '../src/level/fallenHomeland';
 import { Simulation } from '../src/sim/simulation';
 import { setState } from '../src/sim/state';
-import { emptyInput, type Actor, type InputFrame, type SimEvent } from '../src/sim/types';
-
-/** One enemy facing Ade on open ground, with its AI quiet unless a test starts an attack. */
-async function duel(kind: 'soldier' | 'brute' | 'guardian', gap = 1.8) {
-  const spawn = { id: 'dummy', kind, x: 0, z: 0, yaw: 0, behaviour: 'idle' as const };
-  const sim = await Simulation.create({ ...FALLEN_HOMELAND, spawns: [spawn], triggers: [], structures: [] });
-  const foe = sim.actors.find((a) => a.brain)!;
-  for (const [a, z] of [[sim.hero, gap], [foe, 0]] as [Actor, number][]) { a.pos = { x: 0, y: a.pos.y, z }; a.pos.y = 0.3; sim.physics.place(a); }
-  sim.hero.yaw = Math.PI; foe.yaw = 0;
-  foe.brain!.mode = 'combat'; foe.brain!.cooldown = 1e9;
-  const events: SimEvent[] = [];
-  const run = (seconds: number, input: Partial<InputFrame> = {}) => {
-    for (let i = 0; i < Math.round(seconds * 60); i++) {
-      sim.step({ ...emptyInput(), ...input, pressed: i === 0 ? input.pressed ?? {} : {} });
-      events.push(...sim.drain());
-    }
-  };
-  const attack = (id: string) => { const a = ATTACKS[id]; setState(foe, 'attack', a.windup + a.active + a.recovery, { attack: a }); };
-  const saw = (t: SimEvent['type']) => events.filter((e) => e.type === t).length;
-  run(0.1);
-  return { sim, foe, run, attack, saw, events };
-}
+import { emptyInput } from '../src/sim/types';
+import { duel } from './duel';
 
 describe('player offence', () => {
   it('chains four different light attacks from buffered presses', async () => {

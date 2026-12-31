@@ -6,7 +6,9 @@ import { HalfFloatType, NoToneMapping, type PerspectiveCamera } from 'three';
 import { DEV, installDev } from '../dev';
 import { game } from '../game';
 import { setUi, useUi } from '../state/store';
+import { QUALITY } from '../config/quality';
 import { Hud } from './Hud';
+import { ReadOut, Workbench } from './Workbench';
 import { DeadScreen, EndScreen, LoadingScreen, LorePanel, OpeningText, PauseScreen, TitleScreen } from './Screens';
 
 function Loop() {
@@ -21,11 +23,11 @@ function Loop() {
 
 /** The canvas never re-renders with the HUD. Resolution is fixed per quality setting, not scaled on the fly. */
 const View = memo(function View() {
-  const q = useUi((s) => s.quality), high = q === 'high';
+  const q = useUi((s) => s.quality), Q = QUALITY[q];
   return (
-    <Canvas shadows frameloop={DEV ? 'never' : 'always'} dpr={high ? [1, 1.5] : [0.75, 1]} camera={{ fov: 52, near: 0.1, far: 900 }} gl={{ antialias: false, toneMapping: NoToneMapping, powerPreference: 'high-performance' }}>
+    <Canvas shadows frameloop={DEV ? 'never' : 'always'} dpr={Q.dpr} camera={{ fov: 52, near: 0.1, far: 900 }} gl={{ antialias: false, toneMapping: NoToneMapping, powerPreference: 'high-performance' }}>
       <Loop />
-      <EffectComposer multisampling={high ? 4 : 2} frameBufferType={HalfFloatType}>
+      <EffectComposer multisampling={Q.msaa} frameBufferType={HalfFloatType}>
         <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.25} intensity={0.75} radius={0.72} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <Vignette offset={0.22} darkness={0.62} />
@@ -45,6 +47,8 @@ export function App() {
       <View />
       <div ref={overlay} className="overlay" aria-hidden="true" />
       <Hud />
+      <ReadOut />
+      <Workbench />
       <OpeningText />
       <LorePanel />
       {screen === 'loading' && <LoadingScreen />}

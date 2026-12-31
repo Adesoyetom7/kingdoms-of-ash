@@ -1,5 +1,7 @@
+import { ABILITIES } from '../config/abilities';
 import { ATTACKS, HEAVY_BRANCH_FROM, LIGHT_CHAIN, type AttackDef } from '../config/attacks';
 import { LOCK_ON, PLAYER } from '../config/tuning';
+import type { WeaponId } from '../config/weapons';
 import { alive, isElite, isHostile } from './combat';
 import { approach, clamp, dist2D, turnTo, wrap, yawTo } from './math';
 import type { Simulation } from './simulation';
@@ -14,6 +16,10 @@ export class PlayerControl {
   parryTimer = 0;
   parryCount = 0;
   riposte = 0;
+  /** Time left in which a light attack is the counter to a perfect dodge. */
+  counter = 0;
+  perfect = false;
+  weapon: WeaponId = 'oathkeeper';
   focus = 0;
   invuln = 0;
   lockId: number | null = null;
@@ -37,6 +43,7 @@ export class PlayerControl {
     for (const [k, v] of this.buffer) v - dt <= 0 ? this.buffer.delete(k) : this.buffer.set(k, v - dt);
     this.parryTimer = Math.max(0, this.parryTimer - dt);
     this.riposte = Math.max(0, this.riposte - dt);
+    this.counter = Math.max(0, this.counter - dt);
     this.focus = Math.max(0, this.focus - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.comboGrace = Math.max(0, this.comboGrace - dt);
@@ -67,6 +74,14 @@ export class PlayerControl {
   }
 }
 
+const dodgeOf = (v = 0) => (v === 0 ? PLAYER.dodge.roll : v === 1 ? PLAYER.dodge.step : PLAYER.dodge.back);
+/** The one light button reads the moment: counter, riposte, running lunge, or the next blow of the chain. */
+function lightAttack(pc: PlayerControl, rolled = false): string {
+  if (pc.counter > 0) return 'counter';
+  if (pc.riposte > 0) return 'riposte';
+  if (pc.sprinting || rolled) return 'lunge';
+  return pc.comboGrace > 0 ? LIGHT_CHAIN[pc.combo % 4] : 'light1';
+}
 const moveYaw = (i: InputFrame) => Math.atan2(i.moveX, i.moveZ);
 
 export function updatePlayer(sim: Simulation, input: InputFrame, dt: number) {
@@ -99,14 +114,14 @@ export function updatePlayer(sim: Simulation, input: InputFrame, dt: number) {
       break;
     case 'attack': updateAttack(sim, input, mag, target, dt); break;
     case 'dodge': {
-      const k = clamp(s.t / (s.dur * 0.86), 0, 1);
-      const D = s.variant === 1 ? PLAYER.dodge.stepDistance : PLAYER.dodge.distance;
-      const v = ((D * 2 * (1 - k)) / (s.dur * 0.86)) * (k < 1 ? 1 : 0);
+      const D = dodgeOf(s.variant), k = clamp(s.t / (s.dur * 0.86), 0, 1);
+      const v = ((D.distance * 2 * (1 - k)) / (s.dur * 0.86)) * (k < 1 ? 1 : 0);
       const yaw = p.yaw + Math.atan2(s.dirX!, s.dirZ!);
       p.vx = Math.sin(yaw) * v; p.vz = Math.cos(yaw) * v;
-      if (s.variant === 1 && target) p.yaw = turnTo(p.yaw, yawTo(p.pos, target.pos), 6 * dt);
-      if (s.t > PLAYER.dodge.cancelAt) {
-        if (pc.take('light')) return startAttack(sim, pc.focus > 0 || pc.sprinting ? 'lunge' : 'light1', input, mag);
+      if (s.variant && target) p.yaw = turnTo(p.yaw, yawTo(p.pos, target.pos), 6 * dt);
+      if (pc.counter > 0 && s.t > PLAYER.dodge.perfectCancelAt && pc.take('light')) return startAttack(sim, 'counter', input, mag);
+      if (s.t > D.cancelAt) {
+        if (pc.take('light')) return startAttack(sim, lightAttack(pc, s.variant === 0), input, mag);
         if (pc.take('heavy')) return startAttack(sim, 'heavy', input, mag);
         if (input.blockHeld) return setState(p, 'block');
       }
@@ -148,8 +163,31 @@ export function updatePlayer(sim: Simulation, input: InputFrame, dt: number) {
       break;
     case 'knockdown':
       brake(p, dt);
-      if (s.t > s.dur * 0.55 && tryDodge(sim, input, mag)) return;
-      if (s.t >= s.dur) { setState(p, 'move'); pc.invuln = 0.5; }
+      if (s.t > s.dur * 0.8 && tryDodge(sim, input, mag)) return;
+      if (s.t >= s.dur) { setState(p, 'arise', PLAYER.hurt.arise); pc.invuln = PLAYER.hurt.arise + 0.15; }
+      break;
+    case 'arise':
+      brake(p, dt);
+      if (s.t > PLAYER.hurt.ariseCancelAt && tryDodge(sim, input, mag)) return;
+      if (s.t > s.dur * 0.6 && (mag > 0.1 || input.blockHeld)) { if (!tryActions(sim, input, mag)) setState(p, 'move'); return; }
+      if (s.t >= s.dur) setState(p, 'move');
+      break;
+    case 'jump': {
+      if (s.fired) {
+        // Down again. Anything the player wants to do takes over from the landing.
+        brake(p, dt); if (tryActions(sim, input, mag)) return;
+        if (mag > 0.1 || s.t - s.charge! > PLAYER.jump.landing) setState(p, 'move');
+        break;
+      }
+      const y = moveYaw(input), top = Math.max(PLAYER.jogSpeed, Math.hypot(p.vx, p.vz)), k = Math.min(1, PLAYER.jump.airControl * dt / top);
+      if (mag > 0.1) { p.vx += (Math.sin(y) * top * mag - p.vx) * k * 2; p.vz += (Math.cos(y) * top * mag - p.vz) * k * 2; if (!target) p.yaw = turnTo(p.yaw, y, 4 * dt); }
+      if (s.t > 0.12 && p.grounded) { s.fired = true; s.charge = s.t; sim.emit({ type: 'land', actor: p.id, hard: s.t > 0.8 }); }
+      break;
+    }
+    case 'ability':
+      brake(p, dt);
+      if (!s.fired && s.t >= ABILITIES[s.ability!].peak) { s.fired = true; sim.abilities.release(s.ability!); }
+      if (s.t >= s.dur || (s.fired && s.t > s.dur * 0.75 && mag > 0.1)) setState(p, 'move');
       break;
     default:
       brake(p, dt);
@@ -205,10 +243,15 @@ function tryActions(sim: Simulation, input: InputFrame, mag: number): boolean {
     return true;
   }
   if (pc.take('light')) {
-    if (!pc.exhausted) { startAttack(sim, pc.sprinting ? 'lunge' : pc.comboGrace > 0 ? LIGHT_CHAIN[pc.combo % 4] : 'light1', input, mag); return true; }
+    if (!pc.exhausted) { startAttack(sim, lightAttack(pc), input, mag); return true; }
   }
   if (pc.take('heavy')) { if (!pc.exhausted) { startAttack(sim, 'heavy', input, mag); return true; } }
   if (pc.take('heal') && pc.heals > 0 && p.hp < p.maxHp) { setState(p, 'heal', PLAYER.heal.duration); return true; }
+  if (pc.take('jump') && p.grounded && !pc.exhausted && p.state.name === 'move') {
+    pc.spend(PLAYER.jump.stamina); setState(p, 'jump', 3); p.vy = PLAYER.jump.speed; p.grounded = false;
+    sim.emit({ type: 'jump', actor: p.id }); return true;
+  }
+  if (pc.take('ability') && sim.abilities.tryUse()) return true;
   if (pc.has('interact') && sim.progress.tryInteract()) { pc.take('interact'); return true; }
   return false;
 }
@@ -219,11 +262,12 @@ function tryDodge(sim: Simulation, input: InputFrame, mag: number): boolean {
   pc.take('dodge');
   pc.spend(PLAYER.dodge.stamina);
   const locked = lockTarget(sim) && !pc.sprinting;
-  if (mag > 0.1) {
-    const rel = wrap(moveYaw(input) - p.yaw);
-    if (locked) setState(p, 'dodge', PLAYER.dodge.duration, { variant: 1, dirX: Math.sin(rel), dirZ: Math.cos(rel) });
-    else { p.yaw = moveYaw(input); setState(p, 'dodge', PLAYER.dodge.duration, { variant: 0, dirX: 0, dirZ: 1 }); }
-  } else setState(p, 'dodge', PLAYER.dodge.duration, { variant: 1, dirX: 0, dirZ: -1 });
+  pc.perfect = false;
+  // Locked on: sidestep, sway back or roll in, keeping eyes on the foe. Otherwise roll where the stick points.
+  const rel = mag > 0.1 ? wrap(moveYaw(input) - p.yaw) : Math.PI, off = Math.abs(rel);
+  const v = mag > 0.1 && (!locked || off < 0.7) ? 0 : off > 2.4 ? 2 : 1;
+  if (v === 0) p.yaw = moveYaw(input);
+  setState(p, 'dodge', dodgeOf(v).duration, v === 0 ? { variant: 0, dirX: 0, dirZ: 1 } : { variant: v, dirX: mag > 0.1 ? Math.sin(rel) : 0, dirZ: mag > 0.1 ? Math.cos(rel) : -1 });
   p.kx = p.kz = 0;
   sim.emit({ type: 'dodge', actor: p.id });
   return true;
@@ -233,7 +277,7 @@ function startExecution(sim: Simulation, t: Actor) {
   const p = sim.hero;
   sim.player.combo = 0;
   sim.releaseToken(t);
-  setState(p, 'execute', PLAYER.execution.duration, { otherId: t.id });
+  setState(p, 'execute', PLAYER.execution.duration, { otherId: t.id, variant: isElite(t) ? 1 : 0 });
   t.yaw = yawTo(t.pos, p.pos);
   setState(t, 'executed', PLAYER.execution.duration, { otherId: p.id });
   t.vx = t.vz = 0;
@@ -244,7 +288,10 @@ function startAttack(sim: Simulation, id: string, input: InputFrame, mag: number
   const p = sim.hero, pc = sim.player, atk = ATTACKS[id];
   pc.spend(atk.stamina);
   const chainIndex = LIGHT_CHAIN.indexOf(id as (typeof LIGHT_CHAIN)[number]);
-  pc.combo = chainIndex >= 0 ? chainIndex + 1 : 0;
+  // An answer flows into the second half of the chain.
+  pc.combo = chainIndex >= 0 ? chainIndex + 1 : id === 'riposte' || id === 'counter' ? 2 : 0;
+  if (id === 'counter') pc.counter = 0;
+  if (id === 'riposte') pc.riposte = 0;
   const t = softTarget(sim, mag > 0.1 ? moveYaw(input) : p.yaw);
   setState(p, 'attack', atk.windup + atk.active + atk.recovery, { attack: atk, charge: 0, otherId: t?.id, dirZ: t ? undefined : mag > 0.1 ? moveYaw(input) : p.yaw });
 }
@@ -254,11 +301,12 @@ function updateAttack(sim: Simulation, input: InputFrame, mag: number, target: A
   // Hold heavy to charge at the top of the swing.
   if (atk.id === 'heavy' && input.heavyHeld && s.t >= atk.windup - 0.06 && s.t < atk.windup && s.charge! < 0.7) {
     s.charge! += dt; s.t = atk.windup - 0.06;
+    if (s.charge! >= 0.7) return startAttack(sim, 'judgment', input, mag);
   }
   const victim = (s.otherId !== undefined && sim.actor(s.otherId)) || target;
   if (s.t < atk.windup) p.yaw = turnTo(p.yaw, victim ? yawTo(p.pos, victim.pos) : s.dirZ ?? p.yaw, 11 * dt);
   lungeMotion(sim, p, atk, dt);
-  if (!s.variant && s.t >= atk.windup * 0.72) { s.variant = 1; sim.emit({ type: 'swing', actor: p.id, attack: atk.id, heavy: atk.reaction === 'heavy' }); }
+  if (!s.variant && s.t >= (atk.id === 'heavy' ? atk.windup - 0.05 : atk.windup * 0.72)) { s.variant = 1; sim.emit({ type: 'swing', actor: p.id, attack: atk.id, heavy: atk.reaction === 'heavy' }); }
 
   const after = s.t - atk.windup - atk.active;
   // Early windup and late recovery can be abandoned; the middle of a swing is a commitment.
@@ -266,7 +314,7 @@ function updateAttack(sim: Simulation, input: InputFrame, mag: number, target: A
   if (after >= atk.comboAt) {
     const victimNow = sim.executable();
     if (victimNow && (pc.has('interact') || pc.has('light'))) { pc.take('light'); pc.take('interact'); return startExecution(sim, victimNow); }
-    if (!pc.exhausted && pc.take('light')) return startAttack(sim, LIGHT_CHAIN[pc.combo % 4], input, mag);
+    if (!pc.exhausted && pc.take('light')) return startAttack(sim, pc.riposte > 0 || pc.counter > 0 ? lightAttack(pc) : LIGHT_CHAIN[pc.combo % 4], input, mag);
     if (!pc.exhausted && pc.take('heavy')) return startAttack(sim, pc.combo > HEAVY_BRANCH_FROM ? 'heavyBranch' : 'heavy', input, mag);
     if (input.blockHeld || pc.parryTimer > 0) return setState(p, 'block');
     if (after > atk.recovery * 0.72 && mag > 0.1) { pc.comboGrace = 0.25; return setState(p, 'move'); }
@@ -276,13 +324,21 @@ function updateAttack(sim: Simulation, input: InputFrame, mag: number, target: A
 
 /** Shared by player and enemies: carries the attacker through the blow without running over the target. */
 export function lungeMotion(sim: Simulation, a: Actor, atk: AttackDef, dt: number) {
-  const from = atk.windup * 0.6, to = atk.windup + atk.active, k = (a.state.t - from) / (to - from);
+  // Ade arrives as the blade does. Enemies carry on through the blow, which is what makes them dodgeable.
+  const mine = a.faction === 'player', from = atk.windup * (mine ? 0.35 : 0.6), to = atk.windup + atk.active * (mine ? 0.45 : 1), k = (a.state.t - from) / (to - from);
   if (k <= 0 || k >= 1) { brake(a, dt, 34); return; }
-  let v = ((atk.lunge * Math.PI) / 2) * Math.sin(k * Math.PI) / (to - from);
+  if (a.state.travel === undefined) {
+    // Close exactly the distance that is left, so the blow lands at its best reach and the feet never overrun.
+    const t = a.faction === 'player' && a.state.otherId !== undefined ? sim.actor(a.state.otherId) : undefined;
+    // A foe already stepping away is met where it will be, not where it was.
+    const away = t ? Math.max(0, ((t.pos.x - a.pos.x) * t.vx + (t.pos.z - a.pos.z) * t.vz) / (dist2D(a.pos, t.pos) || 1)) * (atk.windup - a.state.t) * sim.clock.world : 0;
+    a.state.travel = t ? Math.min(atk.lunge * 1.6, Math.max(0.12, away + dist2D(a.pos, t.pos) - PLAYER.strikeDistance - (t.radius - 0.36))) : atk.lunge;
+  }
+  let v = ((a.state.travel * Math.PI) / 2) * Math.sin(k * Math.PI) / (to - from);
   for (const o of sim.actors) {
     if (o === a || !alive(o) || !isHostile(a, o)) continue;
     const gap = dist2D(a.pos, o.pos) - a.radius - o.radius;
-    if (gap < 0.55 && Math.abs(wrap(yawTo(a.pos, o.pos) - a.yaw)) < 0.9) v = 0;
+    if (gap < (mine ? PLAYER.strikeDistance - 0.72 : 0.55) && Math.abs(wrap(yawTo(a.pos, o.pos) - a.yaw)) < 0.9) v = 0;
   }
   a.vx = Math.sin(a.yaw) * v; a.vz = Math.cos(a.yaw) * v;
 }

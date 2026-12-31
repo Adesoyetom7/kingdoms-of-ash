@@ -11,7 +11,7 @@ export const SIM = {
 
 export const PLAYER = {
   radius: 0.34,
-  height: 1.8,
+  height: 1.85,
   maxHp: 120,
   maxStamina: 100,
   staminaRegen: 36,
@@ -35,14 +35,15 @@ export const PLAYER = {
   inputBuffer: 0.24,
 
   dodge: {
-    duration: 0.62,
-    distance: 4.1,
-    stepDistance: 2.7,
+    /** Forward roll, quick sidestep, and backward sway. `cancelAt` is when the next action may begin. */
+    roll: { duration: 0.76, distance: 4.3, cancelAt: 0.54, invulnTo: 0.44 },
+    step: { duration: 0.5, distance: 2.7, cancelAt: 0.34, invulnTo: 0.34 },
+    back: { duration: 0.52, distance: 2.5, cancelAt: 0.36, invulnTo: 0.34 },
     invulnFrom: 0.03,
-    invulnTo: 0.38,
     /** A strike that lands on the invulnerable frames this early counts as a perfect dodge. */
     perfectWindow: 0.26,
-    cancelAt: 0.46,
+    /** After a perfect dodge the counterattack may begin this early. */
+    perfectCancelAt: 0.24,
     stamina: 20,
   },
   parry: {
@@ -54,14 +55,15 @@ export const PLAYER = {
     postureDamage: 30,
     staminaGain: 18,
     riposteTime: 0.9,
+    /** A light attack inside that time becomes the riposte. Any other attack gains this much instead. */
     riposteDamage: 1.35,
     ripostePosture: 1.6,
   },
   focus: {
     /** Reward for a perfect dodge: time slows briefly and the next hits land harder. */
     duration: 2.4,
-    slowmo: 0.34,
-    slowmoTime: 0.42,
+    /** Seconds in which a light attack becomes the counterattack. */
+    counterTime: 1.3,
     damage: 1.3,
     posture: 1.7,
   },
@@ -69,7 +71,15 @@ export const PLAYER = {
   execution: { range: 2.7, duration: 2.15, impactAt: 0.86, spacing: 1.2, healAmount: 14 },
   fall: { depth: 5.5, damage: 18 },
   softTarget: { range: 4.6, halfAngle: 1.25 },
-  hurt: { light: 0.42, heavy: 0.72, knockdown: 1.35, guardBreak: 1.25, invulnAfter: 0.35 },
+  /** `arise` is the climb back to the feet. A dodge can cut it short. */
+  hurt: { light: 0.42, heavy: 0.72, knockdown: 1.2, arise: 0.95, ariseCancelAt: 0.3, guardBreak: 1.25, invulnAfter: 0.35 },
+  jump: { speed: 6.3, stamina: 8, airControl: 7, landing: 0.2 },
+  /** The blade's real path decides hits. This only catches a foe standing inside the swing, closer than the blade can cut. */
+  closeAssist: { distance: 0.75, halfAngle: 1.0 },
+  /** Distance between Ade and an ordinary foe's centre at which blows land best. Lunges aim for it. */
+  strikeDistance: 1.15,
+  /** Below this share of health Ade walks and stands wounded. Running, dodging and fighting are not affected. */
+  wounded: 0.25,
 } as const;
 
 export const LOCK_ON = { range: 16, breakRange: 21, halfAngle: 1.1, autoSwitchRange: 10 } as const;
@@ -86,13 +96,18 @@ export const ENEMY_AI = {
   callForHelpRadius: 8,
 } as const;
 
-export const FEEL = {
-  slowmoOnBreak: { scale: 0.3, time: 0.35 },
-  slowmoOnParry: { scale: 0.45, time: 0.13 },
-  slowmoOnExecute: { scale: 0.22, time: 0.38 },
-  slowmoOnFinalBlow: { scale: 0.16, time: 0.9 },
-  parryHitstop: 0.1,
-  blockHitstop: 0.045,
+/** Every change to the speed of time, in one table. sim/timeDilation.ts is the only code that applies them. */
+export const TIME = {
+  parry: { scale: 0.45, time: 0.13 },
+  postureBreak: { scale: 0.3, time: 0.35 },
+  kill: { scale: 0.4, time: 0.16 },
+  execute: { scale: 0.22, time: 0.38 },
+  finalBlow: { scale: 0.16, time: 0.9 },
+  death: { scale: 0.3, time: 0.8 },
+  /** Seconds the world holds still on contact. Attacks carry their own value. */
+  hold: { parry: 0.1, block: 0.045, execute: 0.14 },
+  /** Perfect dodge: enemies slow to `world` while Ade keeps moving at full speed. `rest` stops it being chained. */
+  bend: { world: 0.2, time: 1.0, easeIn: 0.06, easeOut: 0.35, rest: 3.5 },
 } as const;
 
 export const CAMERA = {

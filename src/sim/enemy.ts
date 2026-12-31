@@ -29,7 +29,7 @@ export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
 
   const stop = () => { const k = Math.max(0, 1 - 12 * dt); e.vx *= k; e.vz *= k; };
   switch (s.name) {
-    case 'move': break;
+    case 'move': if (b.held) { stop(); e.yaw = turnTo(e.yaw, yawTo(e.pos, hero.pos), 4 * dt); return; } break;
     case 'attack': return updateAttack(sim, e, dt);
     case 'dormant':
       stop();

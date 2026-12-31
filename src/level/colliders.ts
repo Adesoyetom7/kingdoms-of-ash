@@ -1,7 +1,7 @@
-import { terrainHeight } from './terrain';
+import { centreX, dropAt, pathHalfWidth, terrainHeight } from './terrain';
 import type { LevelDef, StructureOf } from './types';
 
-export interface BoxCollider { shape: 'box'; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number }
+export interface BoxCollider { shape: 'box'; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; /** Stops characters but not the camera or sight. */ rail?: boolean }
 export interface CylinderCollider { shape: 'cylinder'; x: number; y: number; z: number; r: number; hh: number }
 export type ColliderDef = BoxCollider | CylinderCollider;
 
@@ -17,6 +17,9 @@ export function houseSegments(s: StructureOf<'house'>) {
   }
   return out;
 }
+
+/** One tread per step, each just clear of the ramp beneath it. */
+export const stairTreads = (s: StructureOf<'stairs'>) => Array.from({ length: s.n }, (_, i) => { const z = s.z - (i + 0.5) * s.run; return { z, y: Math.max(terrainHeight(s.x, z - s.run / 2), terrainHeight(s.x, z + s.run / 2)) + 0.02 }; });
 
 export const THRONE = { dais: { w: 9, d: 5, h: 0.36, steps: 3 }, seat: { w: 2.2, d: 1.6 } } as const;
 
@@ -46,6 +49,15 @@ export function levelColliders(level: LevelDef): ColliderDef[] {
         box(s.x, y + 2.4, s.z - 0.8, seat.w, 4, seat.d, 0);
         break;
       }
+      case 'arch': {
+        const y = s.y ?? terrainHeight(s.x, s.z), o = s.span / 2 + s.pier / 2, cs = Math.cos(s.yaw), sn = Math.sin(s.yaw);
+        for (const k of [-1, 1]) box(s.x + cs * o * k, y + s.h / 2 - 0.3, s.z - sn * o * k, s.pier, s.h + 0.6, s.thick, s.yaw);
+        box(s.x, y + s.h * 0.9, s.z, s.span, s.h * 0.2, s.thick, s.yaw);
+        break;
+      }
+      case 'stairs': for (const t of stairTreads(s)) box(s.x, t.y - 0.25, t.z, s.w, 0.5, s.run, 0); break;
+      case 'stall': box(s.x, terrainHeight(s.x, s.z) + 0.6, s.z, s.w, 1.4, 1.9, s.yaw); break;
+      case 'drape': { const o = s.len / 2; for (const k of [-1, 1]) cyl(s.x + Math.cos(s.yaw) * o * k, s.z - Math.sin(s.yaw) * o * k, 0.14, s.h); break; }
       case 'banner': cyl(s.x, s.z, 0.12, s.h); break;
       default: break; // pots, spears, fire and corruption never block movement
     }
@@ -54,6 +66,12 @@ export function levelColliders(level: LevelDef): ColliderDef[] {
     if (i.kind === 'shrine') cyl(i.x, i.z, 0.75, 1.2);
     if (i.kind === 'winch') cyl(i.x, i.z, 0.6, 1.3);
     if (i.id === 'lore-plaque') box(i.x, terrainHeight(i.x, i.z) + 0.9, i.z, 1.2, 1.8, 0.4, -0.5);
+  }
+  // Unseen rails along the cliff edge, so a dodge near the drop is never a death.
+  for (let z = 16; z > -88; z -= 2) {
+    if (dropAt(z) < 0.02) continue;
+    const x0 = centreX(z) + pathHalfWidth(z), x1 = centreX(z - 2) + pathHalfWidth(z - 2);
+    out.push({ shape: 'box', x: (x0 + x1) / 2 + 0.7, y: terrainHeight(x0, z) + 1.5, z: z - 1, hx: 0.3, hy: 3, hz: Math.hypot(1, (x1 - x0) / 2) + 0.25, yaw: Math.atan2(x0 - x1, 2), rail: true });
   }
   return out;
 }

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, Vector3, type Matrix4 } from 'three';
 import type { ClothSpec } from './outfits';
+import { clothImage } from './glb/model';
 import { characterMaterial, clothTexture, type CharacterUniforms } from './material';
 
 const a = new Vector3(), b = new Vector3(), n = new Vector3();
@@ -21,7 +22,7 @@ export class Cloth {
     }
     const pos = new BufferAttribute(this.p, 3); pos.setUsage(DynamicDrawUsage);
     this.geo.setAttribute('position', pos); this.geo.setAttribute('uv', new BufferAttribute(uv, 2)); this.geo.setIndex(idx);
-    this.mesh = new Mesh(this.geo, characterMaterial(u, clothTexture(spec.pattern)));
+    this.mesh = new Mesh(this.geo, characterMaterial(u, spec.texture ? clothImage(spec.texture) : clothTexture(spec.pattern ?? 'tatter')));
     this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
   }
 

@@ -30,7 +30,7 @@ describe('full playthrough', () => {
     const p = r.sim.hero.pos;
     expect(r.sim.progress.victory, `stopped at step ${r.bot.step} (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}) state ${r.sim.hero.state.name} ${JSON.stringify(r.log)}`).toBe(true);
     expect(r.log.checkpoints).toEqual(['shrine', 'court']);
-    expect(r.log.places).toHaveLength(2);
+    expect(r.log.places).toEqual(['The Ashen Village', 'The Royal Market', 'The Warfield']);
     expect(r.log.falls).toBe(0);
     report('skilled', r);
   });

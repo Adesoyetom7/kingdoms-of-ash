@@ -8,9 +8,12 @@ export const initPhysics = () => (ready ??= RAPIER.init());
 
 const WORLD_GROUP = 0x0001;
 const ACTOR_GROUP = 0x0002;
+const RAIL_GROUP = 0x0004;
 const groups = (member: number, filter: number) => (member << 16) | filter;
 /** Queries that should only see level geometry. */
 const HIT_WORLD = groups(0xffff, WORLD_GROUP);
+/** What a walking character bumps into: level geometry plus the unseen rails. */
+const WALK = groups(0xffff, WORLD_GROUP | RAIL_GROUP);
 
 /**
  * Thin wrapper over Rapier. Characters are kinematic capsules resolved against static level geometry;
@@ -36,7 +39,7 @@ export class Physics {
 
   private addStatic(s: ColliderDef) {
     const d = s.shape === 'box' ? RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz) : RAPIER.ColliderDesc.cylinder(s.hh, s.r);
-    d.setTranslation(s.x, s.y, s.z).setCollisionGroups(groups(WORLD_GROUP, 0xffff));
+    d.setTranslation(s.x, s.y, s.z).setCollisionGroups(groups(s.shape === 'box' && s.rail ? RAIL_GROUP : WORLD_GROUP, 0xffff));
     if (s.shape === 'box') d.setRotation({ x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) });
     this.dirty = true;
     return this.world.createCollider(d);
@@ -54,7 +57,7 @@ export class Physics {
   }
 
   addActor(a: Actor) {
-    const d = RAPIER.ColliderDesc.capsule(a.height / 2 - a.radius, a.radius).setCollisionGroups(groups(ACTOR_GROUP, WORLD_GROUP));
+    const d = RAPIER.ColliderDesc.capsule(a.height / 2 - a.radius, a.radius).setCollisionGroups(groups(ACTOR_GROUP, WORLD_GROUP | RAIL_GROUP));
     const c = this.world.createCollider(d);
     a.collider = c.handle;
     this.colliders.set(a.id, c);
@@ -74,7 +77,7 @@ export class Physics {
   move(a: Actor, dx: number, dy: number, dz: number) {
     this.sync();
     const c = this.colliders.get(a.id)!;
-    this.controller.computeColliderMovement(c, { x: dx, y: dy, z: dz }, undefined, HIT_WORLD);
+    this.controller.computeColliderMovement(c, { x: dx, y: dy, z: dz }, undefined, WALK);
     const m = this.controller.computedMovement();
     a.pos.x += m.x; a.pos.y += m.y; a.pos.z += m.z;
     c.setTranslation({ x: a.pos.x, y: a.pos.y + a.height / 2, z: a.pos.z });

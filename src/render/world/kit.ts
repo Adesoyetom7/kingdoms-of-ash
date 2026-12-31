@@ -1,169 +1,14 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, IcosahedronGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { houseSegments, THRONE } from '../../level/colliders';
-import { noise2, terrainHeight } from '../../level/terrain';
+import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
+import { THRONE } from '../../level/colliders';
+import { terrainHeight } from '../../level/terrain';
 import type { LevelDef, Structure, StructureOf } from '../../level/types';
 import { rng } from '../../sim/math';
 import { buildBody } from '../character/bodyMesh';
 import { pose, type PoseSpec } from '../character/pose';
 import { BIND_RIG, BONES, newRig, solve } from '../character/skeleton';
-import { KIND, type SurfaceKind } from './materials';
-
-export const PAL = {
-  earth: 0x8a5a3a, earthDark: 0x6a4229, earthPale: 0xa27a55, stone: 0x77695b, stoneDark: 0x564c44, wood: 0x3d2b1f, char: 0x17120f, thatch: 0x7a6341,
-  bronze: 0x9a6a35, bronzeDark: 0x5c4024, ash: 0x726b66, oxblood: 0x5a1f18, ember: 0xff5a14, bone: 0xb3a288, clay: 0x7d4630,
-};
-interface Look { color: number; kind: SurfaceKind; rough?: number; metal?: number }
-const L = {
-  earth: { color: PAL.earth, kind: 'earth' }, earthDark: { color: PAL.earthDark, kind: 'earth' }, relief: { color: PAL.earthPale, kind: 'relief' }, stone: { color: PAL.stone, kind: 'stone' }, stoneDark: { color: PAL.stoneDark, kind: 'stone' },
-  carved: { color: PAL.stone, kind: 'relief' }, wood: { color: PAL.wood, kind: 'wood' }, char: { color: PAL.char, kind: 'wood' }, thatch: { color: PAL.thatch, kind: 'thatch' },
-  bronze: { color: PAL.bronze, kind: 'metal', rough: 0.45, metal: 0.85 }, bronzeDark: { color: PAL.bronzeDark, kind: 'metal', rough: 0.55, metal: 0.8 }, ash: { color: PAL.ash, kind: 'ash' }, clay: { color: PAL.clay, kind: 'earth', rough: 0.7 },
-  ember: { color: PAL.ember, kind: 'ash', metal: 2 }, rot: { color: 0x14100f, kind: 'ash', rough: 0.35 }, glaze: { color: 0xb8451c, kind: 'ash', metal: 2 },
-} satisfies Record<string, Look>;
-
-const up = new Vector3(0, 1, 0), q = new Quaternion(), m = new Matrix4(), c = new Color(), tv = new Vector3();
-type At = { x?: number; y?: number; z?: number; yaw?: number; rx?: number; rz?: number; s?: [number, number, number] };
-
-/** Collects painted geometry and merges it into a few chunks along the path, so the whole level is ~10 draw calls. */
-export class Batch {
-  private bins = new Map<number, BufferGeometry[]>();
-  constructor(private chunk = 34) {}
-
-  add(geo: BufferGeometry, look: Look, at: At = {}, wobble = 0, base?: number) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    const e = new Matrix4().makeRotationZ(at.rz ?? 0).premultiply(m.makeRotationX(at.rx ?? 0)).premultiply(m.makeRotationY(at.yaw ?? 0));
-    if (at.s) e.multiply(m.makeScale(...at.s));
-    g.applyMatrix4(e); g.translate(at.x ?? 0, at.y ?? 0, at.z ?? 0);
-    const p = g.attributes.position, n = p.count;
-    if (wobble) {
-      // Displacement depends only on world position, so neighbouring pieces stay sealed.
-      for (let i = 0; i < n; i++) {
-        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-        p.setXYZ(i, x + (noise2(z * 0.9 + 3, y * 0.9) - 0.5) * wobble, y + (noise2(x * 0.8, z * 0.8 + 7) - 0.5) * wobble * 0.7, z + (noise2(x * 0.9, y * 0.9 + 5) - 0.5) * wobble);
-      }
-    }
-    const col = new Float32Array(n * 3), surf = new Float32Array(n * 3);
-    c.set(look.color);
-    for (let i = 0; i < n; i++) {
-      // Cheap contact shading: surfaces darken toward the ground they stand on.
-      const ao = base === undefined || look.metal === 2 ? 1 : 0.5 + 0.5 * Math.min(1, Math.max(0, (p.getY(i) - base) / 1.1));
-      col[i * 3] = c.r * ao; col[i * 3 + 1] = c.g * ao; col[i * 3 + 2] = c.b * ao;
-      surf[i * 3] = look.rough ?? 0.95; surf[i * 3 + 1] = look.metal ?? 0; surf[i * 3 + 2] = KIND[look.kind];
-    }
-    g.setAttribute('color', new BufferAttribute(col, 3)); g.setAttribute('aSurf', new BufferAttribute(surf, 3));
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'aSurf'].includes(k)) g.deleteAttribute(k);
-    g.computeBoundingBox();
-    const key = Math.floor(g.boundingBox!.getCenter(tv).z / this.chunk);
-    let bin = this.bins.get(key);
-    if (!bin) this.bins.set(key, (bin = []));
-    bin.push(g);
-  }
-  beam(a: [number, number, number], b: [number, number, number], r: number, look: Look, r2 = r, sides = 6) {
-    const A = new Vector3(...a), d = new Vector3(...b).sub(A), len = d.length();
-    const g = new CylinderGeometry(r2, r, len, sides); g.translate(0, len / 2, 0);
-    g.applyQuaternion(q.setFromUnitVectors(up, d.normalize()));
-    this.add(g, look, { x: a[0], y: a[1], z: a[2] });
-  }
-  build() { return [...this.bins.values()].map((b) => { const g = mergeGeometries(b)!; g.computeBoundingSphere(); return g; }); }
-}
-
-/** Battered block: wider at the foot, subdivided enough for the earth to look hand-shaped. */
-function block(w: number, h: number, d: number, taper = 0, div = 1.0) {
-  const g = new BoxGeometry(w, h, d, Math.max(1, Math.round(w / div)), Math.max(1, Math.round(h / div)), Math.max(1, Math.round(d / div)));
-  g.translate(0, h / 2, 0);
-  if (taper) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 - taper * (p.getY(i) / h); p.setZ(i, p.getZ(i) * k); } }
-  return g;
-}
-
-const SPIKE = 0.55;
-function wall(b: Batch, s: StructureOf<'wall'>) {
-  const y = (s.y ?? terrainHeight(s.x, s.z)) - 0.5, n = Math.max(2, Math.round(s.len / 1.15)), w = s.len / n, cs = Math.cos(s.yaw), sn = Math.sin(s.yaw);
-  const royal = s.h > 4;
-  for (let i = 0; i < n; i++) {
-    const o = (i + 0.5) * w - s.len / 2, x = s.x + cs * o, z = s.z - sn * o;
-    const bite = s.ruin * Math.abs(Math.sin(i * 2.3 + s.x * 1.7 + s.z)) ** 1.5, h = (s.h + 0.5) * (1 - bite * 0.72);
-    b.add(block(w + 0.06, h, s.thick, 0.22, 0.9), royal ? L.earth : L.earthDark, { x, y, z, yaw: s.yaw }, 0.22, y + 0.4);
-    if (royal && bite < 0.4) {
-      // A carved register runs at eye height on both faces; timber toron stakes above it.
-      for (const f of [1, -1]) {
-        const off = s.thick * 0.46 * f;
-        b.add(new BoxGeometry(w + 0.02, 1.25, 0.12), L.relief, { x: x + sn * off, y: y + 2.5, z: z + cs * off, yaw: s.yaw });
-        if (i % 2 === 0) for (const ty of [4.3, 5.7, 7.2]) if (ty < h - 0.5) b.beam([x + sn * off * 0.6, y + ty, z + cs * off * 0.6], [x + sn * (off + SPIKE * f), y + ty + 0.04, z + cs * (off + SPIKE * f)], 0.075, L.wood);
-      }
-      if (s.crest) b.add(new ConeGeometry(w * 0.42, 0.95, 4).rotateY(Math.PI / 4), L.earth, { x, y: y + h + 0.4, z, yaw: s.yaw, s: [1, 1, 0.75] }, 0.08);
-    }
-  }
-}
-
-function house(b: Batch, s: StructureOf<'house'>, r: () => number) {
-  const y = terrainHeight(s.x, s.z) - 0.4;
-  for (const [i, p] of houseSegments(s).entries()) {
-    b.add(block(p.w + 0.08, p.h + 0.4, 0.44, 0.1, 0.7), i % 7 === 3 ? L.earthDark : L.earth, { x: p.x, y, z: p.z, yaw: p.yaw }, 0.16, y + 0.35);
-    if (p.h > 1.7) b.add(new BoxGeometry(p.w + 0.05, 0.78, 0.08), L.relief, { x: p.x + Math.sin(p.yaw) * 0.2, y: y + 1.62, z: p.z + Math.cos(p.yaw) * 0.2, yaw: p.yaw });
-    if (p.h > s.h * 0.85 && i % 2) b.beam([p.x, y + p.h, p.z], [p.x + Math.sin(p.yaw) * 0.7, y + p.h + 0.06, p.z + Math.cos(p.yaw) * 0.7], 0.06, L.wood);
-  }
-  for (const side of [-1, 1]) { // door posts
-    const a = s.yaw + side * 0.235, x = s.x + Math.sin(a) * s.r, z = s.z + Math.cos(a) * s.r;
-    b.add(block(0.26, 2.5, 0.56, 0.05), L.relief, { x, y, z, yaw: a }, 0.05, y + 0.3);
-  }
-  b.add(new CylinderGeometry(s.r * 0.98, s.r * 0.98, 0.1, 20), L.earthDark, { x: s.x, y: y + 0.42, z: s.z });
-  const top = y + s.h + 0.35, rr = s.r + 0.75;
-  if (s.roof === 'whole') for (let i = 0; i < 4; i++) b.add(new ConeGeometry(rr * (1 - i * 0.22), 1.35, 22, 2, true), L.thatch, { x: s.x, y: top + 0.35 + i * 0.62, z: s.z }, 0.2);
-  if (s.roof === 'burnt') {
-    for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.283 + 0.2, k = r() < 0.35 ? 0.45 + r() * 0.3 : 1; b.beam([s.x + Math.sin(a) * rr, top - 0.25, s.z + Math.cos(a) * rr], [s.x + Math.sin(a) * rr * (1 - k), top - 0.25 + 2.5 * k, s.z + Math.cos(a) * rr * (1 - k)], 0.07, L.char, 0.045); }
-    for (const k of [0.35, 0.68]) b.add(new TorusGeometry(rr * (1 - k), 0.04, 4, 18, 4.4).rotateX(Math.PI / 2), L.char, { x: s.x, y: top - 0.25 + 2.5 * k, z: s.z, yaw: r() * 6 });
-    b.add(new ConeGeometry(rr, 1.7, 12, 2, true, r() * 6, 2.0), { ...L.thatch, color: 0x2a221b }, { x: s.x, y: top + 0.45, z: s.z }, 0.25);
-  }
-  for (let i = 0; i < 5 + s.ruin * 9; i++) { const a = r() * 6.28, d = s.r * (0.4 + r() * 1.1); rock(b, s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, 0.12 + r() * 0.24, r, L.earthDark); }
-}
-
-function tower(b: Batch, s: StructureOf<'tower'>, r: () => number) {
-  const y = terrainHeight(s.x, s.z) - 0.6, pts: Vector2[] = [];
-  for (let i = 0; i <= 12; i++) { const k = i / 12; pts.push(new Vector2(s.r * (1.12 - 0.5 * k ** 1.4), k * s.h)); }
-  if (!s.broken) pts.push(new Vector2(s.r * 0.42, s.h + 0.7), new Vector2(s.r * 0.16, s.h + 1.7), new Vector2(0, s.h + 2.1));
-  const g = new LatheGeometry(pts, 14);
-  if (s.broken) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > s.h * 0.55) p.setY(i, p.getY(i) * (0.62 + 0.38 * Math.abs(Math.sin(Math.atan2(p.getX(i), p.getZ(i)) * 1.5 + s.x)))); }
-  b.add(g, L.earth, { x: s.x, y, z: s.z }, 0.3, y + 0.6);
-  if (s.broken) b.add(new CylinderGeometry(s.r * 0.7, s.r * 0.7, 0.2, 12), L.char, { x: s.x, y: y + s.h * 0.5, z: s.z });
-  for (let ty = 2.6, row = 0; ty < s.h * (s.broken ? 0.55 : 0.95); ty += 1.35, row++) {
-    const rad = s.r * (1.12 - 0.5 * (ty / s.h) ** 1.4);
-    for (let i = 0; i < 7; i++) { const a = ((i + (row % 2) * 0.5) / 7) * 6.283; if (r() < 0.12) continue; b.beam([s.x + Math.sin(a) * rad * 0.8, y + ty, s.z + Math.cos(a) * rad * 0.8], [s.x + Math.sin(a) * (rad + 0.55), y + ty + 0.05, s.z + Math.cos(a) * (rad + 0.55)], 0.065, L.wood); }
-  }
-  b.add(new CylinderGeometry(s.r * 1.1, s.r * 1.17, 1.1, 16, 1, true), L.relief, { x: s.x, y: y + 1.9, z: s.z });
-}
-
-function pillar(b: Batch, s: StructureOf<'pillar'>, r: () => number) {
-  const y = terrainHeight(s.x, s.z) - 0.3, h = s.broken ? s.h * 0.42 : s.h;
-  b.add(new BoxGeometry(s.r * 2.9, 0.7, s.r * 2.9), L.stone, { x: s.x, y: y + 0.35, z: s.z, yaw: 0.1 }, 0.05, y + 0.3);
-  const g = new CylinderGeometry(s.r * 0.86, s.r, h, 14, 5); g.translate(0, h / 2, 0);
-  if (s.broken) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > h * 0.9) p.setY(i, p.getY(i) - 0.7 * (0.5 + 0.5 * Math.sin(Math.atan2(p.getX(i), p.getZ(i)) * 2 + s.x))); }
-  b.add(g, L.carved, { x: s.x, y: y + 0.6, z: s.z }, 0.05, y + 0.6);
-  for (const k of [0.12, 0.6, 0.93]) if (k * s.h < h - 0.4) b.add(new TorusGeometry(s.r * (1.02 - k * 0.12), 0.075, 6, 18).rotateX(Math.PI / 2), L.bronzeDark, { x: s.x, y: y + 0.6 + k * s.h, z: s.z });
-  if (!s.broken) {
-    b.add(new CylinderGeometry(s.r * 1.6, s.r * 0.86, 0.6, 8), L.stone, { x: s.x, y: y + h + 0.85, z: s.z });
-    b.add(new BoxGeometry(s.r * 3, 0.3, s.r * 3), L.stoneDark, { x: s.x, y: y + h + 1.3, z: s.z, yaw: 0.1 }, 0.05);
-  } else {
-    const a = r() * 6.28;
-    for (let i = 0; i < 2; i++) { const d = 1.5 + i * 1.3, px = s.x + Math.sin(a) * d, pz = s.z + Math.cos(a) * d; b.add(new CylinderGeometry(s.r * 0.9, s.r * 0.92, 1.05, 14), L.carved, { x: px, y: terrainHeight(px, pz) + s.r * 0.62, z: pz, rx: Math.PI / 2, yaw: a + (i - 0.5) * 0.4 }, 0.06, terrainHeight(px, pz)); }
-  }
-}
-
-function rock(b: Batch, x: number, z: number, size: number, r: () => number, look: Look, y = terrainHeight(x, z)) {
-  b.add(new IcosahedronGeometry(size, size > 0.5 ? 1 : 0), look, { x, y: y + size * 0.25, z, yaw: r() * 6, rx: r() * 3, s: [1, 0.6 + r() * 0.3, 0.75 + r() * 0.5] }, size * 0.5, y);
-}
-
-function tree(b: Batch, s: StructureOf<'tree'>, r: () => number) {
-  const y = terrainHeight(s.x, s.z) - 0.3;
-  const pts = [[1.75, 0], [1.25, 0.35], [1.02, 1], [0.98, s.h * 0.24], [0.84, s.h * 0.4], [0.5, s.h * 0.5]].map(([a, h]) => new Vector2(a * s.r, h));
-  b.add(new LatheGeometry(pts, 11), L.char, { x: s.x, y, z: s.z }, 0.55, y + 0.3);
-  const grow = (p: Vector3, d: Vector3, len: number, rad: number, depth: number) => {
-    const e = p.clone().addScaledVector(d, len);
-    b.beam([p.x, p.y, p.z], [e.x, e.y, e.z], rad, L.char, rad * 0.62, depth > 1 ? 7 : 4);
-    if (depth <= 0) return;
-    for (let i = 0; i < (depth > 2 ? 3 : 2); i++) grow(e, d.clone().add(new Vector3((r() - 0.5) * 1.5, (r() - 0.32) * 0.9, (r() - 0.5) * 1.5)).normalize(), len * (0.58 + r() * 0.2), rad * 0.6, depth - 1);
-  };
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + r(); grow(new Vector3(s.x + Math.sin(a) * s.r * 0.3, y + s.h * 0.44, s.z + Math.cos(a) * s.r * 0.3), new Vector3(Math.sin(a) * 0.95, 0.75, Math.cos(a) * 0.95).normalize(), s.h * 0.2, s.r * 0.36, 3); }
-}
+import { acacia, arch, archRise, brick, drape, house, pillar, stairs, stall, tower, wall } from './architecture';
+import { Batch, block, L, rock } from './batch';
+import { wildTrees } from './foliage';
 
 const ASHFOLK: Record<StructureOf<'ashfolk'>['pose'], PoseSpec> = {
   kneel: { hip: [0, -0.46, 0], spine: [0.7, 0, 0], head: [0.7, 0, 0], handL: [0.06, 1.0, 0.3], handR: [-0.06, 1.0, 0.3], palmL: [0, 1, 0.2], blade: [0, 1, 0.2], footL: [0.14, 0.03, -0.38], footR: [-0.14, 0.03, -0.38], pitchL: 0.9, pitchR: 0.9 },
@@ -226,7 +71,7 @@ function throne(b: Batch, s: StructureOf<'throne'>) {
     b.add(new SphereGeometry(0.25, 10, 8), L.bronze, { x: s.x + side * 1.2, y: t + 1.98, z: z + 0.62 });
   }
   b.add(new TorusGeometry(1.1, 0.1, 6, 30).rotateY(0), L.bronze, { x: s.x, y: t + 2.65, z: z - 0.36 });
-  b.add(new BoxGeometry(0.1, 3.3, 0.36), L.ember, { x: s.x, y: t + 2.6, z: z - 0.56, rz: 0.05 });
+  b.add(new BoxGeometry(0.1, 3.3, 0.36), L.gold, { x: s.x, y: t + 2.6, z: z - 0.56, rz: 0.05 });
 }
 
 function structure(b: Batch, s: Structure, r: () => number) {
@@ -236,7 +81,11 @@ function structure(b: Batch, s: Structure, r: () => number) {
     case 'house': return house(b, s, r);
     case 'tower': return tower(b, s, r);
     case 'pillar': return pillar(b, s, r);
-    case 'tree': return tree(b, s, r);
+    case 'tree': return acacia(b, s);
+    case 'arch': return arch(b, s, r);
+    case 'stall': return stall(b, s, r);
+    case 'drape': return drape(b, s);
+    case 'stairs': return stairs(b, s);
     case 'ashfolk': return ashfolk(b, s, r);
     case 'corruption': return corruption(b, s, r);
     case 'throne': return throne(b, s);
@@ -247,7 +96,7 @@ function structure(b: Batch, s: Structure, r: () => number) {
       b.add(new TorusGeometry(0.2, 0.035, 6, 18), L.bronze, { x: s.x + Math.sin(s.yaw) * 0.2 - s.lean * s.h * 0.75, y: y + s.h * 0.78, z: s.z + Math.cos(s.yaw) * 0.2, yaw: s.yaw });
       return;
     }
-    case 'rubble': for (let i = 0; i < 9 + s.r * 6; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * s.r, k = 1 - d / s.r; rock(b, s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, 0.18 + r() * 0.3 + k * 0.42, r, r() < 0.5 ? L.earth : L.stone, terrainHeight(s.x + Math.sin(a) * d, s.z + Math.cos(a) * d) + k * s.r * 0.22); } return;
+    case 'rubble': for (let i = 0; i < 5 + s.r * 4; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * s.r * 1.15; brick(b, s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, r, 1.25); } for (let i = 0; i < 7 + s.r * 5; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * s.r, k = 1 - d / s.r; rock(b, s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, 0.18 + r() * 0.3 + k * 0.42, r, r() < 0.5 ? L.earth : L.stone, terrainHeight(s.x + Math.sin(a) * d, s.z + Math.cos(a) * d) + k * s.r * 0.22); } return;
     case 'cart': {
       const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), at = (l: number, w: number): [number, number] => [s.x + fx * l + fz * w, s.z + fz * l - fx * w];
       b.add(new BoxGeometry(1.35, 0.12, 2.1), L.wood, { x: s.x, y: y + 0.62, z: s.z, yaw: s.yaw, rz: 0.24 });
@@ -274,17 +123,17 @@ function structure(b: Batch, s: Structure, r: () => number) {
     }
     case 'block': {
       const causeway = s.w < 6 && s.h <= 1.1;
-      b.add(new BoxGeometry(s.w, s.h, s.d, Math.ceil(s.w), Math.ceil(Math.min(12, s.h)), Math.ceil(s.d)), s.w > 18 ? L.earthDark : L.stone, { x: s.x, y: s.y, z: s.z, yaw: s.yaw }, causeway ? 0.03 : 0.12);
+      b.add(new BoxGeometry(s.w, s.h, s.d, Math.ceil(s.w), Math.ceil(Math.min(12, s.h)), Math.ceil(s.d)), s.w > 18 ? L.cliff : L.stone, { x: s.x, y: s.y, z: s.z, yaw: s.yaw }, causeway ? 0.03 : 0.12);
       if (causeway && s.w > 2) for (const side of [-1, 1]) for (let i = 0; i < s.d - 0.6; i += 1.5) if (r() < 0.62) b.add(block(0.32, 0.4 + r() * 0.3, 0.7), L.carved, { x: s.x + side * (s.w / 2 - 0.16), y: s.y + s.h / 2 - 0.02, z: s.z - s.d / 2 + 0.7 + i }, 0.05);
       return;
     }
     case 'brazier': {
       for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.28; b.beam([s.x + Math.sin(a) * 0.42, y - 0.05, s.z + Math.cos(a) * 0.42], [s.x + Math.sin(a) * 0.2, y + 0.95, s.z + Math.cos(a) * 0.2], 0.035, L.bronzeDark); }
       b.add(new LatheGeometry([[0, 0], [0.24, 0.04], [0.42, 0.24], [0.46, 0.36], [0.4, 0.34]].map(([a, h]) => new Vector2(a, h)), 16), L.bronze, { x: s.x, y: y + 0.88, z: s.z });
-      if (s.lit) b.add(new SphereGeometry(0.36, 10, 5, 0, 6.3, 0, 1.5), L.ember, { x: s.x, y: y + 1.1, z: s.z, s: [1, 0.35, 1] }, 0.08);
+      if (s.lit) b.add(new SphereGeometry(0.36, 10, 5, 0, 6.3, 0, 1.5), L.coal, { x: s.x, y: y + 1.1, z: s.z, s: [1, 0.35, 1] }, 0.08);
       return;
     }
-    case 'fire': for (let i = 0; i < 6; i++) { const a = r() * 6.28; b.beam([s.x + Math.sin(a) * s.size * 0.7, y + 0.03, s.z + Math.cos(a) * s.size * 0.7], [s.x - Math.sin(a) * 0.2, y + 0.4 * s.size, s.z - Math.cos(a) * 0.2], 0.07, L.char, 0.05); } b.add(new SphereGeometry(s.size * 0.5, 9, 4, 0, 6.3, 0, 1.5), L.ember, { x: s.x, y: y - 0.02, z: s.z, s: [1, 0.25, 1] }, 0.1); return;
+    case 'fire': for (let i = 0; i < 6; i++) { const a = r() * 6.28; b.beam([s.x + Math.sin(a) * s.size * 0.7, y + 0.03, s.z + Math.cos(a) * s.size * 0.7], [s.x - Math.sin(a) * 0.2, y + 0.4 * s.size, s.z - Math.cos(a) * 0.2], 0.07, L.char, 0.05); } b.add(new SphereGeometry(s.size * 0.5, 9, 4, 0, 6.3, 0, 1.5), L.coal, { x: s.x, y: y - 0.02, z: s.z, s: [1, 0.25, 1] }, 0.1); return;
   }
 }
 
@@ -310,18 +159,24 @@ function landmarks(b: Batch, level: LevelDef) {
       b.beam([i.x, y + 1.1, i.z], [i.x + 3.6, y + 7.2, i.z - 2.9], 0.035, L.bronzeDark);
     }
   }
-  // Lintel over the Bronze Gate, with the kingdom's rayed sun.
-  const g = level.gate, y = terrainHeight(g.x, g.z);
-  b.add(block(g.width + 1.6, 2.4, 2.6, 0.12, 0.8), L.earth, { x: g.x, y: y + g.height - 0.2, z: g.z }, 0.15);
+  // The palace front over the Bronze Gate: a tall pointed arch, its field filled with carving and the kingdom's sun.
+  const g = level.gate, y = terrainHeight(g.x, g.z), W = g.width + 1.6, H = g.height;
+  b.add(block(W, 7.4, 2.6, 0.04, 1.2), L.stone, { x: g.x, y: y + H - 0.2, z: g.z }, 0.05);
   for (const s of [1, -1]) {
-    b.add(new BoxGeometry(g.width + 1.2, 1.1, 0.14), L.relief, { x: g.x, y: y + g.height + 0.75, z: g.z + 1.24 * s });
-    b.add(new CylinderGeometry(0.75, 0.75, 0.16, 22).rotateX(Math.PI / 2), L.bronze, { x: g.x, y: y + g.height + 1.0, z: g.z + 1.36 * s });
-    for (let k = 0; k < 9; k++) { const a = -1.4 + k * 0.35; b.add(new ConeGeometry(0.09, 0.6, 4), L.bronze, { x: g.x + Math.sin(a) * 1.1, y: y + g.height + 1.0 + Math.cos(a) * 1.1, z: g.z + 1.36 * s, rz: -a }); }
+    const f = new Shape(), w = g.width + 0.5, rise = archRise(w); f.moveTo(-w / 2, 0); const R = w * 1.18, k = R - w / 2, an = Math.atan2(rise, k); f.absarc(k, 0, R, Math.PI, Math.PI - an, true); f.absarc(-k, 0, R, an, 0, true); f.closePath();
+    const tym = new ExtrudeGeometry(f, { depth: 0.16, bevelEnabled: false, curveSegments: 16 }); b.add(tym, L.relief, { x: g.x, y: y + H + 0.1, z: g.z + (s > 0 ? 1.28 : -1.44) });
+    for (let i = 0; i < 22; i++) { const t = i / 21, side = t < 0.5 ? -1 : 1, u = t < 0.5 ? t * 2 : (1 - t) * 2, th = Math.PI - an * u, px = side * -(k + Math.cos(th) * R), py = Math.sin(th) * R; b.add(new BoxGeometry(0.62, 0.62, 0.5), i % 2 ? L.stoneDark : L.stone, { x: g.x + px, y: y + H + 0.1 + py, z: g.z + 1.42 * s, rz: side * (Math.PI - th) }); }
+    b.add(new CylinderGeometry(0.85, 0.85, 0.16, 28).rotateX(Math.PI / 2), L.bronze, { x: g.x, y: y + H + 1.9, z: g.z + 1.52 * s }); b.add(new TorusGeometry(0.55, 0.05, 6, 28), L.gold, { x: g.x, y: y + H + 1.9, z: g.z + 1.62 * s });
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, len = i % 2 ? 0.45 : 0.8; b.add(new ConeGeometry(0.1, len, 4), L.bronze, { x: g.x + Math.sin(a) * (0.9 + len / 2), y: y + H + 1.9 + Math.cos(a) * (0.9 + len / 2), z: g.z + 1.52 * s, rz: -a }); }
+    for (const q of [-1, 1]) { b.add(block(1.0, H + 6.2, 0.9, 0.12, 2), L.stone, { x: g.x + q * (g.width / 2 + 0.75), y: y - 0.3, z: g.z + 1.4 * s }, 0.03, y); b.add(new BoxGeometry(1.06, 1.3, 0.96), L.relief, { x: g.x + q * (g.width / 2 + 0.75), y: y + 3.6, z: g.z + 1.42 * s }); }
+    b.add(new BoxGeometry(W + 0.6, 0.4, 0.5), L.stoneDark, { x: g.x, y: y + H + 6.7, z: g.z + 1.35 * s });
   }
+  for (let i = -3; i <= 3; i++) b.add(block(0.62, 1.1 + (i === 0 ? 0.8 : 0), 1.2, 0.2), L.stone, { x: g.x + i * 1.02, y: y + H + 7.1, z: g.z }, 0.03);
 }
 
 export function buildStatics(level: LevelDef) {
   const b = new Batch(), r = rng(41);
+  for (const t of wildTrees()) acacia(b, t, false);
   for (const s of level.structures) structure(b, s, r);
   landmarks(b, level);
   return b.build();

@@ -8,8 +8,8 @@ import type { Actor, SimEvent } from '../sim/types';
 import { CharacterView } from './character/CharacterView';
 import { createAshfall, createFlames, createSeal, Particles, type Flame } from './effects/particles';
 import { Flares, SlashTrail } from './effects/slash';
-import { createGround, createSky, createVista, skyEnvironment, SUN } from './world/backdrop';
-import { createBanners, createGrass } from './world/foliage';
+import { createGround, createSky, createVista, createWater, skyEnvironment, SUN } from './world/backdrop';
+import { createBanners, createCanopies, createGrass } from './world/foliage';
 import { buildGate, buildStatics } from './world/kit';
 import { worldMaterial } from './world/materials';
 
@@ -26,7 +26,7 @@ export class Stage {
   private glinted = new WeakSet<object>();
   private sun = new DirectionalLight(A.sunColor, A.sunIntensity); private fill = new DirectionalLight(A.cameraFill, A.cameraFillIntensity);
   private lamps: PointLight[] = []; private flameList: Flame[] = []; private flames!: ReturnType<typeof createFlames>;
-  private sky = createSky(); private vista = createVista(); private grass!: ReturnType<typeof createGrass>; private banners!: ReturnType<typeof createBanners>;
+  private sky = createSky(); private vista = createVista(); private grass!: ReturnType<typeof createGrass>; private water = createWater();
   private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private gateY = 0; private shrineFlame = -1;
   private wind = new Vector3(); private t = 0; private smokeT = 0;
 
@@ -45,7 +45,7 @@ export class Stage {
         const c = this.sun.shadow.camera, e = A.shadow.extent; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 1; c.far = 110;
         root.add(this.sun, this.sun.target, this.fill, this.fill.target, new HemisphereLight(A.skyFill, A.groundFill, A.fillIntensity), new AmbientLight(0xffffff, 0.12));
       }],
-      ['Laying the ash', () => { root.add(createGround()); }],
+      ['Laying the ash', () => { root.add(createGround(L), this.water.group); }],
       ['Building the homeland', () => {
         const mat = worldMaterial();
         for (const g of buildStatics(L)) { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; root.add(m); }
@@ -62,7 +62,7 @@ export class Stage {
         this.flameList.push({ x: sh.x, y: terrainHeight(sh.x, sh.z) + 1.2, z: sh.z, size: 0.4 });
         this.flames = createFlames(this.flameList); root.add(this.flames.mesh);
         for (let i = 0; i < 4; i++) { const p = new PointLight(0xff7a2c, 0, 13, 1.7); this.lamps.push(p); root.add(p); }
-        this.grass = createGrass(1); this.banners = createBanners(L); root.add(this.grass.group, this.banners.group, this.ash.points, this.particles.points, ...this.flares.meshes);
+        this.grass = createGrass(1, L); root.add(this.grass.group, createCanopies(L), createBanners(L), this.ash.points, this.particles.points, ...this.flares.meshes);
       }],
       ['Waking the dead', () => { for (const k of ['ade', 'soldier', 'brute', 'guardian'] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
     ];
@@ -83,7 +83,7 @@ export class Stage {
     const P = this.particles, v = (id: number) => this.views.get(id);
     switch (e.type) {
       case 'hit': {
-        const t = v(e.target); if (t) { t.uniforms.uFlash.value = e.heavy ? 0.85 : 0.5; t.shake = e.heavy ? 0.07 : 0.035; t.animator.jolt(e.heavy ? 1.1 : 0.7); }
+        const t = v(e.target); if (t) { t.uniforms.uFlash.value = e.heavy ? 0.5 : 0.26; t.shake = e.heavy ? 0.07 : 0.035; t.animator.jolt(e.heavy ? 1.1 : 0.7); }
         const player = this.sim.hero.id === e.target;
         P.burst({ at: e.at, n: e.heavy ? 26 : 14, color: player ? 0xff5030 : 0xff7a28, intensity: 2.4, speed: [2, e.heavy ? 9 : 6], size: [0.025, 0.06], life: [0.15, 0.45], glow: 1, gravity: 9, dir: { x: e.dirX * 0.7, y: 0.35, z: e.dirZ * 0.7 }, spread: 0.7, drag: 3 });
         P.burst({ at: e.at, n: e.heavy ? 12 : 7, color: player ? 0x3c1512 : 0x4a4340, speed: [0.6, 2.6], size: [0.2, 0.42], life: [0.4, 0.9], glow: 0, gravity: -0.3, dir: { x: e.dirX, y: 0.2, z: e.dirZ }, drag: 3.5, grow: 1.4 });
@@ -116,11 +116,11 @@ export class Stage {
       const v = this.views.get(a.id)!, near = a === h || dist2D(a.pos, h.pos) < 48;
       v.root.visible = near; v.worldParts.visible = near;
       if (!near) continue;
-      v.update(a, sim, gameDt, alpha, this.wind, a === h);
+      v.update(a, sim, gameDt, alpha, this.wind, a === h); v.setShadow(a === h || dist2D(a.pos, h.pos) < A.shadow.extent + 4);
       const s = a.state, atk = s.name === 'attack' ? s.attack! : null;
       const on = atk ? s.t > atk.windup * 0.72 && s.t < atk.windup + atk.active + 0.05 : s.name === 'execute' && s.t > 0.72 && s.t < 0.95;
       const tr = this.trails.get(a.id)!;
-      if (a === h) sim.player.focus > 0 ? tr.color.setRGB(0.95, 1.3, 2.4) : atk?.reaction === 'heavy' ? tr.color.setRGB(2.0, 1.25, 0.6) : tr.color.setRGB(1.1, 0.95, 0.8);
+      if (a === h) sim.player.focus > 0 ? tr.color.setRGB(0.95, 1.3, 2.4) : atk?.reaction === 'heavy' ? tr.color.setRGB(1.1, 0.62, 0.24) : tr.color.setRGB(0.55, 0.42, 0.27);
       else atk && !atk.blockable ? tr.color.setRGB(3.4, 0.35, 0.15) : tr.color.setRGB(1.7, 0.72, 0.32);
       tr.update(sim.frozen ? 0 : gameDt, v.base, v.tip, on);
       if (a.brain && atk) {
@@ -153,7 +153,7 @@ export class Stage {
 
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.gate.position.y = this.gateY + sim.progress.gate * sim.level.gate.height * 0.93 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);
-    this.seal.update(t, dt, sim.progress.sealed); this.sky.update(t); this.vista.update(t); this.grass.update(t); this.banners.update(t); this.flames.update(t);
+    this.seal.update(t, dt, sim.progress.sealed); this.sky.update(t); this.vista.update(t); this.grass.update(t, cam.position.z); this.water.update(t); this.flames.update(t);
     this.ash.update(t, px); this.particles.update(gameDt, px); this.flares.update(gameDt, cam);
   }
 }

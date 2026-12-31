@@ -3,3 +3,6 @@ dist
 dist-single
 *.log
 shots
+
+public/animations/private/
+art/__pycache__/

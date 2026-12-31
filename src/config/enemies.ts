@@ -58,7 +58,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     cooldown: [1.1, 2.0], armored: true, brokenTime: 4.2, knockbackTaken: 0.25,
   },
   guardian: {
-    kind: 'guardian', name: 'Oduran, the Exiled Guardian', radius: 0.42, height: 2.05, scale: 1.13,
+    kind: 'guardian', name: 'The Exiled Guardian', radius: 0.42, height: 2.05, scale: 1.13,
     hp: 210, posture: 120, postureRegen: 10,
     walkSpeed: 1.5, chaseSpeed: 4.0, strafeSpeed: 1.6, turnRate: 6.5,
     sight: 40, sightHalfAngle: Math.PI, hearing: 40, leash: 80, holdRange: 3.6,

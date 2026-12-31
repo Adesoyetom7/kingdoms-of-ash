@@ -39,9 +39,11 @@ React draws the interface only. The 3D frame, floating enemy bars and lock-on ma
 **Enemies.** One brain in `sim/enemy.ts` runs patrol, notice, approach, circle, attack and return. `config/enemies.ts` gives each kind its temperament. Only a limited number attack at once.
 - *Ashbound Soldier*: quick, readable cuts, breaks easily.
 - *Corrupted Brute*: slow, long reach, unblockable slam.
-- *Oduran, the Exiled Guardian*: two phases, chained and delayed strikes, needs two executions.
+- *The Exiled Guardian*: two phases, chained and delayed strikes, needs two executions.
 
-**Characters.** Bodies are sculpted in code from distance fields and skinned automatically to a shared skeleton. Animation is authored as poses, blended on springs, with foot planting and simulated cloth. No downloaded models are used.
+**Characters.** Ade, Oathkeeper and the three enemies are rigged GLB files built by the scripts in `art/`. The game loads any humanoid GLB, maps its bones, and retargets motion onto it. Oathkeeper is its own model on the hand bone. Built-in motion is authored as poses and blended on springs, with foot planting and simulated cloth. Outside clips replace it slot by slot. See [CHARACTERS.md](CHARACTERS.md).
+
+**World.** `level/fallenHomeland.ts` lists the area as data and `level/colliders.ts` gives each piece its collision. `render/world` draws it: `architecture.ts` holds the building pieces, `kit.ts` turns level data into them, `backdrop.ts` the distant citadel, falls and sky, and `foliage.ts` the grass and acacias. One material blends twelve scanned surfaces, so most of the area draws in a few batches.
 
 **Progression.** `sim/progress.ts` reads the level's triggers and interactables, and owns objectives, checkpoints, the gate, the arena seal and cutscenes. Adding a story beat means adding data.
 
@@ -58,7 +60,9 @@ Start in `config/tuning.ts` for movement, dodge, parry, hit-stop and camera, `co
 - It has been tested in headless Chromium with software rendering, and not on a physical graphics card. Frame rate on a real Mac is unmeasured. Pause to change Graphics or show the frame rate.
 - Difficulty was checked by an automated player, not by people. Expect to adjust it.
 - Sound is synthesised and was checked for function, not by ear.
-- Characters are procedural: faces are simple, and there is no lip sync, voice acting or finger animation.
+- Characters are built by script from a MakeHuman base body and sculpted armour. They follow the reference sheets but are not a hand sculpt, and there is no lip sync, voice acting or finger animation.
+- All motion is still the built-in set until outside clips are added.
+- General Tayo Odafe is not built. The slice ends with the Exiled Guardian.
 - There is one execution animation, shared by every enemy.
 - Checkpoints last for the session. Closing the page starts over.
 - Enemies steer around obstacles locally. There is no navigation mesh, so a larger or more tangled region needs one.
@@ -66,9 +70,9 @@ Start in `config/tuning.ts` for movement, dodge, parry, hit-stop and camera, `co
 
 ## What to build next
 
-1. **Tune with players.** Watch a few people play the first soldier, the brute and Oduran, then adjust parry window, damage and camera before adding content.
+1. **Tune with players.** Watch a few people play the first soldier, the brute and the Guardian, then adjust parry window, damage and camera before adding content.
 2. **Spiritual abilities.** Add a spirit resource beside stamina and one ability. Abilities can reuse `AttackDef` and the event stream. The perfect dodge and full posture are natural ways to earn it.
 3. **Amara.** An `Actor` with a companion brain beside the enemy one. Targeting assumes a single hero (`sim.hero`), and that is the first thing to generalise.
 4. **Save and load.** Progress is already one small object.
 5. **Larger regions.** The level is a data file, so the next step is loading and unloading chunks, plus navigation.
-6. **Authored assets.** Replace bodies and props with modelled ones, one at a time, behind `CharacterView` and `world/kit.ts`.
+6. **Captured animation.** Fill the slots in `config/animations.ts`, locomotion and the sword combo first.

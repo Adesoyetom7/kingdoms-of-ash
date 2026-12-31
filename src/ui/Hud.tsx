@@ -34,7 +34,7 @@ export function Hud() {
       {s.toast && <p className="toast" key={s.toast}>{s.toast}</p>}
       {s.place && <header className="place" key={s.place.title}><h1>{s.place.title}</h1><p>{s.place.subtitle}</p></header>}
       {s.nameCard && <header className="namecard"><h1>{s.nameCard.name}</h1><p>{s.nameCard.line}</p></header>}
-      {s.subtitle && <p className={`subtitle ${s.subtitle.who === 'THE ASH' ? 'ash' : ''}`} key={s.subtitle.id} aria-live="polite">{s.subtitle.who && <b>{s.subtitle.who === 'THE ASH' ? 'The Ash' : s.subtitle.who === 'ADE' ? 'Ade' : 'Oduran'}</b>}{s.subtitle.text}</p>}
+      {s.subtitle && <p className={`subtitle ${s.subtitle.who === 'THE ASH' ? 'ash' : ''}`} key={s.subtitle.id} aria-live="polite">{s.subtitle.who && <b>{s.subtitle.who === 'THE ASH' ? 'The Ash' : s.subtitle.who === 'ADE' ? 'Ade' : 'The Exiled Guardian'}</b>}{s.subtitle.text}</p>}
       {s.showFps && <p className="fps">{s.fps} fps</p>}
     </div>
   );

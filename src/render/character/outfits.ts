@@ -16,7 +16,9 @@ export interface ClothSpec {
   bone: BoneName;
   left: [number, number, number]; right: [number, number, number];
   length: number; flare: number; cols: number; rows: number;
-  pattern: 'adire' | 'tatter' | 'royal';
+  pattern?: 'adire' | 'tatter' | 'royal';
+  /** A painted panel with its own torn edge, instead of a drawn pattern. */
+  texture?: string;
   /** Outward direction in the bone frame, so the cloth hangs off the body instead of into it. */
   out: [number, number, number];
 }

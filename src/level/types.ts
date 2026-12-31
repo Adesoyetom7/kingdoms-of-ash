@@ -20,7 +20,12 @@ export type Structure =
   | { kind: 'brazier'; x: number; z: number; lit: boolean }
   | { kind: 'fire'; x: number; z: number; size: number }
   | { kind: 'corruption'; x: number; z: number; r: number }
-  | { kind: 'throne'; x: number; z: number };
+  | { kind: 'throne'; x: number; z: number }
+  /** Pointed arch in a stretch of wall. `y` sets the foot when it does not stand on the ground. */
+  | { kind: 'arch'; x: number; z: number; yaw: number; span: number; pier: number; h: number; thick: number; ruin: number; y?: number; glow?: boolean }
+  | { kind: 'stall'; x: number; z: number; yaw: number; w: number }
+  | { kind: 'drape'; x: number; z: number; yaw: number; len: number; h: number }
+  | { kind: 'stairs'; x: number; z: number; w: number; n: number; run: number };
 
 export type StructureOf<K extends Structure['kind']> = Extract<Structure, { kind: K }>;
 

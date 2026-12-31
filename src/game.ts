@@ -5,6 +5,9 @@ import { PLAYER } from './config/tuning';
 import { Input } from './input/input';
 import { FALLEN_HOMELAND } from './level/fallenHomeland';
 import { CameraRig } from './render/cameraRig';
+import { loadAllClips } from './render/character/glb/clipLibrary';
+import { loadSurfaces } from './render/world/materials';
+import { loadModels } from './render/character/glb/model';
 import { Stage } from './render/stage';
 import { Bot } from './sim/bot';
 import { alive } from './sim/combat';
@@ -35,6 +38,7 @@ export class Game {
     setUi({ loadingText: 'Reading the land', progress: 0.05 }); await pause();
     this.sim = await Simulation.create(FALLEN_HOMELAND, (Math.random() * 1e9) | 0);
     this.stage = new Stage(this.sim);
+    await Promise.all([loadSurfaces(), loadModels(gl, (u) => setUi({ loadingText: 'Calling the exile', progress: 0.05 + 0.1 * u })), loadAllClips()]);
     const steps = this.stage.steps(scene, gl);
     for (const [i, [text, run]] of steps.entries()) { setUi({ loadingText: text, progress: 0.15 + (0.65 * i) / steps.length }); await pause(); run(); }
     scene.add(this.stage.root);
@@ -185,7 +189,7 @@ export class Game {
       case 'objective': setUi({ objective: e.text }); break;
       case 'place': { const p = { title: e.title, subtitle: e.subtitle }; setUi({ place: p }); this.after(4.6, () => { if (ui().place === p) setUi({ place: null }); }); break; }
       case 'hint': this.hint(e.text); break;
-      case 'cutscene': if (e.id === 'guardian-intro' && e.on) this.after(5.4, () => setUi({ nameCard: { name: 'Oduran', line: 'The Exiled Guardian' } })); if (e.id === 'guardian-intro' && !e.on) this.after(0.8, () => setUi({ nameCard: null })); break;
+      case 'cutscene': if (e.id === 'guardian-intro' && e.on) this.after(5.4, () => setUi({ nameCard: { name: 'The Exiled Guardian', line: 'Elite of the Fallen Palace' } })); if (e.id === 'guardian-intro' && !e.on) this.after(0.8, () => setUi({ nameCard: null })); break;
       case 'playerDeath': audio.died(); this.after(1.1, () => { if (sim.hero.state.name === 'dead') { setUi({ screen: 'dead', subtitle: null }); this.input.release(); this.input.enabled = false; } }); this.queue = []; break;
       case 'victory': audio.victory(); this.input.release(); this.input.enabled = false; setUi({ screen: 'ended' }); break;
     }

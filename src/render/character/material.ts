@@ -1,4 +1,4 @@
-import { CanvasTexture, Color, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type WebGLProgramParametersWithUniforms } from 'three';
+import { CanvasTexture, Color, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 
 export interface CharacterUniforms {
   uCrack: { value: number };
@@ -18,8 +18,32 @@ float kNoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(kHash(i),kHash(i+vec3(1,0,0)),f.x),mix(kHash(i+vec3(0,1,0)),kHash(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(kHash(i+vec3(0,0,1)),kHash(i+vec3(1,0,1)),f.x),mix(kHash(i+vec3(0,1,1)),kHash(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 
+/** Teaches an imported model's own material the same tricks: hit flash, attack tells, ember glow and ash dissolve. */
+export function adoptMaterial(src: MeshStandardMaterial, u: CharacterUniforms, glow: { value: number }) {
+  const m = src.clone(); m.envMapIntensity = 1; const lit = !!m.emissiveMap; if (lit) m.emissive.setRGB(1, 1, 1);
+  m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
+    Object.assign(s.uniforms, u, { uGlow: glow });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vBind;\nuniform float uFlash,uDissolve,uTell,uGlow; uniform vec3 uTellColor;\n${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float burn = uDissolve > 0.0 ? kNoise(vBind*13.0)*0.65 + kNoise(vBind*41.0)*0.35 : 1.0;
+        if (burn < uDissolve) discard;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1,0.09,0.085), smoothstep(0.35,0.0,burn-uDissolve)*step(0.001,uDissolve));`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance *= uGlow;
+        // Sky light wrapping round the figure, so dark armour still reads against a bright horizon.
+        { float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0); totalEmissiveRadiance += diffuseColor.rgb * vec3(0.30,0.27,0.27) + (0.25 + diffuseColor.rgb) * vec3(0.34,0.24,0.20) * rim * (0.6 + 0.4 * normal.y); }
+        totalEmissiveRadiance += uTellColor * uTell * 0.3 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(4.0,2.4,1.4) * uFlash + vec3(0.35,0.2,0.1) * uFlash;
+        if (uDissolve > 0.0) totalEmissiveRadiance += vec3(3.4,0.9,0.15) * (1.0 - smoothstep(0.0,0.05,burn-uDissolve));`);
+  };
+  m.customProgramCacheKey = () => 'koa-glb';
+  return m;
+}
+
 /** Shared look for flesh, armour and weapons: painted per-vertex roughness/metal, ember cracks, hit flash, ash dissolve. */
-export function characterMaterial(u: CharacterUniforms, cloth?: CanvasTexture) {
+export function characterMaterial(u: CharacterUniforms, cloth?: Texture) {
   const m = new MeshStandardMaterial(cloth ? { map: cloth, side: DoubleSide, roughness: 0.95, alphaTest: 0.45 } : { vertexColors: true });
   m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
     Object.assign(s.uniforms, u);

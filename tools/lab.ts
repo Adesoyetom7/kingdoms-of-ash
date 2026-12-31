@@ -9,6 +9,8 @@ import { createBrain } from '../src/sim/enemy';
 import type { Simulation } from '../src/sim/simulation';
 import type { Actor, StateName } from '../src/sim/types';
 import { CharacterView } from '../src/render/character/CharacterView';
+import { loadClipSet } from '../src/render/character/glb/clipLibrary';
+import { loadModels } from '../src/render/character/glb/model';
 import type { Kind } from '../src/render/character/clips';
 
 const q = new URLSearchParams(location.search);
@@ -21,6 +23,9 @@ const floor = new Mesh(new PlaneGeometry(60, 60), new MeshStandardMaterial({ col
 const scale = kind === 'ade' ? 1 : ENEMIES[kind].scale, gap = 1.75 * scale;
 const cam = new PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 200);
 const sim = { inCombat: ready, frozen: false, player: { lockId: null }, physics: { groundBelow: () => 0 } } as unknown as Simulation;
+const only = q.get('builtin') ? [] : [kind];
+await loadModels(r, undefined, only as Kind[]);
+if (q.get('clip')) await loadClipSet(kind, { [q.get('slot') ?? 'idle']: { file: q.get('clip')!, clip: q.get('name') ?? undefined, hit: q.get('hit') ? Number(q.get('hit')) : undefined } } as never);
 const wind = new Vector3(1.4, 0, 0.6), sideways = side > 0.9;
 for (let i = 0; i < n; i++) {
   const v = new CharacterView(kind, scale), px = (i - (n - 1) / 2) * gap;

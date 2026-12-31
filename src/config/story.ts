@@ -1,17 +1,17 @@
 /** All words the player reads. Keys are referenced from level data. */
-export interface Line { who?: 'ADE' | 'ODURAN' | 'THE ASH'; text: string; time: number }
+export interface Line { who?: 'ADE' | 'THE GUARDIAN' | 'THE ASH'; text: string; time: number }
 
 export const STORY = {
   title: 'Kingdoms of Ash',
-  chapter: 'The Fallen Homeland',
+  chapter: 'Chapter I: The Exiled Prince',
   opening: [
-    'Seven years ago the king sent his only heir beyond the river, and would not say why.',
-    'By the next dry season there was no river, and no king.',
+    'Aderin was the light of the highlands, until the Ash came and the king was betrayed.',
+    'His only heir was driven into exile with one thing his ancestors left him: the Oathkeeper.',
     'Tonight Ade walks home.',
   ],
   ending: [
-    'The gate was opened from within, by a hand that loved the throne.',
-    'Whoever asked him to open it is still breathing.',
+    'The Guardian kept a throne with no king, for a general with no heart.',
+    'Somewhere above the falls, Tayo Odafe is waiting for his little prince.',
   ],
   endingTitle: 'End of the first slice',
 };
@@ -31,22 +31,22 @@ export const LINES: Record<string, Line[]> = {
     { who: 'ADE', text: 'They gathered at the council tree. They thought we would come for them.', time: 4.6 },
   ],
   shrineNear: [{ who: 'ADE', text: 'One flame left. Someone has been tending it.', time: 3.8 }],
-  causeway: [{ who: 'ADE', text: 'The king\'s causeway. It took forty years to raise.', time: 3.8 }],
+  causeway: [{ who: 'ADE', text: 'The king\'s aqueduct. It took forty years to raise.', time: 3.8 }],
   yard: [
     { who: 'ADE', text: 'The wall is whole. No ram ever touched this gate.', time: 4 },
   ],
   gateOpen: [{ who: 'THE ASH', text: 'It opened just as easily for us.', time: 3.8 }],
-  procession: [{ who: 'ADE', text: 'He carried me down this hall on his shoulders.', time: 3.8 }],
+  procession: [{ who: 'ADE', text: 'My father walked me up these steps. They were taller then.', time: 3.8 }],
   guardianIntro: [
-    { who: 'ODURAN', text: 'I asked the ash to let me forget your face.', time: 4.2 },
-    { who: 'ODURAN', text: 'Come, then, son of my king. Let us both be punished.', time: 4.6 },
+    { who: 'THE GUARDIAN', text: 'The General ordered me to hold this court. No one is left to relieve me.', time: 4.2 },
+    { who: 'THE GUARDIAN', text: 'You carry the Oathkeeper. Then show me you can keep an oath, prince of Aderin.', time: 4.6 },
   ],
   guardianPhase: [
-    { who: 'ODURAN', text: 'It will not let me fall. Strike harder, Ade!', time: 4.2 },
+    { who: 'THE GUARDIAN', text: 'The Ash will not let me fall. Strike harder!', time: 4.2 },
   ],
   guardianDeath: [
-    { who: 'ODURAN', text: 'I opened the gate. She wore your mother\'s voice...', time: 4.6 },
-    { who: 'ADE', text: 'Rest, uncle. I will ask her myself.', time: 4.2 },
+    { who: 'THE GUARDIAN', text: 'I opened the gate... because Tayo Odafe asked me to.', time: 4.6 },
+    { who: 'ADE', text: 'Rest. I will ask my master myself.', time: 4.2 },
   ],
 };
 

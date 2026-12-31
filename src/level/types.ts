@@ -1,0 +1,82 @@
+import type { EnemyKind } from '../config/enemies';
+
+export interface Vec3 { x: number; y: number; z: number }
+
+/** Modular kit pieces. Colliders come from colliders.ts, meshes from render/world/kit.ts, both from this data. */
+export type Structure =
+  | { kind: 'house'; x: number; z: number; yaw: number; r: number; h: number; ruin: number; roof: 'whole' | 'burnt' | 'none' }
+  | { kind: 'wall'; x: number; z: number; yaw: number; len: number; h: number; thick: number; ruin: number; crest?: boolean; y?: number }
+  | { kind: 'tower'; x: number; z: number; r: number; h: number; broken: boolean }
+  | { kind: 'pillar'; x: number; z: number; r: number; h: number; broken: boolean }
+  | { kind: 'stele'; x: number; z: number; yaw: number; h: number; lean: number }
+  | { kind: 'rubble'; x: number; z: number; r: number }
+  | { kind: 'tree'; x: number; z: number; h: number; r: number }
+  | { kind: 'cart'; x: number; z: number; yaw: number }
+  | { kind: 'pots'; x: number; z: number; n: number }
+  | { kind: 'spears'; x: number; z: number; n: number }
+  | { kind: 'banner'; x: number; z: number; yaw: number; h: number; y?: number }
+  | { kind: 'ashfolk'; x: number; z: number; yaw: number; pose: 'kneel' | 'shield' | 'reach' | 'cower' | 'stand' }
+  | { kind: 'block'; x: number; y: number; z: number; w: number; h: number; d: number; yaw: number }
+  | { kind: 'brazier'; x: number; z: number; lit: boolean }
+  | { kind: 'fire'; x: number; z: number; size: number }
+  | { kind: 'corruption'; x: number; z: number; r: number }
+  | { kind: 'throne'; x: number; z: number };
+
+export type StructureOf<K extends Structure['kind']> = Extract<Structure, { kind: K }>;
+
+export interface Spawn {
+  id: string;
+  kind: EnemyKind;
+  x: number; z: number; yaw: number;
+  behaviour: 'idle' | 'patrol' | 'kneel';
+  patrol?: [number, number][];
+}
+
+export interface Interactable {
+  id: string;
+  kind: 'shrine' | 'lore' | 'winch';
+  x: number; z: number; radius: number;
+  prompt: string;
+  loreId?: string;
+}
+
+/** A hand-placed traversal move. Going the other way is always allowed. */
+export interface TraversalLink {
+  id: string;
+  kind: 'leap' | 'climb';
+  from: Vec3; to: Vec3;
+  prompt: string; promptBack: string;
+}
+
+export type TriggerAction =
+  | { type: 'say'; lines: string }
+  | { type: 'objective'; text: string }
+  | { type: 'place'; title: string; subtitle: string }
+  | { type: 'checkpoint'; id: string }
+  | { type: 'cutscene'; id: string }
+  | { type: 'hint'; text: string };
+
+export interface Trigger {
+  id: string;
+  minX: number; maxX: number; minZ: number; maxZ: number;
+  actions: TriggerAction[];
+}
+
+export interface Checkpoint { id: string; x: number; z: number; yaw: number }
+
+export interface CameraShot { from: Vec3; to?: Vec3; look: Vec3; lookTo?: Vec3; duration: number }
+export interface Cutscene { id: string; shots: CameraShot[]; lines?: string; wakes?: string; nameCard?: string }
+
+export interface LevelDef {
+  id: string;
+  structures: Structure[];
+  spawns: Spawn[];
+  interactables: Interactable[];
+  links: TraversalLink[];
+  triggers: Trigger[];
+  checkpoints: Checkpoint[];
+  cutscenes: Cutscene[];
+  gate: { x: number; z: number; width: number; height: number; openTime: number };
+  arena: { x: number; z: number; r: number; sealZ: number; sealHalfWidth: number };
+  start: string;
+}

@@ -77,7 +77,16 @@ export const FINISHER_HIT = { finisher: 1.08, finisherGreat: 1.0 } as const;
 
 /** A frame with the fingers properly closed on the hilt, and how the sword is carried when no enemy is near: direction of the blade in Ade's own space (left, up, ahead), and the most the wrist may turn. */
 export const GRIP: Segment = { clip: 'Right_Hand_Sword_Slash', from: 0.6, to: 0.6 };
-export const CARRY = { still: [-0.3, -0.75, 0.6], run: [-0.75, -0.5, -0.45], most: 2 } as const;
+/**
+ * The sword arm out of a fight, in Ade's own frame: x to his left, y up, z ahead. `reach` is where the hand hangs from the shoulder,
+ * `blade` the way the point looks, `swing` how far the arm still moves with his stride. `wrist` limits the angle between forearm and blade.
+ */
+export const CARRY = {
+  walk: { reach: [-0.2, -1, 0.1], blade: [-0.3, -0.72, 0.62], swing: 0 },
+  run: { reach: [-0.36, -1, -0.12], blade: [-0.55, -0.5, -0.68], swing: 0.16 },
+  sprint: { reach: [-0.4, -0.9, -0.42], blade: [-0.5, -0.3, -0.82], swing: 0.2 },
+  extend: 0.955, wrist: [0.8, 1.75],
+} as const;
 
 /** Seconds to blend into each thing. Defence answers fastest. */
 export const FADES: Record<string, number> = {

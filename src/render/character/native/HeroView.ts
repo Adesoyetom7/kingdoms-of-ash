@@ -1,7 +1,7 @@
-import { Quaternion, Vector3 } from 'three';
+import { Quaternion, Vector3, type Object3D } from 'three';
 import { CARRY, HERO } from '../../../config/heroMotion';
 import { WEAPONS } from '../../../config/weapons';
-import { clamp, lerp, wrap } from '../../../sim/math';
+import { clamp, lerp, smoothstep, wrap } from '../../../sim/math';
 import type { Simulation } from '../../../sim/simulation';
 import { aimTarget } from '../../../sim/targeting';
 import type { Actor } from '../../../sim/types';
@@ -19,11 +19,11 @@ const COAT = [['Bone_014', 'Bone_013', 'Bone_012', 'Bone_011'], ['Bone_018', 'Bo
 /** The official Ade. On top of the shared body he leans into speed, breathes harder when winded, carries his sword low out of a fight, and has a free hand to drink and touch with. */
 export class HeroView extends NativeView {
   readonly weapon: WeaponSocket; readonly motion: HeroAnimator; readonly tip: Vector3; readonly base: Vector3;
-  private lean = 0; private roll = 0; private lastV = 0; private lastYaw = 0; private breath = 0; private hand = 0; private low = 1;
+  private lean = 0; private roll = 0; private lastV = 0; private lastYaw = 0; private breath = 0; private hand = 0; private low = 1; private curl = 0; private loose: [Object3D, Quaternion][];
 
   constructor(model: HeroModel) {
     super(model, HERO.height / HERO.modelHeight, COAT, ['Right']);
-    this.adopt(this.body, { value: 0 });
+    this.loose = this.fist('Left', model.bank); this.adopt(this.body, { value: 0 });
     this.weapon = new WeaponSocket(this.body, model.weapons, (o) => this.adopt(o, this.bladeGlow)); this.weapon.equip(weaponFor(model, 'oathkeeper')); this.tip = this.weapon.tip; this.base = this.weapon.base;
     this.motion = new HeroAnimator(model.bank);
   }
@@ -35,7 +35,7 @@ export class HeroView extends NativeView {
     this.root.updateMatrixWorld(true);
     this.pose(a, sim, adt, yaw);
     this.stand(a, sim, dt, adt, yaw);
-    this.freeHand(a, adt, yaw);
+    this.looseHand(adt); this.freeHand(a, adt, yaw);
     this.carrySword(a, adt, yaw);
     this.root.updateMatrixWorld(true);
     this.keepClear(a, adt, yaw);
@@ -66,14 +66,33 @@ export class HeroView extends NativeView {
     this.lookAt(watch ? { x: foe.pos.x, y: foe.pos.y + foe.height * 0.86, z: foe.pos.z } : null, dt);
   }
 
-  /** Out of a fight the clips do not know he holds a sword, so the wrist lets it hang: tip down at rest, trailing when he runs. */
+  /**
+   * The clips were performed empty-handed, so out of a fight the arm that holds the sword is posed here: hanging and ready at a walk,
+   * long and quiet beside him at a run, with the point trailing clear of his legs. The legs are never touched. The turn of the
+   * wrist is shared with the forearm, as a real one is, and the wrist is never bent past `wrist`.
+   */
   private carrySword(a: Actor, dt: number, yaw: number) {
-    const s = a.state.name, calm = ['move', 'heal', 'interact', 'jump'].includes(s) ? 1 - Math.max(this.motion.ready * (1 - clamp((this.motion.gaitSpeed - 4.4) / 1.2, 0, 1)), 0) : 0; this.low += (calm - this.low) * ease(12, dt);
+    const M = this.motion, s = a.state.name, gait = M.gaitSpeed, fighting = M.ready * (1 - clamp((gait - 3.4) / 0.9, 0, 1));
+    const calm = ['move', 'heal', 'interact', 'jump'].includes(s) && !(s === 'move' && !a.grounded) ? 1 - fighting : 0; this.low += (calm - this.low) * ease(12, dt);
     if (this.low < 0.01) return; this.root.updateMatrixWorld(true);
-    const hand = this.arms.Right[2], run = clamp((this.motion.gaitSpeed - 2) / 2, 0, 1), [r0, r1] = [CARRY.still, CARRY.run], d = v.set(lerp(r0[0], r1[0], run), lerp(r0[1], r1[1], run), lerp(r0[2], r1[2], run)).normalize().applyAxisAngle(Y, yaw);
-    w.subVectors(this.weapon.hand.getWorldPosition(w).clone(), c.set(0, 0, -1).applyMatrix4(this.weapon.hand.matrixWorld)).normalize();
-    q.setFromUnitVectors(w, d); const angle = 2 * Math.acos(clamp(Math.abs(q.w), 0, 1)); turnInWorld(hand, new Quaternion().slerp(q, this.low * Math.min(1, CARRY.most / Math.max(angle, 1e-3))));
+    const run = smoothstep(2, 4, gait), fast = smoothstep(4.6, 6.6, gait), chain = this.arms.Right, [arm, fore, hand] = chain, from = chain.map((o) => o.quaternion.clone());
+    const mixed = (k: 'reach' | 'blade', out: Vector3) => { const [p, r, f] = [CARRY.walk[k], CARRY.run[k], CARRY.sprint[k]]; return out.set(...([0, 1, 2].map((i) => lerp(lerp(p[i], r[i], run), f[i], fast)) as [number, number, number])); };
+    // Body frame: x to his left, y up, z the way he faces. Leaning into a turn takes the arm along.
+    const S = arm.getWorldPosition(new Vector3()), E = fore.getWorldPosition(new Vector3()), H = hand.getWorldPosition(new Vector3()), swing = Math.cos(M.beat * Math.PI * 2) * lerp(CARRY.run.swing, CARRY.sprint.swing, fast);
+    const to = mixed('reach', v); to.z += swing; to.normalize().applyAxisAngle(Y, yaw).multiplyScalar((S.distanceTo(E) + E.distanceTo(H)) * CARRY.extend).add(S); to.lerp(H, 1 - run);
+    if (run > 0.01) reach(arm, fore, hand, to, w.set(-0.45, 0, -0.9).applyAxisAngle(Y, yaw));
+    // Turn: the blade's side of the forearm first, then what is left at the wrist.
+    const F = hand.getWorldPosition(H).sub(fore.getWorldPosition(E)).normalize(), D = mixed('blade', new Vector3()).normalize().applyAxisAngle(Y, yaw), B = new Vector3();
+    const now = () => { this.root.updateMatrixWorld(true); return B.subVectors(this.weapon.hand.getWorldPosition(B).clone(), c.set(0, 0, -1).applyMatrix4(this.weapon.hand.matrixWorld)).normalize(); };
+    const open = Math.acos(clamp(D.dot(F), -1, 1)), want = clamp(open, CARRY.wrist[0], CARRY.wrist[1]);
+    if (want !== open) D.applyAxisAngle(w.crossVectors(F, D).normalize(), want - open);
+    const flat = (p: Vector3) => p.clone().addScaledVector(F, -p.dot(F)).normalize(), b0 = flat(now()), d0 = flat(D), twist = Math.atan2(w.crossVectors(b0, d0).dot(F), b0.dot(d0));
+    turnInWorld(fore, q.setFromAxisAngle(F, twist * 0.55)); turnInWorld(hand, q.setFromAxisAngle(F, twist * 0.45)); turnInWorld(hand, q.setFromUnitVectors(now(), D));
+    chain.forEach((o, i) => o.quaternion.copy(from[i].slerp(o.quaternion, this.low)));
   }
+
+  /** The free hand is never a flat board: it curls loosely, tighter as he runs harder. */
+  private looseHand(dt: number) { const k = (this.motion.upright > 0.5 && this.hand < 0.3 ? 0.3 + 0.35 * this.motion.stride * smoothstep(2, 6, this.motion.gaitSpeed) : 0); this.curl += (k - this.curl) * ease(8, dt); if (this.curl > 0.01) for (const [b, r] of this.loose) b.quaternion.slerp(r, this.curl); }
 
   /** The hand without the sword: drinking, touching a stone, turning a winch. */
   private freeHand(a: Actor, dt: number, yaw: number) {

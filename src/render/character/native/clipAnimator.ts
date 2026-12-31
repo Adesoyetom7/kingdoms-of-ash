@@ -31,7 +31,11 @@ export abstract class ClipAnimator {
   protected key = ''; protected t = 1; protected dur = 1; protected phase = 0; protected idleT = 0; protected speed = 0; protected warp = 0; protected back = false; protected guard = 0; protected wound = 0;
   protected spine: number[]; protected upper: boolean[]; protected swordArm: number[];
 
-  protected goFast = 0; protected floored = /^(dodge0|knockdown|arise|dead|traverse|guardBreak|execute|jump|broken|fall|rise|dormant)/;
+  /** 0 at a run, 1 at a full sprint. */
+  sprinting = 0; protected goFast = 0; protected floored = /^(dodge0|knockdown|arise|dead|traverse|guardBreak|execute|jump|broken|fall|rise|dormant)/;
+
+  /** Where the feet are in their cycle, 0 when the left is furthest forward. */
+  get beat() { return this.phase; }
 
   /** `size` is the body's height as a share of the one the strides were measured on. */
   constructor(protected bank: ClipBank, private set: GaitSet, private size = 1) {
@@ -82,7 +86,7 @@ export abstract class ClipAnimator {
     const run = smoothstep(1.9, 3.9, sp), fast = S.sprint ? smoothstep(4.7, 6.7, sp) * 0.5 : 0, C = GAIT.cadence, w = GAIT.walk;
     const cad = lerp(lerp(C.walk * Math.sqrt(clamp(sp / 1.7, 0.2, 1.4)), C.run, run), C.sprint, fast * 2); const limp = !!S.wounded && this.wound > 0.5 && run < 0.5, beat = limp ? Math.max(0.2, sp / GAIT.wounded.stride) : cad;
     this.phase = (this.phase + (this.back ? -1 : 1) * beat * dt + 1) % 1; this.idleT += dt;
-    this.strideScale = limp ? 1 : clamp(sp / cad / lerp(lerp(w.stride, GAIT.run.stride, run), GAIT.sprint.stride, fast) / this.size, 0.35, 1.2);
+    this.strideScale = limp ? 1 : clamp(sp / cad / lerp(lerp(w.stride, GAIT.run.stride, run), GAIT.sprint.stride, fast) / this.size, 0.35, 1.2) * (1 + 0.24 * fast * 2); this.sprinting = fast * 2 * smoothstep(0.1, 1, sp);
     const loop = (n: 'walk' | 'run' | 'sprint' | 'wounded', p: Pose) => { const c = S[n]!; return B.sample(c.clip, (this.phase + (n === 'wounded' ? 0 : GAIT[n].lead)) * c.to, p, { loop: true }); };
     let plant = 3, name = S.idle.clip as string, time = this.idleT % 4;
     // Stillness: an easy stance on the road, a low guard when blades are out, the raised guard when blocking.

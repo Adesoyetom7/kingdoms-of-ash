@@ -37,7 +37,7 @@ const acts = (q.get('do') ?? '').split(',').filter(Boolean).map((s) => { const [
 const cut = q.get('js')?.split('|') ?? [], calls = cut.map((s) => { const m = /^([\d.]+);(.*)$/s.exec(s); return { at: m ? +m[1] : 0, f: new Function('g', m ? m[2] : s), done: false }; });
 const from = num('from', 0), to = num('to', 1.5), n = num('n', 12), cols = num('cols', 6), rows = Math.ceil(n / cols), side = num('side', 1.2), dist = num('dist', 6), eye = num('eye', 1), fix = q.has('fix'), W = innerWidth / cols, H = innerHeight / rows, cam = new PerspectiveCamera(num('fov', 26), W / H, 0.1, 200);
 r.setScissorTest(true); r.autoClear = false; const wind = new Vector3(0.6, 0, 0.2), DIR: Record<string, [number, number]> = { w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
-sim.hero.yaw = sim.hero.prevYaw = Math.PI; let shot = 0; const y0 = sim.hero.pos.y, F = num('fps', 60), look = new Vector3(), start = { ...sim.hero.pos }; const slide: number[] = [];
+sim.hero.yaw = sim.hero.prevYaw = Math.PI; let shot = 0; const y0 = sim.hero.pos.y, F = num('fps', 60), look = new Vector3(), start = { ...sim.hero.pos }; const slide: number[] = [], strip: string[] = []; Object.assign(window, { slips: strip });
 const paint = (t: number) => {
   const h = lead.pos; look.set(fix ? start.x : h.x, y0 + eye, fix ? start.z + num('shift', 0) : h.z); grid.position.set(Math.round(h.x), y0 - 0.03, Math.round(h.z)); sun.position.set(h.x + 3, h.y + 8, h.z - 2); sun.target.position.copy(h as never);
   if (q.has('hand')) view.weapon.hand.getWorldPosition(look);
@@ -56,6 +56,7 @@ for (let i = 0; i <= Math.round((num('pre', 0.6) + to) * F); i++) {
   for (const a of acts) { if (t < a.at) continue; const held = t < a.at + a.len; if (a.n in DIR) { if (held) { inp.moveX += DIR[a.n][0]; inp.moveZ += DIR[a.n][1]; } continue; } if (a.n === 'sprint') { inp.sprint ||= held; continue; } if (a.n === 'walk') { inp.walk ||= held; continue; } if (a.n === 'block') inp.blockHeld ||= held; if (a.n === 'heavy') inp.heavyHeld ||= held; if (!a.done) { a.done = true; inp.pressed[a.n as ActionName] = true; } }
   const m = Math.hypot(inp.moveX, inp.moveZ); if (m > 1) { inp.moveX /= m; inp.moveZ /= m; }
   const alpha = sim.advance(1 / F, inp); sim.drain(); for (const [id, v] of views) { const a = sim.actor(id); if (a) v.update(a, sim, (1 / F) * sim.timeScale * (a === sim.hero ? 1 : sim.clock.world), alpha, wind, a === sim.hero); }
+  { const row = feet.map((f, k) => { f.getWorldPosition(now); return `${star.motion.plant & (1 << k) ? 'X' : '.'} ${(Math.hypot(now.x - last[k].x, now.z - last[k].z) * F).toFixed(1).padStart(5)} h${(now.y - y0).toFixed(2)}`; }); if (t > from) strip.push(`${t.toFixed(2)} ${row.join('   ')}`); }
   // How far each weight-bearing foot slips on the floor, in metres per second.
   feet.forEach((f, k) => { f.getWorldPosition(now); if (t > from && star.motion.plant & (1 << k)) slide.push(Math.hypot(now.x - last[k].x, now.z - last[k].z) * F); last[k].copy(now); });
   if (t >= from) clash(t);

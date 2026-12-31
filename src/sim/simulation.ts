@@ -148,6 +148,9 @@ export class Simulation {
     this.afterStep?.(dt);
   }
 
+  /** Which way is down, while Ade stands on a slope too steep to hold him. */
+  private slope: { x: number; z: number } | null = null;
+  private stuck = 0;
   private moveActors(step: number) {
     const fixed = (a: Actor) => a.state.name === 'traverse' || a.state.name === 'dead';
     for (const a of this.actors) {
@@ -166,7 +169,18 @@ export class Simulation {
       const resting = a.grounded && Math.abs(dx) + Math.abs(dz) < 1e-5;
       if (resting && a.brain) continue;
       a.vy = a.grounded && a.vy <= 0 ? -2 : Math.max(-SIM.maxFall, a.vy - SIM.gravity * dt);
+      if (a !== this.hero) { this.physics.move(a, dx, a.vy * dt, dz); continue; }
+      const T = PLAYER.traverse, down = this.slope, x = a.pos.x, z = a.pos.z, flying = !a.grounded;
+      if (down) { const up = Math.min(0, dx * down.x + dz * down.z); dx += down.x * (T.slide * dt - up); dz += down.z * (T.slide * dt - up); }
       this.physics.move(a, dx, a.vy * dt, dz);
+      // What a wall takes from a jump is gone. Ade falls in front of it instead of running on in the air.
+      if (flying && !down && dt > 0) { const mx = (a.pos.x - x) / dt, mz = (a.pos.z - z) / dt; if (Math.hypot(mx, mz) < Math.hypot(dx, dz) / dt - 0.3) { a.vx = mx; a.vz = mz; } }
+      // Walking square into a wall stops the legs too, instead of running on the spot.
+      const asked = Math.hypot(dx, dz), got = Math.hypot(a.pos.x - x, a.pos.z - z); this.stuck = !flying && asked > 0.002 && got < asked * 0.25 ? this.stuck + 1 : 0;
+      if (this.stuck > 3 && a.state.name === 'move') { a.vx = (a.pos.x - x) / dt; a.vz = (a.pos.z - z) / dt; }
+      // Ground too steep to stand on is no foothold: he slips back down and cannot jump his way up it.
+      const n = a.grounded ? this.physics.tilt(a.pos) : null, flat = n ? Math.hypot(n.x, n.z) : 0;
+      this.slope = n && n.y > 0 && n.y < T.steep ? { x: n.x / flat, z: n.z / flat } : null; if (this.slope) { a.grounded = false; if (a.vy < -6) a.vy = -6; }
     }
     const h = this.hero, safe = this.player.safe;
     if (h.pos.y < safe.y - PLAYER.fall.depth && h.state.name !== 'dead') {

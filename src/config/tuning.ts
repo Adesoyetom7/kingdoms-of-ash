@@ -73,6 +73,8 @@ export const PLAYER = {
   /** `arise` is the climb back to the feet. A dodge can cut it short. */
   hurt: { light: 0.42, heavy: 0.72, knockdown: 1.2, arise: 0.95, ariseCancelAt: 0.3, guardBreak: 1.25, invulnAfter: 0.35 },
   jump: { speed: 6.3, stamina: 8, airControl: 7, landing: 0.2 },
+  /** Marked climbs and leaps, and how a jump treats a wall. `clears`: the highest thing a jump may pass over. `tooClose`: with a wall this near there is no jump. `steep`: ground tilted more than this (cosine) cannot be stood on. */
+  traverse: { leap: 0.95, climb: 1.55, drop: 0.75, walk: 2.6, turn: 11, align: 0.8, facing: 1.1, clears: 0.75, tooClose: 0.55, steep: 0.6, slide: 3.6 },
   /** The blade's real path decides hits. This only catches a foe standing inside the swing, closer than the blade can cut. */
   closeAssist: { distance: 0.75, halfAngle: 1.0 },
   /** Distance between Ade and an ordinary foe's centre at which blows land best. Lunges aim for it. */

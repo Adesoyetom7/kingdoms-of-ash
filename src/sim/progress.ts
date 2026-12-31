@@ -4,6 +4,7 @@ import { terrainHeight } from '../level/terrain';
 import { clamp, dist2D } from './math';
 import type { Simulation } from './simulation';
 import { setState } from './state';
+import { ledgeClear, startLink } from './traversal';
 
 export interface Prompt { text: string; key: 'E'; blocked?: boolean }
 
@@ -91,7 +92,7 @@ export class Progress {
     if (!['move', 'block'].includes(sim.hero.state.name) || sim.cutscene) return null;
     if (sim.executable()) return { text: 'Execute', key: 'E' };
     const l = this.nearLink();
-    if (l) return { text: l.reverse ? l.link.promptBack : l.link.prompt, key: 'E' };
+    if (l && ledgeClear(sim, l.link, l.reverse)) return { text: l.reverse ? l.link.promptBack : l.link.prompt, key: 'E' };
     const i = this.nearInteractable();
     if (!i) return null;
     if (sim.inCombat && i.kind !== 'lore') return { text: 'Not while enemies hunt you', key: 'E', blocked: true };
@@ -101,12 +102,7 @@ export class Progress {
   tryInteract(): boolean {
     const { sim } = this, p = sim.hero;
     const l = this.nearLink();
-    if (l) {
-      const dur = l.link.kind === 'leap' ? 0.95 : l.reverse ? 0.75 : 1.35;
-      setState(p, 'traverse', dur, l);
-      sim.emit({ type: 'traverse', actor: p.id, kind: l.link.kind });
-      return true;
-    }
+    if (l) return startLink(sim, l);
     const i = this.nearInteractable();
     if (!i || (sim.inCombat && i.kind !== 'lore')) return false;
     setState(p, 'interact', i.kind === 'winch' ? 2.6 : i.kind === 'shrine' ? 2.2 : 0.7, { interactable: i, variant: i.kind === 'shrine' ? 1 : i.kind === 'winch' ? 2 : 0 });

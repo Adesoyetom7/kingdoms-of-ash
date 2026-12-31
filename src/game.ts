@@ -45,6 +45,7 @@ export class Game {
   private hintsSeen = new Set<string>();
 
   async load(scene: Scene, gl: WebGLRenderer, cam: PerspectiveCamera) {
+    void this.audio.preload();
     const pause = () => new Promise<void>((r) => setTimeout(r, 16));
     setUi({ loadingText: 'Reading the land', progress: 0.05 }); await pause();
     this.sim = await Simulation.create(FALLEN_HOMELAND, (Math.random() * 1e9) | 0);
@@ -58,7 +59,7 @@ export class Game {
     this.input = new Input(gl.domElement); this.rig = new CameraRig(cam);
     this.input.onPause = () => (ui().bench ? this.bench(false) : this.pause());
     this.input.onTool = (t) => (t === 'debug' ? setUi({ debug: !ui().debug }) : this.training && this.bench(!ui().bench));
-    this.stage.onStep = (a, sp) => { if (dist2D(a.pos, this.sim.hero.pos) < 16 && ui().screen === 'playing') this.hear(a.pos, a === this.sim.hero, () => { this.audio.step(a.kind === 'brute', sp > 3); if (a.kind === 'soldier' && sp > 2.4) this.audio.mail(); }); if (a.kind === 'brute' && dist2D(a.pos, this.sim.hero.pos) < 9) this.rig.shake(0.12 * ui().shake); };
+    this.stage.onStep = (a, sp) => { if (dist2D(a.pos, this.sim.hero.pos) < 16 && ui().screen === 'playing') this.hear(a.pos, a === this.sim.hero, () => { this.audio.step(a.kind === 'brute', sp > 3, this.stage.groundAt(a.pos), a === this.sim.hero); if (a.kind === 'soldier' && sp > 2.4) this.audio.mail(); }); if (a.kind === 'brute' && dist2D(a.pos, this.sim.hero.pos) < 9) this.rig.shake(0.12 * ui().shake); };
     this.stage.onFall = (a) => this.hear(a.pos, false, () => this.audio.fallen());
     this.stage.onGlint = (p) => this.audio.glint(p);
     // Compile every shader and upload every texture now. Nothing is allowed to do that mid-fight.
@@ -139,7 +140,7 @@ export class Game {
       this.slowT = fps < 42 && s.screen === 'playing' ? this.slowT + this.fpsT : 0;
       if (this.slowT > 5 && !this.advised && s.quality === 'high') { this.advised = true; this.toast('Running slowly? Pause and set Graphics to Performance'); }
       this.fpsT = 0; this.fpsN = 0; }
-    this.audio.update(dt);
+    this.audio.update(dt); this.audio.setFire(this.ready && s.screen !== 'title' ? stage.fireAt(sim.hero.pos) : 0);
 
     if (s.screen === 'title') { rig.title(dt); stage.update(dt, 1, cam, viewportH, dt); return; }
     if (s.opening >= 0) {
@@ -227,14 +228,14 @@ export class Game {
   private onEvent(e: SimEvent) {
     const { audio, rig, sim } = this, me = sim.hero.id, K = ui().shake, at = (id: number) => sim.actor(id)?.pos ?? sim.hero.pos;
     switch (e.type) {
-      case 'swing': this.hear(at(e.actor), e.actor === me, () => audio.swing(e.heavy)); break;
+      case 'swing': this.hear(at(e.actor), e.actor === me, () => audio.swing(e.heavy, e.actor === me)); break;
       case 'hit': {
         const id = hitImpact(e, e.target === me); rig.impact(id, e.dirX, e.dirZ, K);
-        if (e.target === me) { this.hear(at(e.attacker), true, () => audio.hurt()); setUi({ hurt: 1 }); } else this.hear(e.at, true, () => { const p = id === 'light' ? 0 : id === 'heavy' ? 1 : 2; audio.hit(p); if (sim.actor(e.target)?.kind === 'soldier') audio.armour(p); });
+        if (e.target === me) { this.hear(at(e.attacker), true, () => audio.hurt()); setUi({ hurt: 1 }); } else this.hear(e.at, true, () => { const p = id === 'light' ? 0 : id === 'heavy' ? 1 : 2; audio.hit(p); const foe = sim.actor(e.target); if (foe?.kind === 'soldier') audio.armour(p); if (foe?.state.name === 'hit' && p) audio.stagger(); });
         break;
       }
       case 'blocked': this.hear(at(e.attacker), true, () => (e.shield ? audio.shield() : audio.block())); { const f = at(e.attacker), h = at(e.target), n = dist2D(f, h) || 1; rig.impact(e.shield ? 'shield' : 'block', (h.x - f.x) / n, (h.z - f.z) / n, K); } break;
-      case 'parried': this.hear(at(e.attacker), true, () => audio.parry()); { const f = at(e.attacker), h = sim.hero.pos, n = dist2D(f, h) || 1; rig.impact('parry', (f.x - h.x) / n, (f.z - h.z) / n, K); } break;
+      case 'parried': this.hear(at(e.attacker), true, () => audio.parry()); this.hear(at(e.attacker), false, () => audio.stagger()); { const f = at(e.attacker), h = sim.hero.pos, n = dist2D(f, h) || 1; rig.impact('parry', (f.x - h.x) / n, (f.z - h.z) / n, K); } break;
       case 'guardBreak': audio.break(); rig.impact('guardBreak', 0, 0, K); break;
       case 'postureBreak': this.hear(e.at, true, () => audio.break()); rig.impact('postureBreak', 0, 0, K); break;
       case 'perfectDodge': audio.perfect(e.slowed); break;

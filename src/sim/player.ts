@@ -7,6 +7,7 @@ import { approach, clamp, dist2D, turnTo, wrap, yawTo } from './math';
 import type { Simulation } from './simulation';
 import { setState } from './state';
 import { aimTarget, lockTarget, strikeTarget, updateAim } from './targeting';
+import { jumpSpeed, linkAhead, startLink, updateTraverse } from './traversal';
 import type { ActionName, Actor, InputFrame } from './types';
 
 /** Player-only resources and timers. The body itself is an ordinary Actor. */
@@ -161,7 +162,7 @@ export function updatePlayer(sim: Simulation, input: InputFrame, dt: number) {
       if (s.interactable) p.yaw = turnTo(p.yaw, Math.atan2(s.interactable.x - p.pos.x, s.interactable.z - p.pos.z), 6 * dt);
       if (s.t >= s.dur) { const i = s.interactable; setState(p, 'move'); if (i) sim.progress.finishInteract(i); }
       break;
-    case 'traverse': updateTraverse(sim, p); break;
+    case 'traverse': updateTraverse(sim, p, dt); break;
     case 'hit':
       brake(p, dt);
       if (s.t > s.dur * 0.62 && tryDodge(sim, input, mag)) return;
@@ -185,7 +186,7 @@ export function updatePlayer(sim: Simulation, input: InputFrame, dt: number) {
         if (mag > 0.1 || s.t - s.charge! > PLAYER.jump.landing) setState(p, 'move');
         break;
       }
-      const y = moveYaw(input), top = Math.max(PLAYER.jogSpeed, Math.hypot(p.vx, p.vz)), k = Math.min(1, PLAYER.jump.airControl * dt / top);
+      const y = moveYaw(input), top = s.held ?? PLAYER.jogSpeed, k = Math.min(1, PLAYER.jump.airControl * dt / Math.max(top, 1));
       if (mag > 0.1) { p.vx += (Math.sin(y) * top * mag - p.vx) * k * 2; p.vz += (Math.cos(y) * top * mag - p.vz) * k * 2; if (!target) p.yaw = turnTo(p.yaw, y, 4 * dt); }
       if (s.t > 0.12 && p.grounded) { s.fired = true; s.charge = s.t; sim.emit({ type: 'land', actor: p.id, hard: s.t > 0.8 }); }
       break;
@@ -261,8 +262,14 @@ function tryActions(sim: Simulation, input: InputFrame, mag: number): boolean {
   if (pc.take('heavy')) { if (!pc.exhausted) { startAttack(sim, 'heavy', input, mag); return true; } }
   if (pc.take('heal') && pc.heals > 0 && p.hp < p.maxHp) { setState(p, 'heal', PLAYER.heal.duration); return true; }
   if (pc.take('jump') && p.grounded && !pc.exhausted && p.state.name === 'move') {
-    pc.spend(PLAYER.jump.stamina); setState(p, 'jump', 3); p.vy = PLAYER.jump.speed; p.grounded = false;
-    sim.emit({ type: 'jump', actor: p.id }); return true;
+    const yaw = mag > 0.1 ? moveYaw(input) : p.yaw, link = linkAhead(sim, yaw); if (link && startLink(sim, link)) return true;
+    const v = Math.hypot(p.vx, p.vz), most = jumpSpeed(sim, mag > 0.1 ? yaw : Math.atan2(p.vx, p.vz), v);
+    if (most !== null || (mag <= 0.1 && v < 0.5)) {
+      const k = v > 0.01 ? Math.min(1, (most ?? 0) / v) : 0; p.vx *= k; p.vz *= k;
+      // `held` caps the speed in the air for the whole jump, so steering cannot undo a jump that was held back.
+      pc.spend(PLAYER.jump.stamina); setState(p, 'jump', 3, { held: k < 0.98 && most !== null && v > 0.5 ? most : Math.max(PLAYER.jogSpeed, v) }); p.vy = PLAYER.jump.speed; p.grounded = false;
+      sim.emit({ type: 'jump', actor: p.id }); return true;
+    }
   }
   if (pc.take('ability') && sim.abilities.tryUse()) return true;
   if (pc.has('interact') && sim.progress.tryInteract()) { pc.take('interact'); return true; }
@@ -364,28 +371,3 @@ export function lungeMotion(sim: Simulation, a: Actor, atk: AttackDef, dt: numbe
   if (aim) v *= clamp(Math.cos(wrap(yawTo(a.pos, aim.pos) - a.yaw)) * 1.5, 0, 1);
   a.vx = Math.sin(a.yaw) * v; a.vz = Math.cos(a.yaw) * v;
 }
-
-function updateTraverse(sim: Simulation, p: Actor) {
-  const s = p.state, l = s.link!, a = s.reverse ? l.to : l.from, b = s.reverse ? l.from : l.to;
-  const k = clamp(s.t / s.dur, 0, 1);
-  p.vx = p.vz = p.vy = 0;
-  if (!s.fired) { s.fired = true; s.dirX = p.pos.x; s.dirZ = p.pos.z; s.charge = p.pos.y; }
-  const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-  const drop = l.kind === 'climb' && s.reverse;
-  p.yaw = turnTo(p.yaw, yaw, 0.2);
-  let h: number, y: number;
-  if (l.kind === 'leap') {
-    h = clamp((k - 0.2) / 0.56, 0, 1);
-    y = s.charge! + (b.y - s.charge!) * h + Math.sin(h * Math.PI) * 0.95;
-  } else if (drop) {
-    h = clamp(k / 0.45, 0, 1);
-    y = s.charge! + (b.y - s.charge!) * clamp((k - 0.3) / 0.4, 0, 1) ** 2;
-  } else {
-    h = clamp((k - 0.62) / 0.38, 0, 1);
-    y = s.charge! + (b.y - s.charge!) * (1 - (1 - clamp((k - 0.18) / 0.6, 0, 1)) ** 2);
-  }
-  p.pos.x = s.dirX! + (b.x - s.dirX!) * h; p.pos.z = s.dirZ! + (b.z - s.dirZ!) * h; p.pos.y = y;
-  sim.physics.place(p);
-  if (k >= 1) { p.grounded = true; setState(p, 'move'); }
-}
-

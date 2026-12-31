@@ -18,7 +18,7 @@ import type { ActorView } from './character/view';
 import { CONTACT, ContactShadows } from './effects/contact';
 import { createAshfall, createFlames, createSeal, Particles, type Flame } from './effects/particles';
 import { Flares, SlashTrail } from './effects/slash';
-import { createGround, createSky, createVista, createWater, skyEnvironment, SUN } from './world/backdrop';
+import { createGround, groundMix, createSky, createVista, createWater, skyEnvironment, SUN } from './world/backdrop';
 import { createBanners, createCanopies, createGrass } from './world/foliage';
 import { QUALITY, type Quality } from '../config/quality';
 import { buildGate, buildStatics } from './world/kit';
@@ -124,7 +124,11 @@ export class Stage {
     if (struck) { if (i.flash) struck.uniforms.uFlash.value = i.flash; if (i.rattle) struck.shake = i.rattle; }
   }
 
-  onEvent(e: SimEvent) {
+/** What is underfoot, for footsteps: built stone and paving ring, everything else is earth. */
+  groundAt(p: { x: number; y: number; z: number }): 'earth' | 'stone' { return p.y > terrainHeight(p.x, p.z) + 0.3 || groundMix(p.x, p.z, [])[1] > 0.45 ? 'stone' : 'earth'; }
+  /** How near the closest flame is, 0 to 1. */
+  fireAt(p: { x: number; z: number }) { let k = 0; for (const f of this.flameList) k = Math.max(k, f.size * (1 - Math.hypot(f.x - p.x, f.z - p.z) / 11)); return Math.min(1, k); }
+    onEvent(e: SimEvent) {
     const P = this.particles, v = (id: number) => this.views.get(id);
     switch (e.type) {
       case 'hit': {

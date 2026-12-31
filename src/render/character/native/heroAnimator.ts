@@ -15,7 +15,7 @@ export class HeroAnimator extends ClipAnimator {
   /** `lead` is the little time since the last simulation step, so motion is smooth at any frame rate. */
   update(a: Actor, sim: Simulation, dt: number, lead: number) {
     const act = this.choose(a, dt, lead), s = a.state.name, guard = s === 'block';
-    this.move(a, dt, { free: s === 'move' || guard || s === 'heal', guard, ready: sim.inCombat || sim.player.lockId !== null, wounded: a.hp / a.maxHp < PLAYER.wounded });
+    this.move(a, dt, { free: s === 'move' || (s === 'traverse' && !a.state.fired) || guard || s === 'heal', guard, ready: sim.inCombat || sim.player.lockId !== null, wounded: a.hp / a.maxHp < PLAYER.wounded });
     this.show(act, dt);
   }
 
@@ -48,9 +48,10 @@ export class HeroAnimator extends ClipAnimator {
         return { key: 'jump', fade: F.jump, seg: c, air: true, time: s.fired ? c.to + Math.min(0.34, (t - s.charge!) * 1.5) : c.from + (c.to - c.from) * Math.min(1, t / air) };
       }
       case 'traverse': {
+        if (!s.fired) break; // still walking up to it
         const k = t / s.dur, seg = (key: string, c: Segment, u: number): Act => ({ key: `traverse-${key}`, fade: F.traverse, seg: c, air: true, time: c.from + (c.to - c.from) * clamp(u, 0, 1) });
         if (s.link!.kind === 'leap') return seg('leap', S.leap, k); if (s.reverse) return seg('drop', S.drop, k);
-        return k < 0.26 ? seg('grab', S.grab, k / 0.26) : seg('climb', S.climb, (k - 0.26) / 0.74);
+        return k < 0.24 ? seg('grab', S.grab, k / 0.24) : k < 0.66 ? seg('climb', S.climb, (k - 0.24) / 0.6) : { ...seg('up', S.rise, 0.25 + 0.75 * ((k - 0.66) / 0.34)), fade: 0.2 };
       }
       case 'execute': {
         const c = s.variant ? S.finisherGreat : S.finisher, h = s.variant ? FINISHER_HIT.finisherGreat : FINISHER_HIT.finisher, at = PLAYER.execution.impactAt;

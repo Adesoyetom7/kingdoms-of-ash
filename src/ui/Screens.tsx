@@ -22,6 +22,7 @@ function Credits() {
       <p><b>The Oathkeeper</b> Original model made for Kingdoms of Ash.</p>
       <p><b>The Ashbound Soldier, Ashbound Blade and Fallen Sun Shield</b> Original models made for Kingdoms of Ash.</p>
       <p><b>Brute, Guardian and the Homeland</b> Built from MakeHuman base bodies and Poly Haven surface scans, both CC0.</p>
+      <p><b>Sound</b> Field and studio recordings from <Out to="https://freesound.org/">Freesound</Out>, each released by its maker as CC0, found through the <Out to="https://zenodo.org/records/4060432">FSD50K</Out> collection.</p>
       <p><b>Lettering</b> Marcellus SC and Spectral, SIL Open Font License.</p>
     </div>
   );

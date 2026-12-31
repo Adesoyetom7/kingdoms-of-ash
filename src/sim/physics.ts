@@ -27,6 +27,7 @@ export class Physics {
   private movers = new Map<string, RAPIER.Collider>();
   private ball = new RAPIER.Ball(0.22);
   private dirty = true;
+  private stepping = true;
 
   constructor(terrain: { positions: Float32Array; indices: Uint32Array }, statics: ColliderDef[]) {
     this.world.createCollider(RAPIER.ColliderDesc.trimesh(terrain.positions, terrain.indices).setCollisionGroups(groups(WORLD_GROUP, 0xffff)));
@@ -79,6 +80,8 @@ export class Physics {
   /** Slides the actor by the delta and reports whether it ended on the ground. */
   move(a: Actor, dx: number, dy: number, dz: number) {
     this.sync();
+    // In the air nobody steps up onto things: that would look like being lifted by a string.
+    if (a.grounded !== this.stepping) { this.stepping = a.grounded; if (a.grounded) this.controller.enableAutostep(0.42, 0.18, false); else this.controller.disableAutostep(); }
     const c = this.colliders.get(a.id)!;
     this.controller.computeColliderMovement(c, { x: dx, y: dy, z: dz }, undefined, WALK);
     const m = this.controller.computedMovement();
@@ -98,6 +101,17 @@ export class Physics {
     this.sync();
     const hit = this.world.castRay(new RAPIER.Ray(p, { x: 0, y: -1, z: 0 }), max, true, undefined, HIT_WORLD);
     return hit ? p.y - hit.timeOfImpact : null;
+  }
+
+  /** The tilt of the ground underfoot: its normal, or null when there is none within reach. */
+  tilt(p: Vec3): Vec3 | null {
+    this.sync();
+    return this.world.castRayAndGetNormal(new RAPIER.Ray({ x: p.x, y: p.y + 0.5, z: p.z }, { x: 0, y: -1, z: 0 }), 1, true, undefined, HIT_WORLD)?.normal ?? null;
+  }
+  /** Metres a standing body could go towards `yaw` before something above step height stops it, or null when the way is open. */
+  ahead(p: Vec3, yaw: number, max: number): number | null {
+    this.sync();
+    return this.world.castShape({ x: p.x, y: p.y + 1.0, z: p.z }, UPRIGHT, { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) }, this.pillar(0.34), 0, max, true, undefined, WALK)?.time_of_impact ?? null;
   }
 
   /** Camera collision: how far a small sphere can travel along dir before touching the level. */

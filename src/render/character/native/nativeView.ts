@@ -96,7 +96,7 @@ export abstract class NativeView implements ActorView {
 
   /** Feet: matched to the ground speed, set on stairs and slopes, and held still in the world while they carry him. */
   protected stand(a: Actor, sim: Simulation, dt: number, adt: number, yaw: number) {
-    const M = this.motion, onGround = a.grounded && a.state.name !== 'traverse', centre = this.hips.getWorldPosition(c), s = a.state.name, still = ['knockdown', 'arise', 'dead', 'execute', 'broken', 'executed', 'rise', 'dormant'].includes(s) || (s === 'dodge' && a.state.variant === 0);
+    const M = this.motion, onGround = a.grounded && (a.state.name !== 'traverse' || !a.state.fired), centre = this.hips.getWorldPosition(c), s = a.state.name, still = ['knockdown', 'arise', 'dead', 'execute', 'broken', 'executed', 'rise', 'dormant'].includes(s) || (s === 'dodge' && a.state.variant === 0);
     const dir = yaw + (M.legTurn || 0), move = Math.hypot(a.vx, a.vz) > 0.2 ? Math.atan2(a.vx, a.vz) : dir, fx = Math.sin(move), fz = Math.cos(move), T = Math.cos(M.legTurn), S = Math.sin(M.legTurn); let low = 0;
     const goals = this.feet.map((f, i) => {
       const g = f.ankle.getWorldPosition(new Vector3()), toe = f.toe.getWorldPosition(w), ox = toe.x - g.x, oz = toe.z - g.z;

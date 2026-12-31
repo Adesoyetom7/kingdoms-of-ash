@@ -36,7 +36,7 @@ export class HeroView extends NativeView {
     this.pose(a, sim, adt, yaw);
     this.stand(a, sim, dt, adt, yaw);
     this.looseHand(adt); this.freeHand(a, adt, yaw);
-    this.carrySword(a, adt, yaw);
+    this.carrySword(a, adt, yaw); this.holdLedge(a, yaw);
     this.root.updateMatrixWorld(true);
     this.keepClear(a, adt, yaw);
     this.skirt.update(adt, wind); this.root.updateMatrixWorld(true);
@@ -103,6 +103,16 @@ export class HeroView extends NativeView {
     else if (s.name === 'interact') { to.copy(this.root.position).addScaledVector(f, 0.55).addScaledVector(l, 0.1); to.y += 1.25; }
     else { this.head.getWorldPosition(to); to.addScaledVector(f, 0.2).addScaledVector(l, 0.05); to.y -= 0.02; }
     h.getWorldPosition(c); to.lerpVectors(c, to, this.hand); reach(u, e, h, to, c.copy(l).multiplyScalar(0.8).add({ x: 0, y: -0.8, z: 0 } as Vector3));
+  }
+
+  /** On a marked climb both hands take the lip and stay there while the body rises past them. */
+  private holdLedge(a: Actor, yaw: number) {
+    const s = a.state; if (s.name !== 'traverse' || !s.fired || s.reverse || s.link!.kind !== 'climb') return; const k = s.t / s.dur, on = smoothstep(0.1, 0.24, k) * (1 - smoothstep(0.52, 0.68, k)); if (on < 0.01) return;
+    this.root.updateMatrixWorld(true); const d = s.travel! + 0.05;
+    for (const side of ['Left', 'Right'] as const) {
+      const [u, e, h] = this.arms[side], o = side === 'Left' ? 0.25 : -0.25, to = new Vector3(s.dirX! + Math.sin(yaw) * d + Math.cos(yaw) * o, s.link!.to.y + 0.06, s.dirZ! + Math.cos(yaw) * d - Math.sin(yaw) * o);
+      h.getWorldPosition(c); to.lerpVectors(c, to, on); reach(u, e, h, to, w.set(Math.cos(yaw) * o * 3, -0.5, -Math.sin(yaw) * o * 3));
+    }
   }
 
   get debug() { return this.motion.playing; }

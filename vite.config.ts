@@ -9,7 +9,7 @@ function inlineEverything(): Plugin {
     generateBundle(_, bundle) {
       const html = bundle['index.html'];
       if (!html || html.type !== 'asset') return;
-      let out = String(html.source);
+      let out = String(html.source).replace(/<link rel="(manifest|apple-touch-icon)"[^>]*>\n?/g, '');
       for (const [name, f] of Object.entries(bundle)) {
         if (f.type === 'chunk') {
           out = out.replace(new RegExp(`<script[^>]*src="[^"]*${f.fileName}"[^>]*></script>`), '')

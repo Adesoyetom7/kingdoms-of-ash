@@ -95,6 +95,16 @@ export const LORE: Record<string, { title: string; body: string[] }> = {
   order: { title: 'The General\'s Order', body: ['"Hold the Bronze Gate until the king\'s family is clear. If I return and give you any other order, do not obey it."', 'The seal is unbroken. No one had time to read it.'] },
 };
 
+/** The same advice where it must be worded for thumbs. The rest only swaps the names of the keys. */
+export const TOUCH_HINTS: Record<string, string> = {
+  Movement: 'Left thumb walks. Push past the ring to run\nSlide your right thumb to look around\nFollow the gold mark along the top of the screen',
+  Unseen: '[Crouch], then walk softly and keep to the thickets\nThe eye fills as a guard notices you\nFrom behind, [Act] brings him down',
+  'Hunter\'s Bow': 'Tap the bow at the top right to take it in hand\nHold [Shoot] and slide that thumb to aim. Let go to loose\nRest the cross on a gourd until its centre turns red. The hunter\'s store has more arrows',
+  'Choosing a weapon': 'Tap a weapon at the top right to change\nAn arrow to the head does the most. Most arrows can be picked up again',
+  'A thrown stone': 'While crouched, [Stone] throws one where you look. Guards go to see what fell\nWhile they look, walk past, or take them from behind',
+  'Ashbound Blade': '[Strike] light chain. [Heavy], hold to charge\nYour weapons are at the top right\n[Hold] keeps one enemy in view',
+  'Training ground': 'Nothing here counts. Try every button\nThe pause button leads back',
+};
 export const HINTS: Record<string, { title: string; body: string }> = {
   move: { title: 'Movement', body: '[WASD] walk\n[Shift] hold to run\nFollow the gold mark along the top of the screen' },
   fists: { title: 'Bare hands', body: '[Left mouse] punches. Keep striking for a combination\n[R] heavy kick, which throws a man back\n[Right mouse] guard' },

@@ -33,6 +33,7 @@ import { createBanners, createGrass } from './world/foliage';
 import { createLeaves } from './world/trees';
 import { createVista } from './world/vista';
 import { Ways } from './world/ways';
+import { PHONE } from '../state/device';
 import { QUALITY, type Quality } from '../config/quality';
 import { buildGate, buildStatics } from './world/kit';
 import { worldMaterial } from './world/materials';
@@ -98,7 +99,7 @@ export class Stage {
         this.flameList.push({ x: sh.x, y: (sh.y ?? terrainHeight(sh.x, sh.z)) + 1.52, z: sh.z - 1.7, size: 0.4 });
         this.flames = createFlames(this.flameList); root.add(this.flames.mesh);
         for (let i = 0; i < 4; i++) { const p = new PointLight(A.fire.color, 0, A.fire.reach, 1.6); this.lamps.push(p); root.add(p); }
-        this.grass = createGrass(1, L); root.add(this.grass.group, (this.leaves = createLeaves(L)).group, createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, this.wrath.mesh, ...this.flares.meshes); this.pickups.sync(this.sim);
+        this.grass = createGrass(PHONE ? QUALITY.phone.grass : 1, L); root.add(this.grass.group, (this.leaves = createLeaves(L)).group, createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, this.wrath.mesh, ...this.flares.meshes); this.pickups.sync(this.sim);
       }],
       ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), ...(['soldier', 'brute', 'general'] as const).filter((k) => !foeModel(k))] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
     ];

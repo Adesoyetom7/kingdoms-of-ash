@@ -1,3 +1,4 @@
+import { fetchAsset } from '../../state/device';
 import { WET } from '../effects/weather';
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 
@@ -18,7 +19,7 @@ const plain = (color: boolean) => { const d = new Uint8Array(4 * 4 * 4 * LAYERS)
 let colorMap: DataArrayTexture | null = null, normalMap: DataArrayTexture | null = null;
 
 async function strip(url: string, color: boolean) {
-  const img = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), N = img.width, out = new Uint8Array(N * N * 4 * LAYERS);
+  const img = await createImageBitmap(await (await fetchAsset(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), N = img.width, out = new Uint8Array(N * N * 4 * LAYERS);
   const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d', { willReadFrequently: true })!;
   for (let l = 0; l < LAYERS; l++) {

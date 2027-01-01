@@ -13,3 +13,7 @@ reference-audio/
 *.env
 .env*
 __pycache__/
+
+# Small copies for phones, made by `npm run phone` from files that are not here.
+public/phone/
+*.zip

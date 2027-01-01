@@ -6,9 +6,11 @@ import { HalfFloatType, NoToneMapping, type PerspectiveCamera } from 'three';
 import { DEV, installDev } from '../dev';
 import { game } from '../game';
 import { cleanFrame } from '../render/effects/cleanFrame';
+import { PHONE } from '../state/device';
 import { setUi, useUi } from '../state/store';
 import { QUALITY } from '../config/quality';
 import { Hud } from './Hud';
+import { Touch } from './Touch';
 import { StoryScreen } from './Story';
 import { ReadOut, Workbench } from './Workbench';
 import { DeadScreen, Ended, LoadingScreen, LorePanel, PauseScreen, TitleScreen } from './Screens';
@@ -48,9 +50,10 @@ export function App() {
   const screen = useUi((s) => s.screen), overlay = useRef<HTMLDivElement>(null);
   useEffect(() => { game.overlay = overlay.current; }, []);
   return (
-    <main>
+    <main className={PHONE ? 'phone' : undefined}>
       <View />
       <div ref={overlay} className="overlay" aria-hidden="true" />
+      {PHONE && <Touch />}
       <Hud />
       <ReadOut />
       <Workbench />
@@ -61,6 +64,7 @@ export function App() {
       {screen === 'paused' && <PauseScreen />}
       {screen === 'dead' && <DeadScreen />}
       {screen === 'ended' && <Ended />}
+      {PHONE && <div className="upright"><b /><h2>Turn your phone sideways</h2></div>}
     </main>
   );
 }

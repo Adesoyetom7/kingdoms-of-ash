@@ -3,6 +3,7 @@ import { gltf } from './gltf';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { MODELS, type ModelSpec } from '../../../config/models';
 import type { Kind } from '../clips';
+import { fetchAsset } from '../../../state/device';
 import { readRest, type Rest } from './rest';
 
 export interface LoadedModel { spec: ModelSpec; scene: Object3D; rest: Rest; weapon: Object3D; offhand?: Object3D }
@@ -13,11 +14,12 @@ export const clothImage = (url: string) => textures.get(url)!;
 /** Fetches every character file once, before the first frame. A file that fails leaves that character on its built-in body. */
 export async function loadModels(gl: WebGLRenderer | null, onProgress?: (u: number) => void, only?: Kind[]) {
   const loader = gltf(), tl = new TextureLoader(), aniso = gl ? Math.min(8, gl.capabilities.getMaxAnisotropy()) : 4;
+  const load = async (u: string) => loader.parseAsync(await (await fetchAsset(u)).arrayBuffer(), '');
   const list = (Object.entries(MODELS) as [Kind, ModelSpec][]).filter(([k]) => !only || only.includes(k));
   let done = 0; const total = list.length * 2, tick = () => onProgress?.(++done / total);
   await Promise.all(list.map(async ([kind, spec]) => {
     try {
-      const [body, weapon, offhand] = await Promise.all([loader.loadAsync(spec.url), loader.loadAsync(spec.weapon.url), spec.offhand ? loader.loadAsync(spec.offhand.url) : undefined]);
+      const [body, weapon, offhand] = await Promise.all([load(spec.url), load(spec.weapon.url), spec.offhand ? load(spec.offhand.url) : undefined]);
       tick();
       await Promise.all([...new Set(spec.cloth.map((c) => c.texture!))].map(async (u) => { if (!textures.has(u)) { const blob = URL.createObjectURL(await (await fetch(u)).blob()), t = await tl.loadAsync(blob); URL.revokeObjectURL(blob); t.colorSpace = SRGBColorSpace; t.anisotropy = aniso; textures.set(u, t); } }));
       const scene = body.scene; scene.updateMatrixWorld(true);

@@ -39,6 +39,8 @@ export class GameAudio {
     let over: EventTarget | null = null; const button = (e: Event) => (e.target as Element | null)?.closest?.('button:not(:disabled)') ?? null;
     for (const e of ['pointerover', 'focusin'] as const) document.addEventListener(e, (x) => { const b = button(x); if (b && b !== over) this.uiMove(); over = b; }, { passive: true });
     document.addEventListener('click', (x) => { const b = button(x); if (b && !b.classList.contains('main')) this.ui(); }, { passive: true });
+    // Without this an iPhone with its ring switch off plays nothing.
+    try { const s = (navigator as { audioSession?: { type: string } }).audioSession; if (s) s.type = 'playback'; } catch { /* fine */ }
     document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) void this.ctx.suspend(); else void this.ctx.resume(); });
   }
 

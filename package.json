@@ -16,6 +16,8 @@
     "optimize:ashbound": "node scripts/optimize-ashbound.mjs",
     "optimize:environment": "node scripts/optimize-environment.mjs",
     "optimize:weapons": "node scripts/optimize-weapons.mjs",
+    "web": "node scripts/web-zip.mjs",
+    "phone": "node scripts/phone-files.mjs",
     "voices": "node scripts/voices.mjs",
     "predev": "node scripts/voices.mjs",
     "prebuild": "node scripts/voices.mjs",

@@ -1,6 +1,7 @@
 import { Group, type AnimationClip, type Mesh, type MeshStandardMaterial, type Object3D, type WebGLRenderer } from 'three';
 import { HERO } from '../../../config/heroMotion';
 import { HERO_WEAPONS, WEAPONS, type WeaponId } from '../../../config/weapons';
+import { fetchAsset } from '../../../state/device';
 import { gltf } from '../glb/gltf';
 import type { ArcherModels } from './archerGear';
 import { ClipBank } from './clipBank';
@@ -10,7 +11,7 @@ let model: HeroModel | null = null, pending: Promise<HeroModel | null> | null = 
 export const heroModel = () => model;
 
 /** A missing file can come back as a web page instead of an error, so the first bytes are checked too. */
-export async function fetchGlb(url: string) { const r = await fetch(url).catch(() => null), d = r?.ok ? await r.arrayBuffer() : null; return d && d.byteLength > 1000 && new DataView(d).getUint32(0, true) === 0x46546c67 ? d : null; }
+export async function fetchGlb(url: string) { const r = await fetchAsset(url).catch(() => null), d = r?.ok ? await r.arrayBuffer() : null; return d && d.byteLength > 1000 && new DataView(d).getUint32(0, true) === 0x46546c67 ? d : null; }
 /** Keeps textures clear at a slant. */
 export function sharpen(gl: WebGLRenderer | null, ...roots: Object3D[]) {
   const aniso = gl ? Math.min(8, gl.capabilities.getMaxAnisotropy()) : 4;

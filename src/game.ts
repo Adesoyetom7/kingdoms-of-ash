@@ -210,7 +210,7 @@ export class Game {
       const fps = this.fpsN / this.fpsT; setUi({ fps: Math.round(fps) });
       // Never lowers sharpness by itself. It only tells the player where the setting is.
       this.slowT = fps < 42 && s.screen === 'playing' && !this.sim.cutscene ? this.slowT + this.fpsT : 0;
-      if (this.slowT > 5 && !this.advised && s.quality === 'high') { this.advised = true; this.toast('Running slowly? Pause and set Graphics to Performance'); }
+      if (this.slowT > 5 && !this.advised && s.quality !== 'low') { this.advised = true; this.toast('Running slowly? Pause and set Graphics to Performance'); }
       this.fpsT = 0; this.fpsN = 0; }
     this.music(dt);
 

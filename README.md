@@ -59,3 +59,7 @@ Ade: Model created with [Meshy](https://www.meshy.ai/) – [CC BY 4.0 License](h
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) covers the structure, the main systems, the known limits and what to build next.
 
 [docs/CHARACTERS.md](docs/CHARACTERS.md) covers character models, animations, and how to bring in outside files.
+
+## Phones
+
+Touch controls, the lighter files and how to upload the site: `docs/PHONE.md`.

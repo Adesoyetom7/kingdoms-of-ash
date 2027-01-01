@@ -3,6 +3,7 @@ import type { Arm } from '../config/arsenal';
 import type { EnemyKind } from '../config/enemies';
 import { BUSES, type Bus, DEFAULT_LEVELS } from '../config/music';
 import { QUALITY, type Quality } from '../config/quality';
+import { PHONE } from './device';
 import type { Drill } from '../sim/training';
 
 export type Screen = 'loading' | 'title' | 'playing' | 'story' | 'paused' | 'dead' | 'ended';
@@ -30,7 +31,7 @@ export interface UiState {
   drills: { kind: EnemyKind; count: number; drill: Drill; endless: boolean; tireless: boolean; weakened: boolean; speed: number };
 }
 export const useUi = create<UiState>(() => ({
-  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, blessed: false, power: -1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', count: '', done: null, story: null, saved: null, narration: true, markers: true, subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: 'high', shake: 1, levels: DEFAULT_LEVELS, muted: false, references: false, refCount: 0, ownVoice: 0, dark: 1, skip: false, standIn: false,
+  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, blessed: false, power: -1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', count: '', done: null, story: null, saved: null, narration: true, markers: true, subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: PHONE ? 'phone' : 'high', shake: 1, levels: DEFAULT_LEVELS, muted: false, references: false, refCount: 0, ownVoice: 0, dark: 1, skip: false, standIn: false,
   training: false, bench: false, debug: false, lines: false, drills: { kind: 'soldier', count: 1, drill: 'still', endless: true, tireless: false, weakened: false, speed: 1 },
 }));
 const cur = () => useUi.getState();

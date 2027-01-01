@@ -1,13 +1,17 @@
 import { type CSSProperties, type ReactNode } from 'react';
 import { ARMS, ARSENAL, type Arm } from '../config/arsenal';
-import { SPEAKERS, type Speaker } from '../config/story';
+import { SPEAKERS, TOUCH_HINTS, type Speaker } from '../config/story';
 import { ABILITIES } from '../config/abilities';
 import { PLAYER } from '../config/tuning';
+import { game } from '../game';
+import { PHONE } from '../state/device';
 import { useUi } from '../state/store';
 
 const v = (n: number) => ({ '--v': Math.max(0, Math.min(1, n)) }) as CSSProperties;
 /** Turns "[E] Execute" style text into key caps. */
-export const Keys = ({ text }: { text: string }): ReactNode => text.split(/(\[[^\]]+\])/).map((p, i) => (p.startsWith('[') ? <kbd key={i}>{p.slice(1, -1)}</kbd> : p));
+/** On a phone the keys are buttons, and have names. */
+const BUTTONS: Record<string, string> = { 'Left mouse': 'Strike', R: 'Heavy', 'Right mouse': 'Guard', Space: 'Dodge', C: 'Crouch', E: 'Act', G: 'Wrath', X: 'Stone', Q: 'Hold' };
+export const Keys = ({ text }: { text: string }): ReactNode => (PHONE ? text.replace(/\[([^\]]+)\]/g, (m, k: string) => (BUTTONS[k] ? `[${BUTTONS[k]}]` : m)) : text).split(/(\[[^\]]+\])/).map((p, i) => (p.startsWith('[') ? <kbd key={i}>{p.slice(1, -1)}</kbd> : p));
 
 /** Plain silhouettes, drawn to sit quietly in the corner. */
 const ICON: Record<Arm, string> = {
@@ -21,7 +25,7 @@ function Arms() {
   return (
     <section className="arms" aria-label="Weapons">
       <p key={weapon}>{stance && <em>{stance === 'hidden' ? 'Hidden' : 'Low'}</em>}{ARSENAL[weapon].name}{weapon === 'bow' && <b className={arrows ? '' : 'none'}>{arrows}</b>}</p>
-      {owned.length > 1 && <ul>{ARMS.map((a, i) => owned.includes(a) && <li key={a} className={a === weapon ? 'on' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[a]} /></svg><small>{i + 1}</small></li>)}</ul>}
+      {owned.length > 1 && <ul>{ARMS.map((a, i) => owned.includes(a) && <li key={a} className={a === weapon ? 'on' : ''} onPointerDown={PHONE ? () => game.input.press(`arm${i + 1}` as 'arm1') : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[a]} /></svg><small>{i + 1}</small></li>)}</ul>}
     </section>
   );
 }
@@ -46,6 +50,7 @@ export function Hud() {
       <div className={`letterbox ${s.letterbox ? 'on' : ''}`} />
       <div className="hurt" style={{ opacity: Math.max(s.hurt * 0.75, s.hp < 0.3 ? 0.4 : 0) }} />
       <div className={`focus ${s.focus ? 'on' : ''}`} />
+      {PHONE && s.letterbox && s.screen === 'playing' && !s.skip && <button type="button" className="skipper" onPointerDown={() => game.input.press('interact')}>Skip</button>}
       <section className={`vitals ${s.blessed ? 'blessed' : ''} ${quiet ? 'off' : ''}`} aria-label="Ade">
         <div className="gauge hp" style={v(s.hp)} role="meter" aria-label="Health" aria-valuenow={Math.round(s.hp * 100)}><i /><b /></div>
         <div className={`gauge st ${s.exhausted ? 'spent' : ''}`} style={v(s.stamina)} role="meter" aria-label="Stamina" aria-valuenow={Math.round(s.stamina * 100)}><b /></div>
@@ -62,9 +67,9 @@ export function Hud() {
           <div className="posture" style={v(s.boss.posture)}><b /></div>
         </section>
       )}
-      {s.prompt && !quiet && <p className={`prompt ${s.prompt.blocked ? 'blocked' : ''}`}>{!s.prompt.blocked && <kbd>E</kbd>}{s.prompt.text}</p>}
-      {s.hint && !quiet && <aside className="hint" key={`h-${s.hint.title}`}><h3>{s.hint.title}</h3><p><Keys text={s.hint.body} /></p></aside>}
-      {s.skip && <p className="skip">Press <kbd>Space</kbd> again to skip</p>}
+      {s.prompt && !quiet && <p className={`prompt ${s.prompt.blocked ? 'blocked' : ''}`} onPointerDown={PHONE ? () => game.input.press('interact') : undefined}>{!s.prompt.blocked && <kbd>E</kbd>}{s.prompt.text}</p>}
+      {s.hint && !quiet && <aside className="hint" key={`h-${s.hint.title}`}><h3>{s.hint.title}</h3><p><Keys text={(PHONE && TOUCH_HINTS[s.hint.title]) || s.hint.body} /></p></aside>}
+      {s.skip && (PHONE ? <button type="button" className="skipper" onPointerDown={() => game.input.press('interact')}>Tap again to skip</button> : <p className="skip">Press <kbd>Space</kbd> again to skip</p>)}
       {s.standIn && <p className="standin">Temporary narration</p>}
       {s.toast && <p className="toast" key={`t-${s.toast}`}>{s.toast}</p>}
       {s.place && <header className="place" key={`p-${s.place.title}`}><h1>{s.place.title}</h1><p>{s.place.subtitle}</p></header>}

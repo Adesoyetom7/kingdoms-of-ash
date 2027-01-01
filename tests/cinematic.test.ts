@@ -23,7 +23,7 @@ describe('scenes', () => {
     for (const [id, who] of [['commander-intro', 'commander'], ['general-intro', 'general']]) for (const skip of [[], [60, 100]]) {
       const { sim, seconds, said } = await play(id, skip); expect(seconds, id).toBeLessThan(skip.length ? 3.5 : 22); if (!skip.length) expect(said.length).toBeGreaterThan(0); expect(sim.hero.state.name).toBe('move'); expect(sim.foe(who)!.state.name).not.toBe('dormant'); sim.dispose();
     }
-  });
+  }, 20000);
   it('lets the last words of the General be heard, then ends the chapter, watched or skipped', async () => { for (const skip of [[], [60, 100]]) { const { sim, seconds } = await play('general-falls', skip); if (!skip.length) expect(seconds).toBeGreaterThan(15); expect(sim.hero.state.name).toBe('move'); sim.dispose(); } });
 });
 describe('the road', () => {

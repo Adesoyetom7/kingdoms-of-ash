@@ -68,6 +68,16 @@ export const CITADEL: Act = {
       { even: true, fov: 34, duration: 3.4, from: at(2.2, -473, 0.9), to: at(1.9, -473.2, 1.3), look: at(0, -476.5, 1.3), lookTo: at(0, -476.5, 2.2) },
       { even: true, fov: 44, duration: 3, from: at(-1.9, -460, 1.5), to: at(-1.7, -460.4, 1.5), look: at(0, -476.5, 1.9) },
     ] },
-    { id: 'general-falls', lines: 'generalFalls', leave: { x: 0.2, z: -470, yaw: Math.PI }, acts: [], shots: [{ even: true, fov: 36, duration: 30, from: at(3, -469, 1.6), look: at(0, -472, 1.3) }], then: [{ type: 'text', id: 'whispering' }, { type: 'end' }] },
+    { id: 'general-falls', lines: 'generalFalls', leave: { x: 0.2, z: -470, yaw: Math.PI }, acts: [
+      { at: 0, x: 0.2, z: -469.4, yaw: Math.PI }, { at: 0, who: 'general', x: 0, z: -472, yaw: 0, spent: true, ember: 0.55 }, { at: 9, who: 'general', spent: true, ember: 0.34 }, { at: 17, who: 'general', spent: true, ember: 0.18 }, { at: 23, who: 'general', spent: true, ember: 0.06 }, { at: 28.2, who: 'general', falls: true, ember: 0 },
+    ], shots: [
+      { even: true, fov: 38, duration: 4.9, from: at(4.9, -470.2, 1.5), to: at(4.3, -470.4, 1.45), look: at(0, -470.9, 1.15) },
+      { even: true, fov: 30, duration: 3.9, from: at(1.35, -468.4, 1.75), to: at(1.2, -468.7, 1.7), look: at(0, -472, 1.5) },
+      { even: true, fov: 30, duration: 3.2, from: at(-1.5, -471.4, 1.35), to: at(-1.35, -471.3, 1.38), look: at(0.2, -469.4, 1.22) },
+      { even: true, fov: 29, duration: 5.1, from: at(-1.5, -469.3, 1.25), to: at(-1.1, -469.7, 1.25), look: at(0, -472, 1.72) },
+      { even: true, fov: 30, duration: 2.9, from: at(-1.3, -471.2, 1.4), look: at(0.2, -469.4, 1.22) },
+      { even: true, fov: 29, duration: 7.2, from: at(1.7, -469.5, 1.15), to: at(1.1, -470, 1.2), look: at(0, -472, 1.72) },
+      { even: true, fov: 40, duration: 6.3, from: at(4.2, -468.4, 1.1), to: at(5.4, -467.2, 2.6), look: at(0, -471.4, 0.8), lookTo: at(0, -471.6, 0.5) },
+    ], then: [{ type: 'text', id: 'whispering' }, { type: 'end' }] },
   ],
 };

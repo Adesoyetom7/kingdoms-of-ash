@@ -149,7 +149,7 @@ export interface CameraShot { from: Vec3; to?: Vec3; look: Vec3; lookTo?: Vec3; 
  * What someone does at a moment of a cutscene. Without `who` it is Ade: he stands somewhere, plays one of his own clips, or walks (1) the way he faces, running if `run`.
  * With `who` it is the soldier of that spawn, lent to the scene and back at his post when it ends: `walk` is his speed in metres a second.
  */
-export interface SceneAct { at: number; who?: string; x?: number; z?: number; yaw?: number; /** The floor's height, where it is well above the ground. */ y?: number; clip?: string; rate?: number; walk?: number; run?: boolean; /** On one knee. */ kneel?: boolean; /** Gets up, awake. */ rise?: boolean; /** Back to his post. */ home?: boolean; /** Shield up, eyes lit. */ armed?: boolean; /** How brightly the Ash shows in him. 0 is a living man. */ ember?: number }
+export interface SceneAct { at: number; who?: string; x?: number; z?: number; yaw?: number; /** The floor's height, where it is well above the ground. */ y?: number; clip?: string; rate?: number; walk?: number; run?: boolean; /** On one knee. */ kneel?: boolean; /** Gets up, awake. */ rise?: boolean; /** Back to his post. */ home?: boolean; /** Shield up, eyes lit. */ armed?: boolean; /** Beaten, on both knees: for one who has already fallen in the fight and has words left. */ spent?: boolean; /** Goes down for good. */ falls?: boolean; /** How brightly the Ash shows in him. 0 is a living man. */ ember?: number }
 export interface Cutscene {
   id: string; shots: CameraShot[]; lines?: string; wakes?: string; nameCard?: string;
   acts?: SceneAct[];

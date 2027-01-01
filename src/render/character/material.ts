@@ -31,6 +31,13 @@ export function adoptMaterial(src: MeshStandardMaterial, u: CharacterUniforms, g
         if (burn < uDissolve) discard;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1,0.09,0.085), smoothstep(0.35,0.0,burn-uDissolve)*step(0.001,uDissolve));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        // The cracks are painted red as well as lit. When the Ash leaves somebody the paint has to cool with the light.
+        { float ash = smoothstep(0.1, 0.3, diffuseColor.r - 1.8 * max(diffuseColor.g, diffuseColor.b));
+        #ifdef USE_EMISSIVEMAP
+          vec3 e = texture2D(emissiveMap, vEmissiveMapUv).rgb; ash = max(ash, smoothstep(0.04, 0.3, max(e.r, max(e.g, e.b))));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035,0.032,0.03), ash * (1.0 - smoothstep(0.02, 0.4, uGlow)));
+        #endif
+        }
         totalEmissiveRadiance *= uGlow;
         // Sky light wrapping round the figure, so dark armour still reads against a bright horizon.
         { float rim = pow(clamp(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * vec3(0.30,0.27,0.27) * FILL + (0.25 + diffuseColor.rgb) * vec3(0.34,0.24,0.20) * FILL * rim * (0.6 + 0.4 * normal.y); }

@@ -345,7 +345,9 @@ export class Simulation {
   }
   /** One of the soldiers takes his part in a cutscene. */
   private direct(c: NonNullable<Simulation['cutscene']>, a: SceneAct) {
-    const e = this.actors.find((x) => x.brain?.spawn.id === a.who); if (!e || !alive(e)) return; const b = e.brain!; if (a.rise) return this.wake(e); if (a.home) { c.lent.delete(e); return this.sendHome(e); }
+    const e = this.actors.find((x) => x.brain?.spawn.id === a.who); if (!e) return; const b = e.brain!;
+    if (a.spent || a.falls) { if (a.x !== undefined) { e.pos = this.ground(a.x, a.z!); e.prev = { ...e.pos }; } if (a.yaw !== undefined) e.yaw = e.prevYaw = a.yaw; e.vx = e.vz = e.kx = e.kz = 0; b.ember = a.ember; if (a.falls) setState(e, 'dead', Infinity, { variant: 1 }); else if (e.state.name !== 'broken') setState(e, 'broken', Infinity); return; }
+    if (!alive(e)) return; if (a.rise) return this.wake(e); if (a.home) { c.lent.delete(e); return this.sendHome(e); }
     c.lent.add(e); if (a.x !== undefined) this.stand(e, a.x, a.z!); if (a.yaw !== undefined) e.yaw = a.yaw; if (a.x !== undefined) e.prevYaw = e.yaw;
     const v = a.walk ?? 0; e.vx = Math.sin(e.yaw) * v; e.vz = Math.cos(e.yaw) * v; setState(e, a.kneel ? 'dormant' : 'move'); b.mode = a.armed ? 'alerted' : 'idle'; b.ember = a.ember;
   }
@@ -353,6 +355,7 @@ export class Simulation {
   private sendHome(e: Actor) { const s = e.brain!.spawn; this.stand(e, s.x, s.z); e.yaw = e.prevYaw = s.yaw; e.brain = createBrain(e.brain!.def, s); setState(e, s.behaviour === 'kneel' ? 'dormant' : 'move'); }
   private leaveScene(def: Cutscene) {
     for (const e of this.cast) this.sendHome(e); this.cast = [];
+    for (const a of def.acts ?? []) if (a.falls) { const e = this.foe(a.who!); if (e && e.state.name !== 'dead') setState(e, 'dead', Infinity, { variant: 1 }); }
     if (this.hero.state.name === 'scene') setState(this.hero, 'move');
     const l = def.leave; if (l && dist2D(l, this.hero.pos) > 0.6) this.mark(l.x, l.z, l.yaw);
   }

@@ -9,7 +9,7 @@ import { setState } from './state';
 import type { Actor } from './types';
 
 /** The Throne Court with nobody in it: flat, wide, and it needs no new art. */
-export const trainingLevel = (l: LevelDef): LevelDef => ({ ...l, spawns: [], triggers: [], checkpoints: [{ id: 'training', x: l.arena.x, z: l.arena.z + 5, yaw: Math.PI }], start: 'training' });
+export const trainingLevel = (l: LevelDef): LevelDef => ({ ...l, loadout: ['bow', 'ashboundBlade', 'oathkeeper'], spawns: [], triggers: [], checkpoints: [{ id: 'training', x: l.arena.x, z: l.arena.z + 5, yaw: Math.PI }], start: 'training' });
 
 /** `null` leaves the foe to its own mind, `still` makes it a post to cut at, an attack id repeats that one attack. */
 export type Drill = null | 'still' | string;

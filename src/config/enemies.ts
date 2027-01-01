@@ -52,9 +52,9 @@ export interface EnemyDef {
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   soldier: {
     kind: 'soldier', name: 'Ashbound Soldier', radius: 0.36, height: 1.8, scale: 1,
-    hp: 60, posture: 50, postureRegen: 8,
-    // Ade jogs at 4.3 and sprints at 6.7, so a soldier can always be outrun but never ignored.
-    walkSpeed: 1.15, chaseSpeed: 3.9, strafeSpeed: 1.3, turnRate: 5.5, attackTurn: 2.6,
+    hp: 100, posture: 64, postureRegen: 9,
+    // Ade walks at 1.75 and runs at 5, so a soldier can be outrun but never strolled away from.
+    walkSpeed: 1.15, chaseSpeed: 3.7, strafeSpeed: 1.3, turnRate: 5.5, attackTurn: 2.6,
     sight: 13, sightHalfAngle: 1.05, hearing: 3.4, notice: 0.9, memory: 5, leash: 26, holdRange: 3.4,
     attacks: [
       { id: 'soldierSlash', min: 0, max: 2.9, weight: 5 },
@@ -79,7 +79,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   guardian: {
     kind: 'guardian', name: 'The Exiled Guardian', radius: 0.42, height: 2.05, scale: 1.13,
-    hp: 210, posture: 120, postureRegen: 10,
+    hp: 420, posture: 150, postureRegen: 10,
     walkSpeed: 1.5, chaseSpeed: 4.0, strafeSpeed: 1.6, turnRate: 6.5,
     sight: 40, sightHalfAngle: Math.PI, hearing: 40, leash: 80, holdRange: 3.6,
     attacks: [
@@ -91,7 +91,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     guard: { chance: 0.35, postureTaken: 0.45, counter: 'eliteCounter' },
     phases: [
       {
-        hp: 190, posture: 135, cooldown: [0.55, 1.25], speed: 1.18,
+        hp: 380, posture: 165, cooldown: [0.55, 1.25], speed: 1.18,
         attacks: [
           { id: 'eliteAsh1', min: 0, max: 4.4, weight: 5 },
           { id: 'eliteCut1', min: 0, max: 3.4, weight: 3 },

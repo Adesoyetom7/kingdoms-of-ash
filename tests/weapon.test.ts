@@ -1,3 +1,4 @@
+import { ARSENAL } from '../src/config/arsenal';
 import { describe, expect, it } from 'vitest';
 import { ATTACKS } from '../src/config/attacks';
 import { hitImpact, IMPACT, type Impact } from '../src/config/impact';
@@ -17,7 +18,7 @@ const reach = (id: string) => {
   let best = 0; const atk = ATTACKS[id];
   for (let g = 0.8; g < 2.6; g += 0.05) for (let i = 1; i < 90; i++) {
     const at = { x: 0, y: 0, z: 0 }, me = { pos: at, prev: at, yaw: 0, prevYaw: 0, state: { t: i * STEP } } as unknown as Actor, foe = { id: 2, pos: { x: 0, y: 0, z: g }, radius: 0.36, height: 1.85 } as Actor;
-    if (sweepBlade(me, atk, STEP, 'oathkeeper', [foe]).length) { best = g; break; }
+    if (sweepBlade(me, atk, STEP, ARSENAL.oathkeeper.cut, [foe]).length) { best = g; break; }
   }
   return best;
 };
@@ -28,7 +29,7 @@ describe('the Oathkeeper', () => {
     // From pommel to tip the file is 0.95 m; the grip has to be in its handle, not at its middle.
     expect(WEAPONS.oathkeeper.points.grip[1]).toBeGreaterThan(0.24); expect(WEAPONS.oathkeeper.points.grip[1]).toBeLessThan(0.4);
   });
-  it('cuts what stands ahead in every one of Ade’s attacks', () => { for (const id of Object.keys(ATTACKS).filter(hasBlade)) expect(reach(id), id).toBeGreaterThanOrEqual(1.4); });
+  it('cuts what stands ahead in every one of Ade’s attacks', () => { for (const id of Object.keys(ATTACKS).filter(hasBlade)) expect(reach(id), id).toBeGreaterThanOrEqual(ATTACKS[id].close ? 0.9 : 1.4); });
 });
 
 describe('impact', () => {

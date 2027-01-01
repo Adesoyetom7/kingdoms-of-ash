@@ -30,10 +30,10 @@ export interface WeaponSpec {
   glow: { rest: number; heavy: number; focus: number; awake: number };
 }
 const hand: Omit<SocketSpec, 'position'> = { bone: 'mixamorig:RightHand', blade: [0.72, 0.1, -0.68], flat: [0, -1, 0] };
-const back: SocketSpec = { bone: 'mixamorig:Spine2', position: [-0.16, 0.24, -0.2], blade: [0.5, -0.86, 0], flat: [0, 0, -1] };
+const back: SocketSpec = { bone: 'mixamorig:Spine2', position: [-0.15, 0.3, -0.2], blade: [0.42, -0.9, 0], flat: [0, 0, -1] };
 export type WeaponId = 'oathkeeper' | 'temporary' | 'ashboundBlade' | 'fallenSunShield';
 /** What Ade can hold. Loaded with Ade; the rest load with the soldiers. */
-export const HERO_WEAPONS: WeaponId[] = ['oathkeeper', 'temporary'];
+export const HERO_WEAPONS: WeaponId[] = ['oathkeeper', 'temporary', 'ashboundBlade'];
 /** The soldiers' shield hangs from the forearm, not the fist, so it follows the arm that braces it. */
 const forearm: SocketSpec = { bone: 'mixamorig:LeftForeArm', position: [0, 0.17, -0.06], blade: [0, 0, -1], flat: [0, 1, 0] };
 export const WEAPONS: Record<WeaponId, WeaponSpec> = {

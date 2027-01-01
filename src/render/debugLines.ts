@@ -1,3 +1,4 @@
+import { ARSENAL } from '../config/arsenal';
 import { BufferAttribute, BufferGeometry, Color, LineBasicMaterial, LineSegments } from 'three';
 import { WEAPONS } from '../config/weapons';
 import { attackClipTime, bladeAt, hasBlade } from '../sim/heroMotion';
@@ -26,7 +27,7 @@ export class DebugLines {
   }
   update(sim: Simulation, hero: ActorView, views?: Map<number, ActorView>) {
     this.n = 0; const h = sim.hero;
-    for (const o of sim.actors) { const w = o === h ? hero : views?.get(o.id); if (w && (o === h || (o.brain!.def.blade && dist2D(o.pos, h.pos) < 12))) this.blade(o, w, WEAPONS[o.brain?.def.blade ?? sim.player.weapon].reach); }
+    for (const o of sim.actors) { const w = o === h ? hero : views?.get(o.id); if (w && (o === h || (o.brain!.def.blade && dist2D(o.pos, h.pos) < 12))) this.blade(o, w, (o.brain ? WEAPONS[o.brain.def.blade!] : ARSENAL[sim.player.weapon].cut).reach); }
     for (const a of sim.actors) { if (Math.hypot(a.pos.x - h.pos.x, a.pos.z - h.pos.z) > 12) continue; const r = a.radius, K = 12;
       for (const y of [a.pos.y + 0.02, a.pos.y + a.height]) for (let i = 0; i < K; i++) { const p = (i / K) * 6.2832, q = ((i + 1) / K) * 6.2832; this.line(a.pos.x + Math.cos(p) * r, y, a.pos.z + Math.sin(p) * r, a.pos.x + Math.cos(q) * r, y, a.pos.z + Math.sin(q) * r, 0x50a0ff); }
       for (const [x, z] of [[r, 0], [-r, 0], [0, r], [0, -r]]) this.line(a.pos.x + x, a.pos.y, a.pos.z + z, a.pos.x + x, a.pos.y + a.height, a.pos.z + z, 0x50a0ff); }

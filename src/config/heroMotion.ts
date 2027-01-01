@@ -1,5 +1,5 @@
 /**
- * Which part of which clip in ade_exile_animated.glb plays for each thing Ade does. Times are seconds in the source clip,
+ * Which part of which clip in ade_exile_animated_v2.glb plays for each thing Ade does. Times are seconds in the source clip,
  * read off by looking at every clip frame by frame with /clips.html. Gameplay timing stays in attacks.ts: a segment is
  * stretched so that its strike meets the gameplay strike.
  *
@@ -16,7 +16,10 @@ export interface AttackSegment extends Segment {
   snap?: number;
   /** A short piece of another clip shown first, until this many seconds before the strike. */
   lead?: Segment & { until: number };
+  /** A blow struck with the body instead of a blade: the two joints whose line strikes, and how far past the second the fist or sole reaches. */
+  limb?: { from: string; to: string; past: number };
 }
+const LEFT = { from: 'mixamorigLeftForeArm', to: 'mixamorigLeftHand', past: 0.11 }, RIGHT = { from: 'mixamorigRightForeArm', to: 'mixamorigRightHand', past: 0.11 }, FOOT = { from: 'mixamorigRightLeg', to: 'mixamorigRightFoot', past: 0.12 };
 
 /** Centimetre-true height of the model against the height wanted in the game. */
 export const HERO = { height: 1.85, modelHeight: 1.9, url: 'models/private/ade-exile-v2.glb', /** Version 1, kept as a backup. It has no bow, crouch or fist clips. */ backup: 'models/private/ade-exile.glb' } as const;
@@ -35,6 +38,15 @@ export const ATTACK_CLIPS: Record<string, AttackSegment> = {
   judgment: { clip: 'Sword_Judgment', from: 0.48, hit: 0.97, through: 1.07, to: 1.95 },
   // Dodge_and_Counter was performed bare-handed, so its punch cannot cut. Its weave under the blow opens the counter instead.
   counter: { clip: 'Triple_Combo_Attack', from: 0.6, hit: 0.705, through: 0.82, to: 1.06, aim: 0.22, lead: { clip: 'Dodge_and_Counter', from: 1.72, to: 2.0, until: 0.13 } },
+  // Bare hands. Punch_Combo_5 keeps its feet planted and alternates left and right, so it is the chain. The uppercut is from Punch_Combo_4.
+  punch1: { clip: 'Punch_Combo_5', from: 0.62, hit: 0.79, through: 0.86, to: 1.1, limb: LEFT },
+  punch2: { clip: 'Punch_Combo_5', from: 1.16, hit: 1.35, through: 1.44, to: 1.58, limb: RIGHT },
+  punch3: { clip: 'Punch_Combo_5', from: 1.55, hit: 1.67, through: 1.76, to: 1.87, limb: LEFT },
+  punch4: { clip: 'Punch_Combo_4', from: 1.44, hit: 1.68, through: 1.8, to: 2.36, limb: RIGHT },
+  kick: { clip: 'Spartan_Kick', from: 0.02, hit: 0.47, through: 0.62, to: 1.2, limb: FOOT },
+  kickRun: { clip: 'Spartan_Kick', from: 0.2, hit: 0.47, through: 0.64, to: 1.2, limb: FOOT },
+  punchHard: { clip: 'Punch_Combo_5', from: 1.84, hit: 1.94, through: 2.05, to: 2.6, limb: RIGHT },
+  punchCounter: { clip: 'Punch_Combo_5', from: 1.22, hit: 1.35, through: 1.44, to: 1.6, limb: RIGHT, lead: { clip: 'Dodge_and_Counter', from: 1.7, to: 1.98, until: 0.14 } },
 };
 
 export const STATE_CLIPS = {
@@ -43,7 +55,6 @@ export const STATE_CLIPS = {
   stance: { clip: 'Sword_and_Shield_Alert_Turn_Left', from: 0, to: 0.24 },
   walk: { clip: 'Walking', from: 0, to: 1.0333 },
   run: { clip: 'Running', from: 0, to: 0.6333 },
-  sprint: { clip: 'RunFast', from: 0, to: 0.4667 },
   wounded: { clip: 'Unsteady_Walk', from: 0, to: 2.9667 },
   /** Sword_Parry is a held guard with no strike in it, so it is the guard. The deflection itself is Sword_Parry_Backward. */
   guard: { clip: 'Sword_Parry', from: 0, to: 1.8 },
@@ -68,25 +79,30 @@ export const STATE_CLIPS = {
   kneel: { clip: 'Reaping_Swing', from: 0, to: 0.35 },
   rise: { clip: 'Reaping_Swing', from: 0.35, to: 1.45 },
   shout: { clip: 'Sword_Shout', from: 0.3, to: 3.1 },
+  /** Hands up and loose, the way he stands when he has nothing in them. */
+  fistStance: { clip: 'Punch_Combo', from: 0, to: 0.2 }, fistGuard: { clip: 'Punch_Combo', from: 0, to: 0.16 },
+  crouchIdle: { clip: 'CrouchLookAroundBow', from: 0, to: 4 }, crouchWalk: { clip: 'Cautious_Crouch_Walk_Forward', from: 0, to: 1 }, crouchLeft: { clip: 'Cautious_Crouch_Walk_Left', from: 0, to: 1 },
+  /** The bow. He stands side on, so the arrow in these clips points about a right angle to his left and `aim` turns it forward again. */
+  bowNock: { clip: 'Archery_Shot_1', from: 0.3, to: 1.0, aim: -1.65 }, bowHold: { clip: 'Archery_Shot_2', from: 0, to: 1, aim: -1.65 }, bowLoose: { clip: 'Archery_Shot_3', from: 0.14, to: 0.5, aim: -1.65 }, bowWalk: { clip: 'Walk_Forward_with_Bow_Aimed', from: 0, to: 1, aim: -0.15 },
+  finisherFists: { clip: 'Punch_Combo_4', from: 1.28, to: 2.5 }, takedownFists: { clip: 'Punch_Combo_5', from: 1.16, to: 2.3 }, takedownBlade: { clip: 'Attack', from: 0.55, to: 1.95, aim: -0.62 },
+  pickUp: { clip: 'Male_Bend_Over_Pick_Up', from: 0.5, to: 3.1 },
+  wake: { clip: 'Wake_Up_and_Look_Up', from: 0, to: 3.5 },
   victory: { clip: 'victory', from: 0, to: 8.5 },
   finisher: { clip: 'Attack', from: 0.22, to: 2.3, aim: -0.62 },
   finisherGreat: { clip: 'Sword_Judgment', from: 0.3, to: 2.2 },
 } satisfies Record<string, Segment>;
 /** Where the blade lands in the two finishers. */
-export const FINISHER_HIT = { finisher: 1.08, finisherGreat: 1.0 } as const;
+export const FINISHER_HIT = { finisher: 1.08, finisherGreat: 1.0, finisherFists: 1.72, takedownFists: 1.38, takedownBlade: 1.06 } as const;
 
 /** A frame with the fingers properly closed on the hilt, and how the sword is carried when no enemy is near: direction of the blade in Ade's own space (left, up, ahead), and the most the wrist may turn. */
 export const GRIP: Segment = { clip: 'Right_Hand_Sword_Slash', from: 0.6, to: 0.6 };
 /**
- * The sword arm out of a fight, in Ade's own frame: x to his left, y up, z ahead. `reach` is where the hand hangs from the shoulder,
- * `blade` the way the point looks, `swing` how far the arm still moves with his stride. `wrist` limits the angle between forearm and blade.
+ * The sword arm out of a fight. The clips were performed empty-handed, so the sword is fitted to the arm and never the arm to the sword.
+ * At a walk the hand hangs and the point looks ahead and down: `blade` in Ade's own frame (x to his left, y up, z ahead). At a run the
+ * arm keeps the swing it was performed with, `swing` of it, about `rest` (from the shoulder), and the blade rides in the fist the way a
+ * held thing does: `open` radians from the forearm, upward, leaning `out` from the body, and steadied towards `blade` by the share `steady`. Nothing bends a wrist past `wrist`.
  */
-export const CARRY = {
-  walk: { reach: [-0.2, -1, 0.1], blade: [-0.3, -0.72, 0.62], swing: 0 },
-  run: { reach: [-0.36, -1, -0.12], blade: [-0.55, -0.5, -0.68], swing: 0.16 },
-  sprint: { reach: [-0.4, -0.9, -0.42], blade: [-0.5, -0.3, -0.82], swing: 0.2 },
-  extend: 0.955, wrist: [0.8, 1.75],
-} as const;
+export const CARRY = { walk: { blade: [-0.3, -0.72, 0.62] }, run: { swing: 0.62, rest: [-0.13, -0.4, 0.1], open: 1.2, out: 0.42, blade: [-0.34, 0.42, 0.84], steady: 0.5 }, wrist: [0.8, 1.75] } as const;
 
 /** Seconds to blend into each thing. Defence answers fastest. */
 export const FADES: Record<string, number> = {
@@ -95,7 +111,7 @@ export const FADES: Record<string, number> = {
 
 /** Measured from the clips: ground covered by one full cycle, and when the left foot is furthest forward. */
 export const GAIT = {
-  walk: { stride: 1.79, lead: 0.18 }, run: { stride: 3.5, lead: 0.22 }, sprint: { stride: 7.2, lead: 0.98 }, wounded: { stride: 2.65 },
+  walk: { stride: 1.79, lead: 0.18 }, run: { stride: 3.5, lead: 0.22 }, wounded: { stride: 2.65 }, crouch: { stride: 2.17 },
   /** Cycles per second wanted at each gait. The legs' reach is adjusted to fit the real ground speed, which is what stops skating. */
-  cadence: { walk: 0.95, run: 1.38, sprint: 1.62 },
+  cadence: { walk: 0.97, run: 1.42, crouch: 1 },
 } as const;

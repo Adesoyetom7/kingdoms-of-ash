@@ -19,10 +19,10 @@ for (const [id, c] of Object.entries(clips)) {
   const root = (i) => { let a = 0, b = 0, n = 0; for (let d = -R; d <= R; d++) { const h = hips[Math.max(0, Math.min(N, i + d))], g = Math.exp(-(d * d) / (2 * sigma * sigma)); a += h.x * g; b += h.z * g; n += g; } return [a / n, b / n]; };
   const ca = Math.cos(c.aim ?? 0), sa = Math.sin(c.aim ?? 0), turned = (x, y, z) => [(x * ca + z * sa) * k, y * k, (z * ca - x * sa) * k];
   const i0 = Math.floor(c.from * FPS), i1 = Math.ceil(c.to * FPS), p = [];
-  for (let i = i0; i <= i1; i++) { rig.pose(c.clip, i / FPS); const [rx, rz] = root(i); for (const e of edgeOf(w)) { const v = new Vector3(0, 0, e).applyMatrix4(s.matrixWorld); p.push(...turned(v.x - rx, v.y, v.z - rz).map((n) => Math.round(n * 1000) / 1000)); } }
+  for (let i = i0; i <= i1; i++) { rig.pose(c.clip, i / FPS); const [rx, rz] = root(i); if (c.limb) { const A = rig.at(c.limb.from), B = rig.at(c.limb.to), L = A.distanceTo(B), E = B.clone().sub(A).multiplyScalar(1 + c.limb.past / L).add(A); for (const v of [A, E]) p.push(...turned(v.x - rx, v.y, v.z - rz).map((n) => Math.round(n * 1000) / 1000)); } else for (const e of edgeOf(w)) { const v = new Vector3(0, 0, e).applyMatrix4(s.matrixWorld); p.push(...turned(v.x - rx, v.y, v.z - rz).map((n) => Math.round(n * 1000) / 1000)); } }
   out[id] = { from: i0 / FPS, fps: FPS, p };
-  let far = 0; for (let i = Math.floor(c.hit * FPS); i <= c.through * FPS; i++) far = Math.max(far, p[(i - i0) * 6 + 5]);
-  console.log(id.padEnd(12), c.clip.padEnd(24), `reach ahead ${far.toFixed(2)} m`);
+  let far = 0, side = 0; for (let i = Math.floor(c.hit * FPS); i <= c.through * FPS; i++) if (p[(i - i0) * 6 + 5] > far) { far = p[(i - i0) * 6 + 5]; side = p[(i - i0) * 6 + 3]; }
+  console.log(id.padEnd(12), c.clip.padEnd(24), `reach ahead ${far.toFixed(2)} m, ${side.toFixed(2)} to the left there`);
 }
 writeFileSync(new URL(`../src/config/${file}`, import.meta.url), JSON.stringify(out));
 }

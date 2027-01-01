@@ -22,7 +22,7 @@ describe('player offence', () => {
   });
   it('charging a heavy hits harder than tapping it', async () => {
     const tap = await duel('brute'); tap.run(1.4, { pressed: { heavy: true } });
-    const held = await duel('brute'); held.run(1.9, { pressed: { heavy: true }, heavyHeld: true });
+    const held = await duel('brute'); held.run(2.2, { pressed: { heavy: true }, heavyHeld: true });
     expect(tap.foe.hp).toBeLessThan(tap.foe.maxHp);
     expect(held.foe.hp).toBeLessThan(tap.foe.hp - 5);
   });
@@ -52,13 +52,13 @@ describe('player offence', () => {
 describe('player defence', () => {
   it('takes damage and a hit reaction when it does nothing', async () => {
     const { sim, attack, run } = await duel('soldier'); attack('soldierSlash'); run(0.75);
-    expect(sim.hero.hp).toBe(PLAYER.maxHp - ATTACKS.soldierSlash.damage);
+    expect(sim.hero.hp).toBe(PLAYER.maxHp - ATTACKS.soldierSlash.damage * (1 - PLAYER.armour));
     expect(sim.hero.state.name).toBe('hit');
   });
   it('holding block spends stamina, not health', async () => {
     const { sim, attack, run, saw } = await duel('soldier');
     run(0.5, { pressed: { block: true }, blockHeld: true }); attack('soldierSlash'); run(0.75, { blockHeld: true });
-    expect(saw('blocked')).toBe(1); expect(sim.hero.hp).toBe(PLAYER.maxHp); expect(sim.player.stamina).toBeLessThan(90);
+    expect(saw('blocked')).toBe(1); expect(sim.hero.hp).toBe(PLAYER.maxHp); expect(sim.player.stamina).toBeLessThan(PLAYER.maxStamina - 10);
   });
   it('a timed block parries: posture damage, recoil and a riposte window', async () => {
     const { sim, foe, attack, run, saw } = await duel('soldier');
@@ -75,7 +75,7 @@ describe('player defence', () => {
   it('perilous attacks go through a guard', async () => {
     const { sim, attack, run } = await duel('brute', 2.2);
     run(0.3, { pressed: { block: true }, blockHeld: true }); attack('bruteSlam'); run(1.36, { blockHeld: true });
-    expect(sim.hero.hp).toBe(PLAYER.maxHp - ATTACKS.bruteSlam.damage); expect(sim.hero.state.name).toBe('knockdown');
+    expect(sim.hero.hp).toBe(PLAYER.maxHp - ATTACKS.bruteSlam.damage * (1 - PLAYER.armour)); expect(sim.hero.state.name).toBe('knockdown');
   });
   it('a late dodge avoids a perilous attack and grants focus', async () => {
     const { sim, attack, run, saw } = await duel('brute', 2.2);

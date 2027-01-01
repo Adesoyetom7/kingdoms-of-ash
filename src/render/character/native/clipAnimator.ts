@@ -9,9 +9,11 @@ export interface Playing { act: string; clip: string; time: number; length: numb
 /** One thing being done: `key` names it, and a change of key starts a cross-fade of `fade` seconds. */
 export interface Act { key: string; fade: number; seg?: Segment; time?: number; air?: boolean; armFrom?: Segment }
 /** Clips for standing and moving. A body without a sprint or a limp simply leaves them out. */
-export interface GaitSet { idle: Segment; stance: Segment; guard: Segment; walk: Segment; run: Segment; sprint?: Segment; wounded?: Segment }
+export interface GaitSet { idle: Segment; stance: Segment; guard: Segment; walk: Segment; run: Segment; wounded?: Segment; crouchIdle?: Segment; crouchWalk?: Segment; crouchLeft?: Segment; bowWalk?: Segment }
 /** How it carries itself this frame. */
-export interface Carriage { free: boolean; ready: boolean; guard: boolean; wounded?: boolean; raise?: number }
+export interface Carriage { free: boolean; ready: boolean; guard: boolean; wounded?: boolean; raise?: number; /** Other ways to stand ready and to guard than the set's own. */ stance?: Segment; cover?: Segment;
+  /** Low and quiet. `arms` is where the upper body comes from when he is not carrying the bow these clips were performed with. */ crouch?: boolean; arms?: Segment | null;
+  /** The upper body of a drawn bow at this moment. The legs go on walking under it. */ aim?: Segment & { time: number } }
 
 const Y = new Vector3(0, 1, 0), qa = new Quaternion(), qb = new Quaternion(), qc = new Quaternion(), qd = new Quaternion(), qe = new Quaternion();
 const SPINE = ['mixamorigSpine', 'mixamorigSpine1', 'mixamorigSpine2'], COUNTER = [0.36, 0.34, 0.3];
@@ -29,17 +31,18 @@ export abstract class ClipAnimator {
   stride = 0; strideScale = 1; legTurn = 0; ready = 0; upright = 1; gaitSpeed = 0;
   protected want: Pose; protected tmp: Pose; protected tmp2: Pose; protected up: Pose; protected off: Pose; protected gait: Pose; protected offH = new Float32Array(3);
   protected key = ''; protected t = 1; protected dur = 1; protected phase = 0; protected idleT = 0; protected speed = 0; protected warp = 0; protected back = false; protected guard = 0; protected wound = 0;
+  /** How far down he is crouching and how far the bow is up, 0 to 1. */
+  crouched = 0; aiming = 0; private aimed: (Segment & { time: number }) | null = null; private low: Pose; private bowed: Pose;
   protected spine: number[]; protected upper: boolean[]; protected swordArm: number[];
 
-  /** 0 at a run, 1 at a full sprint. */
-  sprinting = 0; protected goFast = 0; protected floored = /^(dodge0|knockdown|arise|dead|traverse|guardBreak|execute|jump|broken|fall|rise|dormant)/;
+  protected floored = /^(dodge0|knockdown|arise|dead|traverse|guardBreak|execute|jump|broken|fall|rise|dormant)/;
 
   /** Where the feet are in their cycle, 0 when the left is furthest forward. */
   get beat() { return this.phase; }
 
   /** `size` is the body's height as a share of the one the strides were measured on. */
   constructor(protected bank: ClipBank, private set: GaitSet, private size = 1) {
-    const n = bank.joints.length, P = () => new Pose(n); this.shown = P(); this.want = P(); this.tmp = P(); this.tmp2 = P(); this.up = P(); this.off = P(); this.gait = P();
+    const n = bank.joints.length, P = () => new Pose(n); this.shown = P(); this.want = P(); this.tmp = P(); this.tmp2 = P(); this.up = P(); this.off = P(); this.gait = P(); this.low = P(); this.bowed = P();
     this.spine = SPINE.map((s) => bank.index.get(s)!);
     this.upper = bank.joints.map((j) => /Neck|Head|Shoulder|Arm|Hand/.test(j)); this.swordArm = bank.joints.flatMap((j, i) => (/Right(Shoulder|Arm|ForeArm|Hand)/.test(j) ? [i] : []));
     for (let i = 0; i < n; i++) this.off.q[i * 4 + 3] = 1;
@@ -75,6 +78,7 @@ export abstract class ClipAnimator {
     const B = this.bank, out = this.tmp2, v = Math.hypot(a.vx, a.vz), free = W.free, S = this.set;
     this.speed += ((free ? v : v * 0.3) - this.speed) * (1 - Math.exp(-16 * dt)); const sp = this.speed; this.gaitSpeed = sp;
     this.guard += ((W.guard ? 1 : 0) - this.guard) * (1 - Math.exp(-(W.raise ?? 22) * dt)); this.ready += ((W.ready ? 1 : 0) - this.ready) * (1 - Math.exp(-5 * dt));
+    this.crouched += ((W.crouch ? 1 : 0) - this.crouched) * (1 - Math.exp(-9 * dt)); this.aiming += ((W.aim ? 1 : 0) - this.aiming) * (1 - Math.exp(-(W.aim ? 13 : 9) * dt)); if (W.aim) this.aimed = W.aim; else if (this.aiming < 0.01) this.aimed = null;
     this.wound += ((W.wounded ? 1 : 0) - this.wound) * (1 - Math.exp(-3 * dt));
 
     // Which way the legs go compared with where he looks. Past a right angle they step backwards instead of twisting round.
@@ -83,28 +87,42 @@ export abstract class ClipAnimator {
     const hips = clamp(this.warp, -0.85, 0.85); this.legTurn = this.warp - hips;
 
     // Gaits share one cycle, matched foot to foot, so changing speed never breaks step.
-    const run = smoothstep(1.9, 3.9, sp), fast = S.sprint ? smoothstep(4.7, 6.7, sp) * 0.5 : 0, C = GAIT.cadence, w = GAIT.walk;
-    const cad = lerp(lerp(C.walk * Math.sqrt(clamp(sp / 1.7, 0.2, 1.4)), C.run, run), C.sprint, fast * 2); const limp = !!S.wounded && this.wound > 0.5 && run < 0.5, beat = limp ? Math.max(0.2, sp / GAIT.wounded.stride) : cad;
+    const run = smoothstep(2.0, 3.7, sp), C = GAIT.cadence, w = GAIT.walk;
+    const cad = lerp(C.walk * Math.sqrt(clamp(sp / 1.75, 0.2, 2)), C.run * Math.sqrt(clamp(sp / 5, 0.5, 1.2)), run); const limp = !!S.wounded && this.wound > 0.5 && run < 0.5, quiet = S.crouchWalk ? this.crouched : 0, beat = limp ? Math.max(0.2, sp / GAIT.wounded.stride) : lerp(cad, sp / (GAIT.crouch.stride * this.size), quiet);
     this.phase = (this.phase + (this.back ? -1 : 1) * beat * dt + 1) % 1; this.idleT += dt;
-    this.strideScale = limp ? 1 : clamp(sp / cad / lerp(lerp(w.stride, GAIT.run.stride, run), GAIT.sprint.stride, fast) / this.size, 0.35, 1.2) * (1 + 0.24 * fast * 2); this.sprinting = fast * 2 * smoothstep(0.1, 1, sp);
-    const loop = (n: 'walk' | 'run' | 'sprint' | 'wounded', p: Pose) => { const c = S[n]!; return B.sample(c.clip, (this.phase + (n === 'wounded' ? 0 : GAIT[n].lead)) * c.to, p, { loop: true }); };
+    this.strideScale = limp ? 1 : quiet > 0.5 ? 1 : clamp(sp / cad / lerp(w.stride, GAIT.run.stride, run) / this.size, 0.35, 1.2);
+    const loop = (n: 'walk' | 'run' | 'wounded', p: Pose) => { const c = S[n]!; return B.sample(c.clip, (this.phase + (n === 'wounded' ? 0 : GAIT[n].lead)) * c.to, p, { loop: true }); };
     let plant = 3, name = S.idle.clip as string, time = this.idleT % 4;
     // Stillness: an easy stance on the road, a low guard when blades are out, the raised guard when blocking.
     B.sample(S.idle.clip, this.idleT, out, { loop: true });
-    if (this.ready > 0.01) { B.sample(S.stance.clip, 0.12 + 0.1 * Math.sin(this.idleT * 1.7), this.tmp); this.blend(out, this.tmp, this.ready); if (this.ready > 0.5) { name = S.stance.clip; time = 0.12; } }
-    if (this.guard > 0.01) { const G = S.guard, still = G.to - G.from < 0.5; /* a short piece is a held pose */ if (still) B.sample(G.clip, (G.from + G.to) / 2 + (G.to - G.from) * 0.4 * Math.sin(this.idleT * 1.4), this.up); else B.sample(G.clip, this.idleT, this.up, { loop: true }); this.blend(out, this.up, this.guard); if (this.guard > 0.5) { name = S.guard.clip; time = this.idleT % 1.8; } }
+    if (this.ready > 0.01) { const st = W.stance ?? S.stance; B.sample(st.clip, st.from + (st.to - st.from) * (0.5 + 0.42 * Math.sin(this.idleT * 1.7)), this.tmp); this.blend(out, this.tmp, this.ready); if (this.ready > 0.5) { name = S.stance.clip; time = 0.12; } }
+    if (this.guard > 0.01) { const G = W.cover ?? S.guard, still = G.to - G.from < 0.5; /* a short piece is a held pose */ if (still) B.sample(G.clip, (G.from + G.to) / 2 + (G.to - G.from) * 0.4 * Math.sin(this.idleT * 1.4), this.up); else B.sample(G.clip, this.idleT, this.up, { loop: true }); this.blend(out, this.up, this.guard); if (this.guard > 0.5) { name = S.guard.clip; time = this.idleT % 1.8; } }
     const go = smoothstep(0.1, 1.0, sp);
     if (go > 0.001) {
       const g = this.tmp, x = this.gait; let bits = loop(limp ? 'wounded' : 'walk', g);
       if (run > 0.001) { const r = loop('run', x); this.blend(g, x, run); if (run > 0.5) bits = r; }
-      if (fast > 0.001) { loop('sprint', x); this.blend(g, x, fast); }
-      // A sword is carried, not pumped: the arm that holds it swings half as far.
-      if (run > 0.01) { B.sample(S.run.clip, 0.3, this.up); for (const j of this.swordArm) mix(g.q, j * 4, this.up.q[j * 4], this.up.q[j * 4 + 1], this.up.q[j * 4 + 2], this.up.q[j * 4 + 3], 0.75 * run); }
-      name = run > 0.5 ? (fast > 0.25 ? S.sprint!.clip : S.run.clip) : limp ? S.wounded!.clip : S.walk.clip; time = 0;
+      name = run > 0.5 ? S.run.clip : limp ? S.wounded!.clip : S.walk.clip; time = 0;
       // Turn the hips the way he is going and the chest back to where he is looking.
       this.yaw(g, hips);
-      this.goFast = go * run; const hold = Math.max(this.guard, this.ready * 0.8 * (1 - smoothstep(4.4, 5.6, sp))); if (hold > 0.01) this.graft(g, out, hold, false);
+      const hold = Math.max(this.guard, this.ready * 0.8 * (1 - smoothstep(3.0, 4.2, sp))); if (hold > 0.01) this.graft(g, out, hold, false);
       this.blend(out, g, go); if (go > 0.5) plant = bits;
+    }
+    if (quiet > 0.01) {
+      const L = this.low, step = (c: Segment, p: Pose, mirror = false) => B.sample(c.clip, this.phase * B.clips.get(c.clip)!.duration, p, { loop: true, mirror }); let bits = 3; B.sample(S.crouchIdle!.clip, this.idleT, L, { loop: true });
+      // Clips for a crouch stand lower than they walk, so stillness is brought up a little to meet the walk.
+      if (go > 0.001) {
+        const g = this.tmp, off = Math.abs(rel), side = smoothstep(0.7, 1.3, off) * (1 - smoothstep(1.85, 2.45, off)); bits = step(S.crouchWalk!, g); this.yaw(g, hips * (1 - side));
+        if (side > 0.01) { const b = step(S.crouchLeft!, this.gait, rel < 0); this.blend(g, this.gait, side); if (side > 0.5) bits = b; } this.legTurn *= 1 - side * quiet;
+        this.blend(L, g, go);
+      }
+      if (W.arms) { B.sample(W.arms.clip, (W.arms.from + W.arms.to) / 2, this.up, { aim: W.arms.aim }); this.graft(L, this.up, 0.85, false); }
+      this.blend(out, L, quiet); if (quiet > 0.5) { plant = go > 0.5 ? bits : 3; name = go > 0.5 ? S.crouchWalk!.clip : S.crouchIdle!.clip; time = 0; }
+    }
+    if (this.aimed && this.aiming > 0.01) {
+      const A = this.aimed, P = this.bowed; B.sample(A.clip, A.time, P, { aim: A.aim });
+      if (quiet > 0.3) { B.sample(A.clip, A.time, this.up, { aim: A.aim }); P.copy(out); this.graft(P, this.up, 1, false); }
+      else if (go > 0.001 && S.bowWalk) { const g = this.tmp, b = B.sample(S.bowWalk.clip, this.phase * B.clips.get(S.bowWalk.clip)!.duration, g, { loop: true, aim: S.bowWalk.aim }); this.yaw(g, hips); this.graft(g, P, 1, false); this.blend(P, g, go); if (go > 0.5 && this.aiming > 0.5) plant = b; }
+      this.blend(out, P, this.aiming); if (this.aiming > 0.5) { name = A.clip; time = A.time; }
     }
     this.plant = plant; Object.assign(this.playing, { clip: name, time: go > 0.5 ? this.phase : time, length: go > 0.5 ? 1 : B.clips.get(name)!.duration });
   }

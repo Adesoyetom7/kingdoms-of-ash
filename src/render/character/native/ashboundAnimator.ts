@@ -1,3 +1,4 @@
+import { TAKEDOWN } from '../../../config/arsenal';
 import { ASHBOUND, ASHBOUND_ATTACKS, ASHBOUND_CLIPS as C, ASHBOUND_FADES as F } from '../../../config/ashbound';
 import { HERO, type Segment } from '../../../config/heroMotion';
 import { PLAYER } from '../../../config/tuning';
@@ -29,9 +30,10 @@ export class AshboundAnimator extends ClipAnimator {
     switch (s.name) {
       case 'dead':
         if (s.variant === 1) return { key: 'fall', fade: 0.12, seg: C.fall, time: C.fall.to };
+        if (s.variant === 3) return { key: 'taken', fade: 0.12, seg: C.dead, time: Math.min(C.dead.to, C.dead.from + (TAKEDOWN.duration - TAKEDOWN.impactAt + t) * 1.5) };
         return s.variant === 2 ? { key: 'thrown', fade: F.knockdown, seg: C.knockdown, time: over(C.knockdown, 1.3) } : { key: 'dead', fade: F.dead, seg: C.dead, time: Math.min(C.dead.to, C.dead.from + t * 1.25) };
       // Held on his knees until the blade goes in, then he falls.
-      case 'executed': { const at = PLAYER.execution.impactAt; return { key: 'fall', fade: 0.12, seg: C.fall, time: t < at ? C.fall.from : Math.min(C.fall.to, C.fall.from + (t - at) * 1.3) }; }
+      case 'executed': if (s.variant === 2) { const at = TAKEDOWN.impactAt; return t < at ? { key: 'move', fade: F.move } : { key: 'taken', fade: 0.1, seg: C.dead, time: C.dead.from + (t - at) * 1.5 }; } else { const at = PLAYER.execution.impactAt; return { key: 'fall', fade: 0.12, seg: C.fall, time: t < at ? C.fall.from : Math.min(C.fall.to, C.fall.from + (t - at) * 1.3) }; }
       case 'broken': return { key: 'broken', fade: F.broken, seg: C.broken, time: kneel };
       case 'knockdown': return { key: 'knockdown', fade: F.knockdown, seg: C.knockdown, time: over(C.knockdown, s.dur * 0.9) };
       case 'arise': return { key: 'arise', fade: F.arise, seg: C.arise, time: over(C.arise, s.dur) };

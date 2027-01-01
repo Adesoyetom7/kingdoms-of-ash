@@ -1,8 +1,8 @@
 import { CAMERA } from '../config/tuning';
 import { emptyInput, type ActionName, type InputFrame } from '../sim/types';
 
-const KEYS: Record<string, ActionName> = { KeyR: 'heavy', Space: 'dodge', KeyQ: 'lock', Tab: 'lock', KeyE: 'interact', KeyF: 'heal', KeyJ: 'light', KeyK: 'heavy', KeyL: 'block', KeyV: 'jump', KeyG: 'ability' };
-const PAD: [number, ActionName][] = [[5, 'light'], [7, 'heavy'], [4, 'block'], [1, 'dodge'], [11, 'lock'], [0, 'interact'], [2, 'heal'], [3, 'jump'], [12, 'ability']];
+const KEYS: Record<string, ActionName> = { KeyR: 'heavy', Space: 'dodge', KeyQ: 'lock', Tab: 'lock', KeyE: 'interact', KeyF: 'heal', KeyJ: 'light', KeyK: 'heavy', KeyL: 'block', KeyV: 'jump', KeyG: 'ability', KeyC: 'crouch', Digit1: 'arm1', Digit2: 'arm2', Digit3: 'arm3', Digit4: 'arm4' };
+const PAD: [number, ActionName][] = [[5, 'light'], [7, 'heavy'], [4, 'block'], [1, 'dodge'], [11, 'lock'], [0, 'interact'], [2, 'heal'], [3, 'jump'], [12, 'ability'], [13, 'crouch'], [14, 'arm2'], [15, 'arm3']];
 
 /** Turns devices into InputFrames. Rebinding or touch controls would be added here and nowhere else. */
 export class Input {
@@ -20,7 +20,6 @@ export class Input {
   idle = 9;
   private held = new Set<string>();
   private pressed: InputFrame['pressed'] = {};
-  private walk = false;
   private padPrev: boolean[] = [];
   private flick = 0;
   private off: (() => void)[] = [];
@@ -36,7 +35,6 @@ export class Input {
       if (e.code === 'F3' || e.code === 'Backquote') { e.preventDefault(); this.onTool?.('debug'); return; }
       if (e.code === 'KeyT') { this.onTool?.('bench'); return; }
       this.usingPad = false; this.held.add(e.code);
-      if (e.code === 'KeyC') this.walk = !this.walk;
       const a = KEYS[e.code]; if (a) this.pressed[a] = true;
     });
     on('keyup', (e) => { this.held.delete(e.code); });
@@ -83,7 +81,7 @@ export class Input {
     let mx = (h.has('KeyD') ? 1 : 0) - (h.has('KeyA') ? 1 : 0), my = (h.has('KeyW') ? 1 : 0) - (h.has('KeyS') ? 1 : 0);
     const n = Math.hypot(mx, my); if (n > 1) { mx /= n; my /= n; }
     const k = 2.2 * dt; this.look(((h.has('ArrowRight') ? 1 : 0) - (h.has('ArrowLeft') ? 1 : 0)) * k * 0.9, ((h.has('ArrowDown') ? 1 : 0) - (h.has('ArrowUp') ? 1 : 0)) * k * 0.6);
-    f.sprint = h.has('ShiftLeft') || h.has('ShiftRight'); f.blockHeld = h.has('Mouse2') || h.has('KeyL'); f.heavyHeld = h.has('KeyR') || h.has('KeyK'); f.walk = this.walk;
+    f.sprint = h.has('ShiftLeft') || h.has('ShiftRight'); f.blockHeld = h.has('Mouse2') || h.has('KeyL'); f.heavyHeld = h.has('KeyR') || h.has('KeyK');
 
     const pad = navigator.getGamepads?.().find((p) => p && p.connected && p.mapping === 'standard');
     if (pad) {

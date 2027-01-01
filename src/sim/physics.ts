@@ -138,6 +138,9 @@ export class Physics {
   /** Starts above step height, so kerbs and rubble edges do not count as walls. */
   private pillar(r: number) { let p = this.pillars.get(r); if (!p) this.pillars.set(r, (p = new RAPIER.Capsule(0.5 - r * 0.5, r))); return p; }
 
+  /** Metres along a unit direction until the level stops it, or null. */
+  cast(from: Vec3, dir: Vec3, max: number): number | null { this.sync(); return this.world.castRay(new RAPIER.Ray(from, dir), max, true, undefined, HIT_WORLD)?.timeOfImpact ?? null; }
+
   lineOfSight(a: Vec3, b: Vec3): boolean {
     this.sync();
     const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };

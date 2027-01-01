@@ -29,7 +29,7 @@ async function field(soldiers: Place[], ade: Place, walls: [number, number, numb
 
 describe('Ashbound Soldier: figures', () => {
   it('keeps the brief: 60 health, 8 and 14 damage, 50 posture, a little slower than Ade runs', () => {
-    expect([S.hp, S.posture, ATTACKS.soldierSlash.damage, ATTACKS.soldierHeavy.damage]).toEqual([60, 50, 8, 14]); expect(S.chaseSpeed).toBeLessThan(PLAYER.jogSpeed); expect(S.chaseSpeed).toBeGreaterThan(PLAYER.jogSpeed * 0.75);
+    expect([S.hp, S.posture, ATTACKS.soldierSlash.damage, ATTACKS.soldierHeavy.damage]).toEqual([100, 64, 9, 17]); expect(S.chaseSpeed).toBeLessThan(PLAYER.runSpeed); expect(S.chaseSpeed).toBeGreaterThan(PLAYER.runSpeed * 0.7);
   });
   it('strikes when the clip strikes, with the real blade, and gives at least 0.4 s of warning', () => {
     for (const id of IDS) { const a = ATTACKS[id], c = ASHBOUND_ATTACKS[id]; expect(hasBlade(id), id).toBe(true); expect(attackClipTime(id, a, a.windup), id).toBeCloseTo(c.hit, 5); expect(attackClipTime(id, a, a.windup + a.active), id).toBeCloseTo(c.through, 5); expect(a.windup, id).toBeGreaterThanOrEqual(0.4); expect(a.recovery === 0.16 || a.recovery >= 0.8, id).toBe(true); }
@@ -61,10 +61,10 @@ describe('Ashbound Soldier: blade', () => {
 describe('Ashbound Soldier: shield', () => {
   const guarding = async () => { const d = await duel('soldier', 1.5), b = d.foe.brain!; b.mode = 'guarding'; b.shieldT = 1.2; return d; };
   it('stops a light cut and costs him posture', async () => {
-    const d = await guarding(); d.run(0.4, { pressed: { light: true } }); expect(d.events.some((e) => e.type === 'blocked' && e.shield)).toBe(true); expect(d.foe.hp).toBe(60); expect(d.foe.posture).toBeGreaterThan(0);
+    const d = await guarding(); d.run(0.4, { pressed: { light: true } }); expect(d.events.some((e) => e.type === 'blocked' && e.shield)).toBe(true); expect(d.foe.hp).toBe(S.hp); expect(d.foe.posture).toBeGreaterThan(0);
   });
   it('is beaten open by a heavy blow', async () => { const d = await guarding(); d.run(0.8, { pressed: { heavy: true } }); expect(d.saw('guardBreak') + d.saw('postureBreak')).toBeGreaterThan(0); expect(['recoil', 'broken']).toContain(d.foe.state.name); });
-  it('does not cover his back', async () => { const d = await guarding(); d.foe.yaw = d.foe.prevYaw = Math.PI; d.run(0.35, { pressed: { light: true } }); expect(d.foe.hp).toBeLessThan(60); });
+  it('does not cover his back', async () => { const d = await guarding(); d.foe.yaw = d.foe.prevYaw = Math.PI; d.run(0.35, { pressed: { light: true } }); expect(d.foe.hp).toBeLessThan(S.hp); });
   it('is only raised now and then, never twice within its rest', async () => {
     const f = await field([[0, -1.7]], [0, 0]); f.foe.maxHp = f.foe.hp = 1e6; f.foe.maxPosture = 1e6; const ups: number[] = []; let was = false; let swings = 0;
     for (let i = 0; i < 40; i++) f.run(0.5, { pressed: { light: true } }, () => { f.sim.player.stamina = 100; const up = f.foe.brain!.mode === 'guarding' || (was && f.foe.state.name === 'block'); if (up && !was) ups.push(f.sim.time); was = up; });
@@ -74,7 +74,7 @@ describe('Ashbound Soldier: shield', () => {
 
 describe('Ashbound Soldier: body', () => {
   it('breaks at full posture and can be finished on his knees', async () => {
-    const d = await duel('soldier', 1.5); d.foe.posture = 49; d.run(0.4, { pressed: { light: true } }); expect(d.foe.state.name).toBe('broken'); expect(d.foe.brain!.mode).toBe('staggered'); d.run(0.4); d.run(3, { pressed: { interact: true } }); d.run(0.1); expect(['executed', 'dead', 'broken']).toContain(d.foe.state.name);
+    const d = await duel('soldier', 1.5); d.foe.posture = S.posture - 1; d.run(0.4, { pressed: { light: true } }); expect(d.foe.state.name).toBe('broken'); expect(d.foe.brain!.mode).toBe('staggered'); d.run(0.4); d.run(3, { pressed: { interact: true } }); d.run(0.1); expect(['executed', 'dead', 'broken']).toContain(d.foe.state.name);
   });
   it('is thrown down by a leaping judgment, rises, and fights on', async () => {
     const d = await duel('soldier', 1.6); d.foe.maxHp = d.foe.hp = 500; d.foe.maxPosture = 500; const a = ATTACKS.judgment; setState(d.sim.hero, 'attack', a.windup + a.active + a.recovery, { attack: a, charge: 0, otherId: d.foe.id }); const seen = new Set<string>();

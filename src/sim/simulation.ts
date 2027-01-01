@@ -1,9 +1,11 @@
+import { ARSENAL, TAKEDOWN, type Arm } from '../config/arsenal';
 import { ENEMIES } from '../config/enemies';
 import { ENEMY_AI, GROUP, PLAYER, SIM, TIME } from '../config/tuning';
 import { levelColliders } from '../level/colliders';
 import { buildTerrainMesh, terrainHeight } from '../level/terrain';
 import type { Cutscene, LevelDef, Spawn, Vec3 } from '../level/types';
 import { Abilities } from './abilities';
+import { Archery } from './archery';
 import { alive, canExecute, isElite, push, resolveAttacks } from './combat';
 import { createBrain, engaged, setMode, updateEnemy } from './enemy';
 import { Nav } from './nav';
@@ -26,6 +28,9 @@ export class Simulation {
   /** The only thing that may change the speed of time. */
   readonly clock = new TimeDilation();
   readonly abilities = new Abilities(this);
+  readonly archery = new Archery(this);
+  /** What the reticle rests on while a bow is drawn. */
+  aimPoint: Vec3 | null = null;
   /** Runs after each step. The training ground uses it; the story does not. */
   afterStep?: (dt: number) => void;
   progress: Progress;
@@ -70,6 +75,7 @@ export class Simulation {
       radius: PLAYER.radius, height: PLAYER.height, maxHp: PLAYER.maxHp, maxPosture: 1,
     });
     for (const s of level.spawns) this.spawn(s);
+    for (const a of level.loadout ?? []) this.player.give(a); this.player.swap = 0;
     this.player.safe = { ...this.hero.pos, yaw: c.yaw };
   }
 
@@ -93,7 +99,7 @@ export class Simulation {
   removeEnemy(e: Actor) { this.releaseToken(e); this.physics.removeActor(e); this.actors.splice(this.actors.indexOf(e), 1); if (this.player.lockId === e.id) this.player.lockId = null; if (this.player.aimId === e.id) this.player.aimId = null; }
   spawn(s: Spawn) {
     const d = ENEMIES[s.kind];
-    const e = this.addActor({ id: 0, faction: 'enemy', kind: d.kind, name: d.name, pos: this.ground(s.x, s.z), yaw: s.yaw, radius: d.radius, height: d.height, maxHp: d.hp, maxPosture: d.posture });
+    const e = this.addActor({ id: 0, faction: 'enemy', kind: d.kind, name: d.name, pos: this.ground(s.x, s.z), yaw: s.yaw, radius: d.radius, height: d.height, maxHp: s.hp ?? d.hp, maxPosture: d.posture });
     e.brain = createBrain(d, s);
     if (s.behaviour === 'kneel') setState(e, 'dormant');
     return e;
@@ -140,7 +146,7 @@ export class Simulation {
     this.shareTokens(dt);
     for (const a of this.actors) if (a.brain && !(this.cutscene && a.state.name === 'move')) updateEnemy(this, a, dt * this.clock.world);
     this.moveActors(dt);
-    resolveAttacks(this, dt);
+    resolveAttacks(this, dt); this.archery.update(dt * this.clock.world);
     this.abilities.update(dt);
     this.inCombat = this.actors.some((a) => engaged(a) && alive(a) && dist2D(a.pos, this.hero.pos) < 18);
     this.progress.update(dt);
@@ -186,7 +192,7 @@ export class Simulation {
     if (h.pos.y < safe.y - PLAYER.fall.depth && h.state.name !== 'dead') {
       h.pos = { x: safe.x, y: safe.y + 0.05, z: safe.z }; h.yaw = safe.yaw; h.prev = { ...h.pos };
       h.vx = h.vz = h.vy = h.kx = h.kz = 0;
-      h.hp = Math.max(1, h.hp - PLAYER.fall.damage);
+      h.hp = Math.max(1, h.hp - PLAYER.fall.damage); this.player.crouching = false; this.player.invuln = 2;
       this.physics.place(h);
       setState(h, 'knockdown', PLAYER.hurt.knockdown, { t: 0.5 });
       this.emit({ type: 'fell' });
@@ -199,6 +205,8 @@ export class Simulation {
     this.tokenCooldown -= dt; this.sinceAttack += dt;
     const h = this.hero, foes = this.actors.filter((a) => engaged(a) && alive(a)).sort((a, b) => dist2D(a.pos, h.pos) - dist2D(b.pos, h.pos));
     foes.forEach((a, i) => { a.brain!.rank = i; });
+    // Drinking in front of them is a mistake they make him pay for.
+    if (h.state.name === 'heal' && !h.state.fired) for (const a of foes) a.brain!.cooldown -= dt * 1.5;
     let held = 0, next: Actor | null = null, best = Infinity;
     for (const a of foes) {
       const b = a.brain!;
@@ -236,6 +244,21 @@ export class Simulation {
     this.alert(e, true);
   }
 
+  looseArrow(p: Actor, charge: number) { this.archery.loose(p, this.aimPoint, charge); }
+  give(arm: Arm) { this.player.give(arm); this.emit({ type: 'armed', arm }); }
+  /** Seconds in which nobody starts a new attack, so that one mistake is never followed by a blow he could not have met. */
+  mercy(t: number) { this.tokenCooldown = Math.max(this.tokenCooldown, t); this.sinceAttack = Math.min(this.sinceAttack, GROUP.stagger - t); for (const a of this.actors) if (a.brain?.hasToken && a.state.name === 'move') { a.brain.hasToken = false; a.brain.nextAttack = null; } }
+
+  /** An ordinary guard who has noticed nothing, with Ade close behind. */
+  takedownTarget(): Actor | null {
+    const h = this.hero; if (!['move', 'aim'].includes(h.state.name) || !h.grounded) return null;
+    return this.actors.find((e) => e.brain && e.state.name === 'move' && !e.brain.def.phases && !e.brain.def.armored && !engaged(e) && e.brain.mode !== 'alerted' && dist2D(e.pos, h.pos) < TAKEDOWN.range && Math.abs(e.pos.y - h.pos.y) < TAKEDOWN.height
+      && Math.abs(wrap(yawTo(e.pos, h.pos) - e.yaw)) > TAKEDOWN.behind && Math.abs(wrap(yawTo(h.pos, e.pos) - h.yaw)) < 1.3 && this.physics.lineOfSight({ x: h.pos.x, y: h.pos.y + 1.1, z: h.pos.z }, { x: e.pos.x, y: e.pos.y + 1.1, z: e.pos.z })) ?? null;
+  }
+  takedownImpact(p: Actor, t: Actor) {
+    t.hp = 0; this.clock.freeze(0.07); this.emit({ type: 'takedownImpact', attacker: p.id, target: t.id, at: { x: t.pos.x, y: t.pos.y + t.height * 0.72, z: t.pos.z }, blade: ARSENAL[this.player.weapon].blade });
+  }
+
   executable(): Actor | null { return this.actors.find((e) => e.faction === 'enemy' && canExecute(this.hero, e)) ?? null; }
 
   executeImpact(p: Actor, t: Actor) {
@@ -247,11 +270,11 @@ export class Simulation {
     this.emit({ type: 'executeImpact', attacker: p.id, target: t.id, at: { x: t.pos.x, y: t.pos.y + t.height * 0.55, z: t.pos.z }, final });
   }
 
-  /** `variant` tells the picture how it fell: 0 where it stood, 1 finished on its knees, 2 thrown down by a heavy blow. */
+  /** `variant` tells the picture how it fell: 0 where it stood, 1 finished on its knees, 2 thrown down by a heavy blow, 3 taken from behind. */
   killEnemy(e: Actor, by: Actor, executed = false, heavy = false) {
-    this.releaseToken(e);
+    const quiet = e.state.name === 'executed' && e.state.variant === 2; this.releaseToken(e);
     e.hp = 0;
-    setState(e, 'dead', Infinity, { variant: executed ? 1 : heavy ? 2 : 0 });
+    setState(e, 'dead', Infinity, { variant: quiet ? 3 : executed ? 1 : heavy ? 2 : 0 });
     if (heavy) e.yaw = yawTo(e.pos, by.pos);
     if (!executed) { push(e, by, heavy ? 3.4 : 2); this.clock.play('kill'); }
     this.emit({ type: 'death', actor: e.id, at: { ...e.pos } });
@@ -296,7 +319,7 @@ export class Simulation {
     h.vx = h.vz = h.vy = h.kx = h.kz = 0; h.hp = h.maxHp;
     setState(h, 'move');
     this.physics.place(h);
-    this.player = new PlayerControl();
+    this.player = new PlayerControl().inherit(this.player); this.archery.clear();
     this.clock.reset(); this.abilities.reset();
     this.player.safe = { ...h.pos, yaw: h.yaw };
     for (const e of [...this.actors]) {

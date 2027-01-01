@@ -12,39 +12,48 @@ export const SIM = {
 export const PLAYER = {
   radius: 0.34,
   height: 1.85,
-  maxHp: 120,
-  maxStamina: 100,
-  staminaRegen: 36,
+  maxHp: 250,
+  /** Share of every blow that his armour takes. */
+  armour: 0.2,
+  maxStamina: 150,
+  staminaRegen: 46,
   staminaRegenBlocking: 11,
   staminaRegenDelay: 0.7,
 
-  walkSpeed: 1.7,
-  jogSpeed: 4.3,
-  sprintSpeed: 6.7,
-  lockedSpeed: 3.3,
-  blockSpeed: 1.7,
-  /** Ade takes about 0.2 s to reach a jog and a little less to stop: heavy, never sluggish. */
-  accel: 21,
-  decel: 27,
-  sprintAccel: 13,
-  turnRate: 13,
-  sprintTurnRate: 6.5,
-  sprintStaminaPerSec: 9,
+  /**
+   * Walking is how Ade moves. Holding Shift makes him run, and a raised guard, a drawn bow or a crouch slow him down.
+   * `combatSpeed` is the quick, squared-up step he takes on his own whenever a foe is close. Each speed is one the clip was
+   * performed at or near, which is what keeps the feet on the ground.
+   */
+  walkSpeed: 1.75,
+  runSpeed: 5.0,
+  combatSpeed: 2.7,
+  blockSpeed: 1.6,
+  crouchSpeed: 1.6,
+  aimSpeed: 1.35,
+  /** Metres a second gained and lost each second: walking, running, and in a fight, where the feet must answer at once. */
+  accel: { walk: 9, run: 11, combat: 26 },
+  decel: { walk: 12, run: 13, combat: 30 },
+  turnRate: { walk: 8, run: 6.5, combat: 13 },
+  /** Running is free on the road. In a fight it costs this much a second. */
+  runStaminaPerSec: 9,
+  /** A foe this near is faced while he moves without running. */
+  faceWithin: 5,
 
   /** How long a press is remembered while Ade is committed to something else. */
-  inputBuffer: 0.24,
+  inputBuffer: 0.3,
 
   dodge: {
     /** Forward roll, quick sidestep, and backward sway. `cancelAt` is when the next action may begin. */
-    roll: { duration: 0.76, distance: 4.3, cancelAt: 0.54, invulnTo: 0.44 },
-    step: { duration: 0.5, distance: 2.7, cancelAt: 0.34, invulnTo: 0.34 },
-    back: { duration: 0.52, distance: 2.5, cancelAt: 0.36, invulnTo: 0.34 },
+    roll: { duration: 0.72, distance: 4.2, cancelAt: 0.48, invulnTo: 0.44 },
+    step: { duration: 0.48, distance: 2.7, cancelAt: 0.3, invulnTo: 0.34 },
+    back: { duration: 0.5, distance: 2.5, cancelAt: 0.32, invulnTo: 0.34 },
     invulnFrom: 0.03,
     /** A strike that lands on the invulnerable frames this early counts as a perfect dodge. */
     perfectWindow: 0.26,
     /** After a perfect dodge the counterattack may begin this early. */
     perfectCancelAt: 0.24,
-    stamina: 20,
+    stamina: 22,
   },
   parry: {
     window: 0.19,
@@ -67,11 +76,13 @@ export const PLAYER = {
     damage: 1.3,
     posture: 1.7,
   },
-  heal: { charges: 3, amount: 55, duration: 1.15, applyAt: 0.72, moveSpeed: 1.1 },
-  execution: { range: 2.7, duration: 2.15, impactAt: 0.86, spacing: 1.2, healAmount: 14 },
+  /** While the ancestors' fire is in Oathkeeper. */
+  awakening: { damage: 1.4, posture: 1.6 },
+  heal: { charges: 3, amount: 75, duration: 1.15, applyAt: 0.72, moveSpeed: 1.1 },
+  execution: { range: 2.7, duration: 2.15, impactAt: 0.86, spacing: 1.2, healAmount: 25 },
   fall: { depth: 5.5, damage: 18 },
   /** `arise` is the climb back to the feet. A dodge can cut it short. */
-  hurt: { light: 0.42, heavy: 0.72, knockdown: 1.2, arise: 0.95, ariseCancelAt: 0.3, guardBreak: 1.25, invulnAfter: 0.35 },
+  hurt: { light: 0.42, heavy: 0.72, knockdown: 1.2, arise: 0.95, ariseCancelAt: 0.3, guardBreak: 1.25, invulnAfter: 0.55, /** Seconds after being thrown or badly struck in which no one starts a new attack. */ mercy: { heavy: 0.9, down: 2.6 } },
   jump: { speed: 6.3, stamina: 8, airControl: 7, landing: 0.2 },
   /** Marked climbs and leaps, and how a jump treats a wall. `clears`: the highest thing a jump may pass over. `tooClose`: with a wall this near there is no jump. `steep`: ground tilted more than this (cosine) cannot be stood on. */
   traverse: { leap: 0.95, climb: 1.55, drop: 0.75, walk: 2.6, turn: 11, align: 0.8, facing: 1.1, clears: 0.75, tooClose: 0.55, steep: 0.6, slide: 3.6 },
@@ -103,6 +114,17 @@ export const AIM = {
 
 export const LOCK_ON = { range: 16, breakRange: 21, halfAngle: 1.1, autoSwitchRange: 10 } as const;
 
+/** What gives Ade away. Hearing is a share of the enemy's own `hearing`; sight is a share of its `sight` and of how fast it becomes sure. */
+export const STEALTH = {
+  noise: { run: 2.1, walk: 1, crouch: 0.3, still: 0.3, fight: 2.4 },
+  /** Crouched: seen from less far away and made out more slowly. */
+  crouch: { sight: 0.68, notice: 0.5 }, walk: { notice: 0.8 },
+  /** Crouched in cover he cannot be seen at all from further than this. */
+  cover: 2.4,
+  /** A sound alone makes them wonder and turn. Only eyes make them sure. */
+  heard: 0.62,
+} as const;
+
 export const ENEMY_AI = {
   /** Suspicion runs from 0 to 1. Past `suspicious` it stops and looks; at 1 it is certain. */
   suspicious: 0.3, forget: 0.3,
@@ -121,7 +143,7 @@ export const GROUP = {
   /** Attack tokens by number of enemies in the fight (0, 1, 2, ...). Only a holder may attack. */
   tokens: [0, 1, 1, 1, 2, 2],
   /** Rest after an attacker finishes, and the least time between two attacks starting when two tokens are out. */
-  rest: 0.35, stagger: 1.0,
+  rest: 0.4, stagger: 1.05,
   /** A holder that cannot reach Ade within this many seconds gives the token up. */
   patience: 3.5,
   /** Enemies nearer than this steer apart. Beyond the first `inner`, those waiting stand `outer` metres further back. */
@@ -151,7 +173,7 @@ export const TIME = {
 
 export const CAMERA = {
   fov: 52,
-  sprintFov: 58,
+  sprintFov: 56,
   distance: 3.15,
   lockDistance: 3.9,
   height: 1.52,

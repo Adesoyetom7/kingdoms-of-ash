@@ -1,6 +1,6 @@
 import { ATTACKS } from '../config/attacks';
 import type { AttackChoice, EnemyDef } from '../config/enemies';
-import { ENEMY_AI, GROUP, NAV } from '../config/tuning';
+import { ENEMY_AI, GROUP, NAV, STEALTH } from '../config/tuning';
 import type { Spawn, Vec3 } from '../level/types';
 import { alive, isElite } from './combat';
 import { clamp, dist2D, lerp, turnTo, wrap, yawTo } from './math';
@@ -58,7 +58,7 @@ export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
     case 'attack': return updateAttack(sim, e, dt);
     case 'dormant':
       stop();
-      if (b.def.kind !== 'guardian' && dist2D(e.pos, hero.pos) < 6.5 && inView(sim, e)) sim.wake(e);
+      if (b.def.kind !== 'guardian' && dist2D(e.pos, hero.pos) < (sim.player.crouching ? 2.5 : 6.5) && inView(sim, e)) sim.wake(e);
       return;
     case 'rise':
       stop();
@@ -120,23 +120,39 @@ export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
 }
 
 const eyes = (a: Actor): Vec3 => ({ x: a.pos.x, y: a.pos.y + a.height * 0.88, z: a.pos.z });
-/** Nothing solid between them. Checks the head and the chest, so a low wall hides only someone who is really behind it. */
-const inView = (sim: Simulation, e: Actor) => { const from = eyes(e), h = sim.hero.pos; return sim.physics.lineOfSight(from, { x: h.x, y: h.y + 1.6, z: h.z }) || sim.physics.lineOfSight(from, { x: h.x, y: h.y + 1.0, z: h.z }); };
+/** Nothing solid between them. Checks the head and the chest, so a low wall hides only someone who is really behind it, or crouched behind it. */
+const inView = (sim: Simulation, e: Actor) => { const from = eyes(e), h = sim.hero.pos, low = sim.player.crouching; return sim.physics.lineOfSight(from, { x: h.x, y: h.y + (low ? 1.05 : 1.6), z: h.z }) || sim.physics.lineOfSight(from, { x: h.x, y: h.y + (low ? 0.6 : 1.0), z: h.z }); };
+
+/** How loud Ade is, as a share of an enemy's hearing. */
+export function loudness(sim: Simulation) {
+  const h = sim.hero, N = STEALTH.noise, v = Math.hypot(h.vx, h.vz); if (h.state.name === 'takedown') return N.crouch;
+  if (['attack', 'dodge', 'jump', 'execute', 'block', 'deflect'].includes(h.state.name)) return N.fight;
+  return sim.player.sprinting ? N.run : v < 0.3 ? N.still : sim.player.crouching ? N.crouch : N.walk;
+}
+/** Crouched among shrubs or in deep shadow, where the level says so. */
+export const inCover = (sim: Simulation) => { const p = sim.hero.pos; return sim.player.crouching && (sim.level.cover ?? []).some((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r); };
+/** A sound somewhere. Whoever hears it goes to look, unless it is already fighting. */
+export function hear(sim: Simulation, at: Vec3, radius: number) {
+  for (const e of sim.actors) { const b = e.brain; if (!b || !alive(e) || engaged(e) || e.state.name !== 'move' || b.held || b.mode === 'alerted' || dist2D(e.pos, at) > radius || Math.abs(e.pos.y - at.y) > 5) continue; b.seen = { ...at }; b.awareness = Math.max(b.awareness, STEALTH.heard); b.seesT = 0.1; if (b.mode !== 'suspicious') notice(sim, e); else b.modeT = 0; }
+}
 
 /** Eyes and ears. Everything here is stopped by walls: an enemy only ever learns where Ade is by a clear line to Ade, or from an ally. */
 function look(sim: Simulation, e: Actor, dt: number) {
-  const b = e.brain!, h = sim.hero, d = b.def, dist = dist2D(e.pos, h.pos), near = dist < d.hearing * (sim.player.sprinting ? 2 : 1);
+  const b = e.brain!, h = sim.hero, d = b.def, dist = dist2D(e.pos, h.pos), low = sim.player.crouching, near = dist < d.hearing * loudness(sim), fights = engaged(e);
   b.seesT -= dt;
   if (b.seesT <= 0) {
-    b.seesT = 0.1; const fights = engaged(e);
-    const could = h.state.name !== 'dead' && Math.abs(e.pos.y - h.pos.y) < 4 && dist < (fights ? d.leash : Math.max(d.sight, near ? 99 : 0)) && (fights || near || (dist < d.sight && Math.abs(wrap(yawTo(e.pos, h.pos) - e.yaw)) < d.sightHalfAngle));
-    b.sees = could && inView(sim, e);
+    b.seesT = 0.1; const sight = d.sight * (low ? STEALTH.crouch.sight : 1), cone = dist < sight && Math.abs(wrap(yawTo(e.pos, h.pos) - e.yaw)) < d.sightHalfAngle && !(dist > STEALTH.cover && inCover(sim));
+    const could = h.state.name !== 'dead' && Math.abs(e.pos.y - h.pos.y) < 4 && dist < (fights ? d.leash : Math.max(sight, near ? 99 : 0)) && (fights || near || cone);
+    const clear = could && inView(sim, e); b.sees = clear && (fights || cone); b.hears = clear && near;
   }
   if (b.sees) {
     b.unseen = 0; b.seen = { ...h.pos };
-    // Certainty comes fast up close and slowly at the edge of sight, slower still for someone walking softly.
-    const far = clamp(dist / d.sight, 0, 1), speed = Math.hypot(h.vx, h.vz), soft = speed < 2 && !near ? 0.6 : 1;
+    // Certainty comes fast up close and slowly at the edge of sight, slower still for someone moving softly.
+    const far = clamp(dist / d.sight, 0, 1), soft = low ? STEALTH.crouch.notice : sim.player.sprinting ? 1 : STEALTH.walk.notice;
     b.awareness = Math.min(1, b.awareness + (dt * soft) / ((d.notice ?? 0.35) * (0.3 + 0.7 * far)));
+  } else if (b.hears && !fights) {
+    // Heard, not seen: it wonders, turns towards the sound, and only then can it be sure.
+    b.seen = { ...h.pos }; if (b.awareness < STEALTH.heard) b.awareness = Math.min(STEALTH.heard, b.awareness + dt * 1.6);
   } else { b.unseen += dt; b.awareness = Math.max(0, b.awareness - ENEMY_AI.forget * dt); }
 }
 

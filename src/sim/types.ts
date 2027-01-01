@@ -1,3 +1,4 @@
+import type { Arm } from '../config/arsenal';
 import type { AttackDef } from '../config/attacks';
 import type { AbilityId } from '../config/abilities';
 import type { EnemyDef } from '../config/enemies';
@@ -5,7 +6,7 @@ import type { Interactable, Spawn, TraversalLink, Vec3 } from '../level/types';
 
 export type StateName =
   | 'move' | 'attack' | 'dodge' | 'block' | 'deflect' | 'heal' | 'interact' | 'traverse'
-  | 'hit' | 'knockdown' | 'arise' | 'jump' | 'ability' | 'guardBreak' | 'recoil' | 'broken' | 'execute' | 'executed'
+  | 'aim' | 'takedown' | 'hit' | 'knockdown' | 'arise' | 'jump' | 'ability' | 'guardBreak' | 'recoil' | 'broken' | 'execute' | 'executed'
   | 'dormant' | 'rise' | 'phaseShift' | 'dead';
 
 export interface ActorState {
@@ -73,7 +74,7 @@ export interface EnemyBrain {
   stuck: number;
   /** 0 unaware to 1 certain. Seconds since it last had a clear view of Ade, and where that was. */
   awareness: number; unseen: number; seen: Vec3 | null;
-  sees: boolean; seesT: number;
+  sees: boolean; seesT: number; /** Hears him, which is not the same as knowing where he is. */ hears?: boolean;
   /** Shield: seconds until it may go up again, seconds it stays up, blows stopped so far, and the last swing it made up its mind about. */
   shieldRest: number; shieldT: number; blocks: number; answered?: ActorState;
   /** Where it was at the last check for being stuck. */
@@ -91,15 +92,17 @@ export interface EnemyBrain {
 /** What a controller (human, bot, replay) asks for this step. Directions are already in world space. */
 export interface InputFrame {
   moveX: number; moveZ: number;
-  sprint: boolean; walk: boolean;
+  sprint: boolean;
   blockHeld: boolean; heavyHeld: boolean;
   /** Camera heading, used for lock-on selection. */
   lookYaw: number;
+  /** The point in the world under the reticle, while a bow is drawn. */
+  aim?: Vec3;
   pressed: Partial<Record<ActionName, boolean>>;
 }
-export type ActionName = 'light' | 'heavy' | 'block' | 'dodge' | 'lock' | 'interact' | 'heal' | 'lockNext' | 'lockPrev' | 'jump' | 'ability';
+export type ActionName = 'light' | 'heavy' | 'block' | 'dodge' | 'lock' | 'interact' | 'heal' | 'lockNext' | 'lockPrev' | 'jump' | 'ability' | 'crouch' | 'arm1' | 'arm2' | 'arm3' | 'arm4';
 
-export const emptyInput = (): InputFrame => ({ moveX: 0, moveZ: 0, sprint: false, walk: false, blockHeld: false, heavyHeld: false, lookYaw: Math.PI, pressed: {} });
+export const emptyInput = (): InputFrame => ({ moveX: 0, moveZ: 0, sprint: false, blockHeld: false, heavyHeld: false, lookYaw: Math.PI, pressed: {} });
 
 /** One-way messages to presentation. The simulation never reads anything back. */
 export type SimEvent =
@@ -108,6 +111,13 @@ export type SimEvent =
   | { type: 'hit'; attacker: number; target: number; at: Vec3; dirX: number; dirZ: number; damage: number; heavy: boolean; attack: string; /** Which way the blade was travelling, when known. */ cut?: Vec3 }
   | { type: 'blocked'; attacker: number; target: number; at: Vec3; /** Stopped by a shield rather than a blade. */ shield?: boolean }
   | { type: 'parried'; attacker: number; target: number; at: Vec3 }
+  | { type: 'crouch'; on: boolean }
+  | { type: 'draw'; actor: number } | { type: 'dry' }
+  | { type: 'loose'; actor: number; at: Vec3 }
+  | { type: 'arrowStuck'; at: Vec3 } | { type: 'arrowTaken'; n: number }
+  | { type: 'takedown'; attacker: number; target: number }
+  | { type: 'takedownImpact'; attacker: number; target: number; at: Vec3; blade: boolean }
+  | { type: 'armed'; arm: Arm }
   | { type: 'guardBreak'; actor: number }
   | { type: 'jump'; actor: number } | { type: 'land'; actor: number; hard: boolean }
   | { type: 'ability'; id: AbilityId; phase: 'start' | 'peak' | 'end' }

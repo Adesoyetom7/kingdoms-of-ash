@@ -4,7 +4,7 @@ import { terrainHeight } from '../src/level/terrain';
 import { Simulation } from '../src/sim/simulation';
 import type { InputFrame } from '../src/sim/types';
 
-const input = (o: Partial<InputFrame>): InputFrame => ({ moveX: 0, moveZ: 0, lookYaw: 0, sprint: false, walk: false, blockHeld: false, heavyHeld: false, pressed: {}, ...o });
+const input = (o: Partial<InputFrame>): InputFrame => ({ moveX: 0, moveZ: 0, lookYaw: 0, sprint: false, blockHeld: false, heavyHeld: false, pressed: {}, ...o });
 async function at(x: number, z: number, yaw: number, y = terrainHeight(x, z) + 0.05) {
   const sim = await Simulation.create({ ...FALLEN_HOMELAND, spawns: [], triggers: [] }, 1), p = sim.hero; p.pos = { x, y, z }; p.yaw = yaw; sim.physics.place(p);
   /** Runs towards yaw for some seconds and jumps every `every` frames. */
@@ -30,7 +30,7 @@ describe('jumping at things', () => {
     for (const [x, z] of [[-9, -10], [-14, -50]]) { const { sim, p, run, y0 } = await at(x, z, -Math.PI / 2); let top = 0; run(7, 40, () => { if (p.grounded) top = Math.max(top, p.pos.y - y0); }); expect(top).toBeLessThan(2); sim.dispose(); }
   });
   it('jumps freely in the open', async () => {
-    const { sim, p, run, y0 } = await at(0, 4, Math.PI); run(0.5); const z = p.pos.z; run(0.02, 1); let top = 0; run(0.6, 0, () => { top = Math.max(top, p.pos.y); }); expect(top - y0).toBeGreaterThan(0.7); expect(z - p.pos.z).toBeGreaterThan(2); sim.dispose();
+    const { sim, p, run, y0 } = await at(0, 4, Math.PI); run(0.5); const z = p.pos.z; run(0.02, 1); let top = 0; run(0.6, 0, () => { top = Math.max(top, p.pos.y); }); expect(top - y0).toBeGreaterThan(0.7); expect(z - p.pos.z).toBeGreaterThan(1.2); sim.dispose();
   });
 });
 

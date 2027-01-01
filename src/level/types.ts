@@ -1,3 +1,4 @@
+import type { Arm } from '../config/arsenal';
 import type { EnemyKind } from '../config/enemies';
 import type { AssetId } from '../config/environment';
 
@@ -42,14 +43,22 @@ export interface Spawn {
   x: number; z: number; yaw: number;
   behaviour: 'idle' | 'patrol' | 'kneel';
   patrol?: [number, number][];
+  /** Health, when this one is not like the rest. */
+  hp?: number;
 }
 
 export interface Interactable {
   id: string;
-  kind: 'shrine' | 'lore' | 'winch';
+  kind: 'shrine' | 'lore' | 'winch' | 'pickup' | 'altar';
   x: number; z: number; radius: number;
   prompt: string;
   loreId?: string;
+  /** What a pickup or the altar puts in his hands. */
+  gives?: Arm;
+  /** A spawn whose body this lies beside. It cannot be taken while that one stands. */
+  from?: string;
+  /** Said and set when it is taken. */
+  then?: TriggerAction[];
 }
 
 /** A hand-placed traversal move. Going the other way is always allowed. */
@@ -91,4 +100,8 @@ export interface LevelDef {
   gate: { x: number; z: number; width: number; height: number; openTime: number };
   arena: { x: number; z: number; r: number; sealZ: number; sealHalfWidth: number };
   start: string;
+  /** Weapons owned from the first moment. The story starts with none. */
+  loadout?: Arm[];
+  /** Places where someone crouched cannot be seen. */
+  cover?: { x: number; z: number; r: number }[];
 }

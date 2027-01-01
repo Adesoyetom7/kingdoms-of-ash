@@ -1,5 +1,7 @@
+import { ARSENAL, type Cut } from '../config/arsenal';
 import type { AttackDef } from '../config/attacks';
 import { ENEMY_AI, PLAYER, TIME } from '../config/tuning';
+import { WEAPONS } from '../config/weapons';
 import type { Vec3 } from '../level/types';
 import { sweepBlade } from './bladeSweep';
 import { engaged } from './enemy';
@@ -47,7 +49,7 @@ export function resolveAttacks(sim: Simulation, dt: number) {
 /** Blows are decided by where the steel really goes. One target is struck once per swing at most. */
 function resolveBlade(sim: Simulation, a: Actor, atk: AttackDef, dt: number) {
   const s = a.state, open = sim.actors.filter((t) => t !== a && alive(t) && !a.hitIds.has(t.id) && isHostile(a, t));
-  const hits: { target: Actor; at?: Vec3; cut?: Vec3 }[] = sweepBlade(a, atk, dt, a.brain?.def.blade ?? sim.player.weapon, open);
+  const hits: { target: Actor; at?: Vec3; cut?: Vec3 }[] = sweepBlade(a, atk, dt, a.brain?.def.blade ? { ...WEAPONS[a.brain.def.blade], stretch: 1 } as Cut : ARSENAL[sim.player.weapon].cut, open);
   if (a === sim.hero && s.t >= atk.windup + atk.active) for (const t of open) {
     const near = dist2D(a.pos, t.pos) < a.radius + t.radius + PLAYER.closeAssist.distance && Math.abs(a.pos.y - t.pos.y) < 1.4;
     if (near && !hits.some((h) => h.target === t) && Math.abs(wrap(yawTo(a.pos, t.pos) - a.yaw)) < PLAYER.closeAssist.halfAngle) hits.push({ target: t });
@@ -62,9 +64,9 @@ function resolveBlade(sim: Simulation, a: Actor, atk: AttackDef, dt: number) {
 
 /** Inside the part of a dodge that cannot be hit. */
 const slipping = (h: Actor) => h.state.t >= PLAYER.dodge.invulnFrom && h.state.t <= (h.state.variant === 1 ? PLAYER.dodge.step : h.state.variant === 2 ? PLAYER.dodge.back : PLAYER.dodge.roll).invulnTo;
-const untouchable = (t: Actor) => ['execute', 'executed', 'rise', 'phaseShift', 'traverse', 'dormant'].includes(t.state.name);
+const untouchable = (t: Actor) => ['execute', 'executed', 'takedown', 'rise', 'phaseShift', 'traverse', 'dormant'].includes(t.state.name);
 
-interface Touch { at?: Vec3; cut?: Vec3 }
+interface Touch { at?: Vec3; cut?: Vec3; /** For an arrow: how hard it strikes. It knows nothing of charges and openings. */ scale?: number }
 export function strike(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch: Touch = {}) {
   if (t.faction === 'enemy' && t.state.name === 'dormant') { sim.wake(t); }
   else if (untouchable(t)) return;
@@ -121,14 +123,12 @@ function strikePlayer(sim: Simulation, a: Actor, p: Actor, atk: AttackDef) {
     return;
   }
 
-  p.hp = Math.max(0, p.hp - atk.damage);
-  p.sinceHurt = 0;
-  const heavy = atk.reaction !== 'light';
-  sim.emit({ type: 'hit', attacker: a.id, target: p.id, at, dirX: Math.sin(a.yaw), dirZ: Math.cos(a.yaw), damage: atk.damage, heavy, attack: atk.id });
+  const heavy = atk.reaction !== 'light', damage = atk.damage * (1 - PLAYER.armour); p.hp = Math.max(0, p.hp - damage); p.sinceHurt = 0; sim.player.crouching = false;
+  sim.emit({ type: 'hit', attacker: a.id, target: p.id, at, dirX: Math.sin(a.yaw), dirZ: Math.cos(a.yaw), damage, heavy, attack: atk.id });
   sim.clock.freeze(atk.hitstop);
   push(p, a, atk.knockback);
   if (p.hp <= 0) { sim.killPlayer(); return; }
-  sim.player.invuln = PLAYER.hurt.invulnAfter;
+  sim.player.invuln = PLAYER.hurt.invulnAfter + (heavy ? 0.35 : 0); if (heavy) sim.mercy(PLAYER.hurt.mercy[atk.reaction === 'knockdown' ? 'down' : 'heavy']);
   const rel = wrap(yawTo(p.pos, a.pos) - p.yaw);
   const dir = { dirX: Math.sin(rel), dirZ: Math.cos(rel) };
   if (atk.reaction === 'knockdown') { p.yaw = yawTo(p.pos, a.pos); setState(p, 'knockdown', PLAYER.hurt.knockdown); }
@@ -140,9 +140,11 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
   if (!engaged(t)) sim.alert(t, true);
 
   let damage = atk.damage, posture = atk.posture;
-  const charge = a.state.charge ?? 0;
+  if (touch.scale !== undefined) { damage *= touch.scale; posture *= touch.scale; }
+  const charge = touch.scale === undefined ? a.state.charge ?? 0 : 0;
   if (charge > 0) { const c = 1 + clamp(charge / 0.7, 0, 1) * 0.55; damage *= c; posture *= c; }
-  if (a.faction === 'player') {
+  if (a.faction === 'player' && touch.scale === undefined) {
+    const W = ARSENAL[pc.weapon], awake = sim.abilities.active('ancestralAwakening') && pc.weapon === 'oathkeeper' ? PLAYER.awakening : null; damage *= W.damage * (awake?.damage ?? 1); posture *= W.posture * (awake?.posture ?? 1);
     if (pc.focus > 0) { damage *= PLAYER.focus.damage; posture *= PLAYER.focus.posture; }
     if (pc.riposte > 0) { damage *= PLAYER.parry.riposteDamage; posture *= PLAYER.parry.ripostePosture; pc.riposte = 0; }
   }
@@ -161,7 +163,7 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
       sim.releaseToken(t); setState(t, 'recoil', 0.85); return;
     }
     sim.clock.freeze(TIME.hold.block);
-    push(a, t, 2.4);
+    if (touch.scale === undefined) push(a, t, 2.4);
     if (addPosture(sim, t, posture * b.def.guard.postureTaken)) return;
     setState(t, 'block', 0.2, { variant: 1 });
     b.nextAttack = b.def.guard.counter; b.cooldown = 0; b.hasToken = true;
@@ -214,7 +216,7 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
   // The body goes the way the blade was going: a cut from the left turns the target to its right.
   const from = yawTo(t.pos, a.pos), c = touch.cut, side = c ? clamp(c.x * Math.cos(from) - c.z * Math.sin(from), -1, 1) * 0.8 : 0, rel = wrap(from - side - t.yaw);
   sim.releaseToken(t);
-  setState(t, 'hit', atk.reaction === 'knockdown' ? 1.1 : heavy ? 0.78 : 0.44, { dirX: Math.sin(rel), dirZ: Math.cos(rel), variant: heavy ? 1 : 0 });
+  setState(t, 'hit', atk.reaction === 'knockdown' ? 1.1 : heavy ? 0.82 : 0.5, { dirX: Math.sin(rel), dirZ: Math.cos(rel), variant: heavy ? 1 : 0 });
 }
 
 const heavyBlow = (a: AttackDef) => a.reaction !== 'light';

@@ -54,8 +54,9 @@ describe('soft targeting', () => {
     sim.physics.addStatic({ shape: 'box', x: 0, y: 2, z: -1.4, hx: 4, hy: 3, hz: 0.2, yaw: 0 } as never); run(0.4);
     expect(sim.player.aimId).toBeNull(); const y = sim.hero.yaw; run(0.4, { lookYaw: y, moveX: 1, pressed: { light: true } }); expect(sim.hero.state.otherId).toBeUndefined();
   });
-  it('does not turn or move Ade while the player walks away', async () => {
-    const { sim, run } = await ring([[0, -2.5]]); run(0.5, { moveZ: 1 });
+  it('steps back facing a near foe, and turns away at once when he runs', async () => {
+    const { sim, run } = await ring([[0, -2.5]]); run(0.5, { moveZ: 1 }); expect(Math.abs(wrap(sim.hero.yaw - Math.PI))).toBeLessThan(0.3); expect(sim.hero.pos.z).toBeGreaterThan(0.6);
+    run(0.7, { moveZ: 1, sprint: true });
     expect(Math.abs(wrap(sim.hero.yaw))).toBeLessThan(0.15); expect(sim.hero.pos.z).toBeGreaterThan(1);
   });
   it('holds a hard lock until it is let go', async () => {

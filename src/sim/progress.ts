@@ -17,6 +17,8 @@ export class Progress {
   sealed = false;
   shrineLit = false;
   readLore = new Set<string>();
+  /** Weapons already picked up, by interactable. */
+  taken = new Set<string>();
   victory = false;
   private fired = new Set<string>();
   private seenCutscenes = new Set<string>();
@@ -71,11 +73,19 @@ export class Progress {
     this.sim.emit({ type: 'checkpoint', id, rest });
   }
 
-  private used(i: Interactable) { return i.kind === 'winch' && (this.gate > 0 || this.gateMoving); }
+  /** Where a thing is now. A fallen guard's blade lies where he fell. */
+  placeOf(i: Interactable): { x: number; z: number; y?: number } { const e = i.from ? this.sim.actors.find((a) => a.brain?.spawn.id === i.from) : null; return e ? e.pos : i; }
+  private used(i: Interactable) {
+    if (i.kind === 'winch') return this.gate > 0 || this.gateMoving;
+    if (i.kind !== 'pickup' && i.kind !== 'altar') return false;
+    return this.taken.has(i.id) || (!!i.from && this.sim.actors.some((a) => a.brain?.spawn.id === i.from && a.state.name !== 'dead'));
+  }
+  /** Things still lying there to be taken. The picture draws these. */
+  open(i: Interactable) { return !this.used(i); }
 
   nearInteractable(): Interactable | null {
     const p = this.sim.hero.pos;
-    return this.sim.level.interactables.find((i) => !this.used(i) && dist2D(p, i) < i.radius && Math.abs(terrainHeight(i.x, i.z) - p.y) < 1.6) ?? null;
+    return this.sim.level.interactables.find((i) => { if (this.used(i)) return false; const at = this.placeOf(i); return dist2D(p, at) < i.radius && Math.abs((at.y ?? terrainHeight(at.x, at.z)) - p.y) < 1.6; }) ?? null;
   }
   nearLink(): { link: TraversalLink; reverse: boolean } | null {
     const p = this.sim.hero.pos;
@@ -90,6 +100,7 @@ export class Progress {
   prompt(): Prompt | null {
     const { sim } = this;
     if (!['move', 'block'].includes(sim.hero.state.name) || sim.cutscene) return null;
+    if (sim.takedownTarget()) return { text: 'Take down', key: 'E' };
     if (sim.executable()) return { text: 'Execute', key: 'E' };
     const l = this.nearLink();
     if (l && ledgeClear(sim, l.link, l.reverse)) return { text: l.reverse ? l.link.promptBack : l.link.prompt, key: 'E' };
@@ -105,7 +116,8 @@ export class Progress {
     if (l) return startLink(sim, l);
     const i = this.nearInteractable();
     if (!i || (sim.inCombat && i.kind !== 'lore')) return false;
-    setState(p, 'interact', i.kind === 'winch' ? 2.6 : i.kind === 'shrine' ? 2.2 : 0.7, { interactable: i, variant: i.kind === 'shrine' ? 1 : i.kind === 'winch' ? 2 : 0 });
+    sim.player.crouching = false; const at = this.placeOf(i);
+    setState(p, 'interact', { winch: 2.6, shrine: 2.2, pickup: 1.8, altar: 2.4, lore: 0.7 }[i.kind], { interactable: { ...i, x: at.x, z: at.z }, variant: { shrine: 1, winch: 2, pickup: 3, altar: 1, lore: 0 }[i.kind] });
     return true;
   }
 
@@ -116,6 +128,10 @@ export class Progress {
       this.shrineLit = true;
       sim.hero.hp = sim.hero.maxHp; sim.player.heals = PLAYER.heal.charges; sim.player.stamina = PLAYER.maxStamina;
       this.setCheckpoint('shrine', true);
+    }
+    if (i.kind === 'pickup' || i.kind === 'altar') {
+      this.taken.add(i.id); if (i.gives) sim.give(i.gives);
+      for (const a of i.then ?? []) this.act(a);
     }
     if (i.kind === 'winch') {
       this.gateMoving = true; this.objective = 'Enter the palace';

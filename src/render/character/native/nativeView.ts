@@ -40,7 +40,7 @@ export abstract class NativeView implements ActorView {
   private feet: Foot[]; protected skirt: Skirt; private drop = 0; private lookYaw = 0; private lookPitch = 0;
   /** Spring that lets the torso give way when struck: angle and speed about the side and forward axes. */
   private give = { x: 0, y: 0, ax: 0, ay: 0 };
-  private restAnkle: number; private restToe: number;
+  private restAnkle: number;
   /** Fingers closed round what they hold. Several clips were performed with an open hand. */
   protected grip: [Object3D, Quaternion][]; private clear = new Vector3(); private trunk: [Object3D, Object3D, number][];
 
@@ -52,7 +52,6 @@ export abstract class NativeView implements ActorView {
     this.feet = ['Left', 'Right'].map((s) => ({ up: get(`${s}UpLeg`), knee: get(`${s}Leg`), ankle: get(`${s}Foot`), toe: get(`${s}ToeBase`), locked: false, spent: false, hold: 0, at: new Vector3(), rise: 0, down: true }));
     this.trunk = BODY.map(([a, b, r]) => [get(a), get(b), r]);
     this.restAnkle = this.feet[0].ankle.getWorldPosition(v).y * k;
-    this.restToe = this.feet[0].toe.getWorldPosition(v).y * k;
     this.grip = fists.flatMap((side) => this.fist(side, model.bank));
     this.skirt = new Skirt(this.body, chains); this.figure.scale.setScalar(k); this.figure.add(this.body); this.root.add(this.figure);
   }
@@ -105,14 +104,13 @@ export abstract class NativeView implements ActorView {
         const along = rx * fx + rz * fz, d = along * (M.strideScale - 1); rx += fx * d; rz += fz * d;
         g.x += (centre.x + rx - g.x) * M.stride; g.z += (centre.z + rz - g.z) * M.stride;
       }
-      // At a sprint two gaits are mixed and neither one's timing is right, so there the sole's own height decides.
-      const bears = onGround && (M.sprinting > 0.4 ? toe.y - this.root.position.y < this.restToe + 0.022 : !!(M.plant & (1 << i)));
+      const bears = onGround && !!(M.plant & (1 << i));
       if (bears && !f.down && M.stride > 0.5) this.animator.onStep?.(i === 0, M.gaitSpeed); f.down = bears;
       if (!bears) f.spent = f.locked = false;
       else if (!f.locked && !f.spent && !still) { f.locked = true; f.at.set(g.x + ox, 0, g.z + oz); }
       // Past a natural stretch the foot lets go and is carried, rather than tearing the leg.
-      if (f.locked && Math.hypot(f.at.x - ox - g.x, f.at.z - oz - g.z) > (M.stride > 0.5 ? 0.24 + 0.16 * M.sprinting : 0.36)) { f.locked = false; f.spent = true; }
-      f.hold += ((f.locked ? 1 : 0) - f.hold) * ease(f.locked ? 26 + 30 * M.sprinting : 11, adt); g.x += (f.at.x - ox - g.x) * f.hold; g.z += (f.at.z - oz - g.z) * f.hold;
+      if (f.locked && Math.hypot(f.at.x - ox - g.x, f.at.z - oz - g.z) > (M.stride > 0.5 ? 0.24 : 0.36)) { f.locked = false; f.spent = true; }
+      f.hold += ((f.locked ? 1 : 0) - f.hold) * ease(f.locked ? 26 : 11, adt); g.x += (f.at.x - ox - g.x) * f.hold; g.z += (f.at.z - oz - g.z) * f.hold;
       const floor = onGround ? sim.physics.groundBelow({ x: g.x, y: a.pos.y + 0.5, z: g.z }, 1) ?? a.pos.y : a.pos.y;
       f.rise += ((onGround ? clamp(floor - a.pos.y + 0.03, -0.3, 0.35) : 0) - f.rise) * ease(18, dt); low = Math.min(low, f.rise); g.y += f.rise; return g;
     });

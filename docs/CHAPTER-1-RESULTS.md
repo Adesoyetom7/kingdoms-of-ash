@@ -14,12 +14,13 @@ Levels live in `src/level/acts/`, objectives in `src/sim/quest.ts`, story text i
 ## The Hollow General
 | Move | Clip | Damage | Phase |
 |---|---|---|---|
-| Two-cut string | Weapon_Combo | 20, 22 | I |
-| Cleave, counter after repeated hits | Triple_Combo_Attack | 24, 20 | I, III |
-| Reaping sweep | Reaping_Swing | 25 | I |
-| Kick | Spartan_Kick | 18 | I |
-| Rising slash | Charged_Upward_Slash | 32 | II |
-| Ground slam with shockwave | Charged_Ground_Slam | 38, unblockable | II |
+| Two-cut string | Weapon_Combo | 20, 22 | I, II |
+| Cleave | Triple_Combo_Attack | 24 | I, III |
+| Counter from his guard | Triple_Combo_Attack | 20 | all |
+| Reaping sweep | Reaping_Swing | 25 | I, II |
+| Kick | Spartan_Kick | 18 | all |
+| Rising slash | Charged_Upward_Slash | 32 | II, III |
+| Ground slam with shockwave | Charged_Ground_Slam | 38, unblockable | II, III |
 | Judgment leap | Sword_Judgment | 45, unblockable | II, III |
 | Three-cut fury | Weapon_Combo | 20, 20, 30 | III |
 

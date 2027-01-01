@@ -18,7 +18,11 @@ export function assetColliders(s: Placed): ColliderDef[] {
   const y = footOf(s), k = s.scale, cs = Math.cos(s.yaw), sn = Math.sin(s.yaw), m = s.mirror ? -1 : 1;
   if (s.lying) return [{ shape: 'box', x: s.x, y: y + LYING.thick * k, z: s.z, hx: LYING.thick * k, hy: LYING.thick * k, hz: LYING.half * k, yaw: s.yaw }];
   return shapeOf(s).solid.map((p): ColliderDef => {
-    const a = p.x * k * m, b = p.z * k, x = s.x + cs * a + sn * b, z = s.z - sn * a + cs * b, from = p.from ? p.from * k : -0.4, h = p.to * k - from;
+    const a = p.x * k * m, b = p.z * k, x = s.x + cs * a + sn * b, z = s.z - sn * a + cs * b;
+    if (p.rise) { // a slab whose upper face runs from `to` at the front to `to + rise` at the back
+      const run = p.hz! * 2, tilt = Math.atan2(p.rise, run), t = 0.25, half = (Math.hypot(run, p.rise) / 2) * k; return { shape: 'box', x: x - sn * Math.sin(tilt) * t, z: z - cs * Math.sin(tilt) * t, y: y + (p.to + p.rise / 2) * k - Math.cos(tilt) * t, hx: p.hx * k, hy: t, hz: half, yaw: s.yaw, tilt };
+    }
+    const from = p.from ? p.from * k : -0.4, h = p.to * k - from;
     return p.hz === undefined ? { shape: 'cylinder', x, z, y: y + from + h / 2, r: p.hx * k, hh: h / 2 } : { shape: 'box', x, z, y: y + from + h / 2, hx: p.hx * k, hy: h / 2, hz: p.hz * k, yaw: s.yaw };
   });
 }

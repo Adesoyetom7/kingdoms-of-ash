@@ -3,7 +3,7 @@ export interface Line { who?: 'ADE' | 'THE GUARDIAN' | 'THE ASH'; text: string; 
 
 export const STORY = {
   title: 'Kingdoms of Ash',
-  chapter: 'Chapter I: The Exiled Prince',
+  chapter: 'Chapter I: The Fallen Homeland',
   opening: [
     'Aderin was the light of the highlands, until the Ash came and the king was betrayed.',
     'His only heir was driven into exile with one thing his ancestors left him: the Oathkeeper.',
@@ -17,9 +17,6 @@ export const STORY = {
 };
 
 export const LINES: Record<string, Line[]> = {
-  arrival: [
-    { who: 'ADE', text: 'I used to know this road by the sound of the drums.', time: 4 },
-  ],
   ashfolk: [
     { who: 'ADE', text: 'Not statues. They were running.', time: 3.6 },
   ],
@@ -30,7 +27,14 @@ export const LINES: Record<string, Line[]> = {
   village: [
     { who: 'ADE', text: 'They gathered at the council tree. They thought we would come for them.', time: 4.6 },
   ],
-  shrineNear: [{ who: 'ADE', text: 'One flame left. Someone has been tending it.', time: 3.8 }],
+  bow: [{ who: 'ADE', text: 'Forgive me, hunter. I need it more than you do now.', time: 3.8 }],
+  alone: [{ who: 'ADE', text: 'One man, looking the wrong way.', time: 3.2 }],
+  blade: [{ who: 'ADE', text: 'Royal steel, and they have let it rust. It will do.', time: 3.8 }],
+  shrineNear: [{ who: 'ADE', text: 'The fires are lit. Someone still keeps faith with this place.', time: 4 }],
+  oathkeeper: [
+    { who: 'ADE', text: 'Grandfather swore on this blade that no crown stands above its people.', time: 4.6 },
+    { who: 'ADE', text: 'The oath was never broken. Only the men who made it.', time: 4.4 },
+  ],
   causeway: [{ who: 'ADE', text: 'The king\'s aqueduct. It took forty years to raise.', time: 3.8 }],
   yard: [
     { who: 'ADE', text: 'The gate is whole. No ram ever touched it.', time: 4 },
@@ -68,9 +72,13 @@ export const LORE: Record<string, { title: string; body: string[] }> = {
 };
 
 export const HINTS: Record<string, { title: string; body: string }> = {
-  move: { title: 'Movement', body: '[WASD] move\n[Shift] sprint\n[C] walk\n[Mouse] look' },
+  move: { title: 'Movement', body: '[WASD] walk\n[Shift] hold to run\n[C] crouch\n[Space] dodge' },
+  fists: { title: 'Bare hands', body: '[Left mouse] punches\n[R] Spartan kick\n[Right mouse] guard. Tap it as a blow lands to parry' },
+  bow: { title: 'Hunter\'s bow', body: '[Right mouse] aim, [Left mouse] hold to draw, let go to loose\nArrows are few. Those that miss can be picked up\n[1] to [4] change weapon' },
+  stealth: { title: 'Unseen', body: '[C] crouch. Walk softly, and keep to the thickets\nThe eye fills as a guard notices you\nFrom behind, [E] brings him down' },
   fight: { title: 'Blade', body: '[Left mouse] light chain\n[R] heavy, hold to charge\nBlows turn to the nearest threat. [Wheel] switches, [Q] holds one' },
   parry: { title: 'Parry', body: 'Tap [Right mouse] as a blow lands, then strike at once to answer. Break their posture, then [E] to execute.' },
-  brute: { title: 'Perilous attacks', body: 'A red glint cannot be blocked. [Space] through it at the last moment and time bends: strike to answer.' },
+  awakening: { title: 'Ancestral Awakening', body: 'Blows and parries wake the gold in the blade.\nWhen it is full, [G] lets the ancestors through.' },
+  group: { title: 'More than one', body: 'Keep them all in front of you. The raised walk on the right goes round.\nA red glint cannot be blocked: [Space] through it.' },
   training: { title: 'Training ground', body: '[T] drills, speed and sword fitting\n[F3] read-out\n[G] Ancestral Awakening\n[Esc] pause or leave' },
 };

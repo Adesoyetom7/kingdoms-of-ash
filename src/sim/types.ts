@@ -143,5 +143,6 @@ export type SimEvent =
   | { type: 'place'; title: string; subtitle: string }
   | { type: 'hint'; text: string }
   | { type: 'seal'; on: boolean }
+  | { type: 'ward'; at: Vec3 }
   | { type: 'cutscene'; id: string; on: boolean }
   | { type: 'victory' };

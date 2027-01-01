@@ -68,6 +68,7 @@ export class Simulation {
     this.physics.addMover('gate', { shape: 'box', x: g.x, y: this.gateY, z: g.z, hx: g.width / 2, hy: g.height / 2, hz: 0.3, yaw: 0 });
     this.physics.addMover('seal', { shape: 'box', x: a.x, y: this.sealY, z: a.sealZ, hx: a.sealHalfWidth + 1.5, hy: 4, hz: 0.4, yaw: 0 });
     this.physics.setMover('seal', this.sealY, false);
+    const w = level.ward; if (w) this.physics.addMover('ward', { shape: 'box', x: w.x, y: w.y + w.h / 2, z: w.z, hx: w.w / 2, hy: w.h / 2 + 1, hz: 0.45, yaw: 0 });
     this.progress = new Progress(this);
     const c = this.progress.checkpoint;
     this.hero = this.addActor({
@@ -175,7 +176,7 @@ export class Simulation {
       }
       const resting = a.grounded && Math.abs(dx) + Math.abs(dz) < 1e-5;
       if (resting && a.brain) continue;
-      a.vy = a.grounded && a.vy <= 0 ? -2 : Math.max(-SIM.maxFall, a.vy - SIM.gravity * dt);
+      a.vy = a.grounded && a.vy <= 0 ? -0.3 : Math.max(-SIM.maxFall, a.vy - SIM.gravity * dt);
       if (a !== this.hero) { this.physics.move(a, dx, a.vy * dt, dz); continue; }
       const T = PLAYER.traverse, down = this.slope, x = a.pos.x, z = a.pos.z, flying = !a.grounded;
       if (down) { const up = Math.min(0, dx * down.x + dz * down.z); dx += down.x * (T.slide * dt - up); dz += down.z * (T.slide * dt - up); }

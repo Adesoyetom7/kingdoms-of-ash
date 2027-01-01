@@ -141,7 +141,7 @@ export function createVista() {
         float strata=sf(vec2((vW.x+vW.z)*0.02,vW.y*0.55)), rift=smoothstep(0.42,0.3,sf(vec2((vW.x-vW.z*0.7)*0.16+grain,vW.y*0.03))); if(n.y<0.7) stone*=(0.55+0.9*strata)*(1.0-0.6*rift);
         vec3 body=stone*(vec3(0.44,0.48,0.53)*(0.5+side)+vec3(0.55,0.55,0.53)*lit)*(0.55+0.7*crag);
         float a=clamp(vD.r*1.25+0.5*exp(-max(vW.y+6.0,0.0)*0.04),0.0,1.0);
-        vec3 c=mix(body,haze,a); if(vD.g>0.0) c=mix(vec3(0.02),vec3(2.2,1.0,0.34)*vD.g*(0.85+0.15*sin(uTime*0.9+vW.x)),step(0.01,vD.g)); gl_FragColor=vec4(c,1.0); }`,
+        vec3 c=mix(body,haze,a); if(vD.g>0.0) c=mix(vec3(0.02),vec3(0.95,0.5,0.24)*vD.g*(0.85+0.15*sin(uTime*0.9+vW.x)),step(0.01,vD.g)); gl_FragColor=vec4(c,1.0); }`,
   });
   const mesh = new Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = -5;
   return { mesh, update: (t: number) => { mat.uniforms.uTime.value = t; } };

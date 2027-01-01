@@ -7,7 +7,7 @@ export interface Vec3 { x: number; y: number; z: number }
 /** Modular kit pieces. Colliders come from colliders.ts, meshes from render/world/kit.ts, both from this data. */
 export type Structure =
   /** An official asset from config/environment.ts. `variant` picks a broken form of it, `lying` lays a fallen piece along `yaw`, `sunk` buries its foot, `lean` tips it over sideways. */
-  | { kind: 'asset'; id: AssetId; x: number; z: number; yaw: number; scale: number; variant?: string; mirror?: boolean; lying?: boolean; lean?: number; sunk?: number; y?: number; /** Lighter or darker than the rest, around 1. */ tone?: number }
+  | { kind: 'asset'; id: AssetId; x: number; z: number; yaw: number; scale: number; variant?: string; mirror?: boolean; lying?: boolean; lean?: number; sunk?: number; y?: number; /** Lighter or darker than the rest, around 1. */ tone?: number; /** A brazier nobody has lit. */ cold?: boolean }
   /** The light of the throne hall behind its doorway. */
   | { kind: 'glow'; x: number; z: number; w: number; h: number }
   /** An unseen edge of play. It stops feet, not the camera. */
@@ -102,6 +102,8 @@ export interface LevelDef {
   gate: { x: number; z: number; width: number; height: number; openTime: number };
   arena: { x: number; z: number; r: number; sealZ: number; sealHalfWidth: number };
   start: string;
+  /** A wall of corruption across the way, burned off for good when the named thing is taken. */
+  ward?: { x: number; y: number; z: number; w: number; h: number; opens: string };
   /** Weapons owned from the first moment. The story starts with none. */
   loadout?: Arm[];
   /** Places where someone crouched cannot be seen. */

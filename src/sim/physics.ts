@@ -42,7 +42,7 @@ export class Physics {
   addStatic(s: ColliderDef) {
     const d = s.shape === 'box' ? RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz) : RAPIER.ColliderDesc.cylinder(s.hh, s.r);
     d.setTranslation(s.x, s.y, s.z).setCollisionGroups(groups(s.shape === 'box' && s.rail ? RAIL_GROUP : WORLD_GROUP, 0xffff));
-    if (s.shape === 'box') d.setRotation({ x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) });
+    if (s.shape === 'box') { const sy = Math.sin(s.yaw / 2), cy = Math.cos(s.yaw / 2), sx = Math.sin((s.tilt ?? 0) / 2), cx = Math.cos((s.tilt ?? 0) / 2); d.setRotation({ x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx }); }
     this.dirty = true;
     return this.world.createCollider(d);
   }

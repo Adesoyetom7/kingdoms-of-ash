@@ -115,12 +115,18 @@ export class AssetField {
 }
 
 /** What the older kit builds when an asset's file is not there. */
-export function standIns(s: Placed): StructureOf<'arch' | 'wall' | 'pillar' | 'rubble'>[] {
+export function standIns(s: Placed): StructureOf<'arch' | 'wall' | 'pillar' | 'rubble' | 'house' | 'block' | 'brazier' | 'banner' | 'stele'>[] {
   const k = s.scale, at = { x: s.x, z: s.z, yaw: s.yaw };
   if (s.lying) return [{ kind: 'rubble', x: s.x, z: s.z, r: k }];
   switch (ASSETS[s.id].standIn) {
     case 'arch': return [{ kind: 'arch', ...at, span: 3.3 * k, pier: 2.4 * k, h: 8 * k, thick: 1.8 * k, ruin: 0.25 }];
     case 'wall': return [{ kind: 'wall', ...at, len: (s.variant === 'half' ? 3.6 : 6) * k, h: 3.3 * k, thick: 0.9 * k, ruin: 0.5, y: footOf(s) }];
     case 'pillar': return [{ kind: 'pillar', x: s.x, z: s.z, r: 0.52 * k, h: 5 * k, broken: s.variant === 'stump' }];
+    case 'house': return [{ kind: 'house', ...at, r: 2.1 * k, h: 2.5 * k, ruin: 0.3, roof: 'none' }];
+    case 'steps': { const y = footOf(s); return [0, 1, 2, 3, 4].map((i) => { const d = (1.05 - i * 0.48) * k, h = (i + 1) * 0.296 * k; return { kind: 'block', x: s.x + Math.sin(s.yaw) * d, z: s.z + Math.cos(s.yaw) * d, y: y + h / 2, w: 3 * k, h, d: 0.5 * k, yaw: s.yaw }; }); }
+    case 'brazier': return [{ kind: 'brazier', x: s.x, z: s.z, lit: !s.cold }];
+    case 'banner': return [{ kind: 'banner', ...at, h: 3.4 * k }];
+    case 'rubble': return [{ kind: 'rubble', x: s.x, z: s.z, r: 0.7 * k }];
+    case 'stele': return [{ kind: 'stele', ...at, h: 1.3 * k, lean: 0 }];
   }
 }

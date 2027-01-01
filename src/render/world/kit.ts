@@ -80,7 +80,7 @@ function structure(b: Batch, s: Structure, r: () => number) {
   switch (s.kind) {
     case 'asset': if (!hasAsset(s.id)) for (const o of standIns(s)) structure(b, o, r); return; // the official ones are drawn by AssetField
     case 'bound': return;
-    case 'glow': b.add(new BoxGeometry(s.w, s.h, 0.08), L.gold, { x: s.x, y: y + s.h / 2, z: s.z }); for (let k = 1; k < 5; k++) b.add(new BoxGeometry(0.16, s.h, 0.24), L.stoneDark, { x: s.x + (k / 5 - 0.5) * s.w, y: y + s.h / 2, z: s.z + 0.2 }); for (const h of [0.4, 0.72]) b.add(new BoxGeometry(s.w, 0.14, 0.2), L.stoneDark, { x: s.x, y: y + s.h * h, z: s.z + 0.2 }); return;
+    case 'glow': b.add(new BoxGeometry(s.w, s.h, 0.08), L.hall, { x: s.x, y: y + s.h / 2, z: s.z }); for (let k = 1; k < 5; k++) b.add(new BoxGeometry(0.16, s.h, 0.24), L.stoneDark, { x: s.x + (k / 5 - 0.5) * s.w, y: y + s.h / 2, z: s.z + 0.2 }); for (const h of [0.4, 0.72]) b.add(new BoxGeometry(s.w, 0.14, 0.2), L.stoneDark, { x: s.x, y: y + s.h * h, z: s.z + 0.2 }); return;
     case 'wall': return wall(b, s);
     case 'house': return house(b, s, r);
     case 'tower': return tower(b, s, r);
@@ -144,16 +144,6 @@ function structure(b: Batch, s: Structure, r: () => number) {
 function landmarks(b: Batch, level: LevelDef) {
   for (const i of level.interactables) {
     const y = terrainHeight(i.x, i.z);
-    if (i.kind === 'shrine') {
-      for (const [w, h, o] of [[2.1, 0.22, 0], [1.6, 0.22, 0.22], [1.0, 0.55, 0.44]]) b.add(new CylinderGeometry(w * 0.5, w * 0.54, h, 10), o > 0.3 ? L.carved : L.stone, { x: i.x, y: y + o + h / 2, z: i.z }, 0.03);
-      b.add(new LatheGeometry([[0, 0], [0.26, 0.05], [0.46, 0.22], [0.5, 0.34], [0.44, 0.32]].map(([a, h]) => new Vector2(a, h)), 18), L.bronze, { x: i.x, y: y + 0.96, z: i.z });
-      for (let k = 0; k < 5; k++) { // ancestors: tall carved posts in a half ring behind the bowl
-        const a = Math.PI * (1.05 + k * 0.225) + Math.PI / 2 - 0.35, d = 1.75, x = i.x + Math.sin(a) * d, z = i.z + Math.cos(a) * d, h = 1.9 + (k === 2 ? 0.7 : (k % 2) * 0.3), y0 = terrainHeight(x, z);
-        b.add(new CylinderGeometry(0.15, 0.19, h, 9), L.relief, { x, y: y0 + h / 2 - 0.1, z }, 0.03, y0);
-        b.add(new SphereGeometry(0.21, 12, 9), L.earth, { x, y: y0 + h + 0.1, z, s: [0.85, 1.25, 0.9] }, 0.02);
-        b.add(new TorusGeometry(0.17, 0.028, 5, 14).rotateX(Math.PI / 2), L.bronze, { x, y: y0 + h - 0.16, z });
-      }
-    }
     if (i.id === 'lore-plaque') { b.add(block(1.2, 1.9, 0.4, 0.1, 0.5), L.stone, { x: i.x, y: y - 0.1, z: i.z, yaw: -0.5 }, 0.06, y); b.add(new BoxGeometry(0.92, 1.15, 0.06), { ...L.bronze, kind: 'relief' }, { x: i.x + Math.sin(-0.5) * -0.2 * -1, y: y + 1.1, z: i.z + Math.cos(-0.5) * 0.2, yaw: -0.5 }); }
     if (i.kind === 'winch') {
       for (const s of [-1, 1]) b.add(block(0.24, 1.35, 0.5, 0.2, 0.5), L.wood, { x: i.x + s * 0.6, y: y - 0.1, z: i.z }, 0.03, y);
@@ -171,6 +161,16 @@ export function buildStatics(level: LevelDef) {
   for (const s of level.structures) structure(b, s, r);
   landmarks(b, level);
   return b.build();
+}
+
+/** The growth that bars a way until the ancestors' fire takes it: crossed thorns with embers in their cracks. Stands on y = 0, centred. */
+export function buildWard(w: number, h: number) {
+  const b = new Batch(1e6), r = rng(19);
+  for (let i = 0; i < 46; i++) {
+    const x = (r() - 0.5) * w, z = (r() - 0.5) * 0.8, len = h * (0.45 + r() * 0.65), rz = (r() - 0.5) * 1.5, rx = (r() - 0.5) * 0.5, t = 0.07 + r() * 0.12;
+    b.add(new ConeGeometry(t, len, 5, 4), L.rot, { x, y: len * 0.42, z, rx, rz }, 0.22); if (i % 3 === 0) b.add(new ConeGeometry(t * 0.3, len * 0.8, 4), L.ember, { x: x + 0.07, y: len * 0.38, z: z + t * 0.8, rx, rz });
+  }
+  return b.build()[0];
 }
 
 /** The door itself, which moves. Bronze plates over timber, studded, with bars that show the way through. */

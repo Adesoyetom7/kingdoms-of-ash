@@ -2,7 +2,7 @@ import { centreX, dropAt, pathHalfWidth, terrainHeight } from './terrain';
 import { assetColliders } from './placement';
 import type { LevelDef, StructureOf } from './types';
 
-export interface BoxCollider { shape: 'box'; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; /** Stops characters but not the camera or sight. */ rail?: boolean }
+export interface BoxCollider { shape: 'box'; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; /** Leans the box: its far end (-Z, before yaw) goes up by this angle. */ tilt?: number; /** Stops characters but not the camera or sight. */ rail?: boolean }
 export interface CylinderCollider { shape: 'cylinder'; x: number; y: number; z: number; r: number; hh: number }
 export type ColliderDef = BoxCollider | CylinderCollider;
 
@@ -66,7 +66,6 @@ export function levelColliders(level: LevelDef): ColliderDef[] {
     }
   }
   for (const i of level.interactables) {
-    if (i.kind === 'shrine') cyl(i.x, i.z, 0.75, 1.2);
     if (i.kind === 'winch') cyl(i.x, i.z, 0.6, 1.3);
     if (i.id === 'lore-plaque') box(i.x, terrainHeight(i.x, i.z) + 0.9, i.z, 1.2, 1.8, 0.4, -0.5);
   }

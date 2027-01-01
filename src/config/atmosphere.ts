@@ -6,13 +6,13 @@ export const ATMOSPHERE = {
   skyFill: 0xa9b8c8, groundFill: 0x5d564e, fillIntensity: 1.5, ambient: 0.14,
   /** Soft light from behind the camera so Ade and whoever he faces always read against the grey. */
   cameraFill: 0xc9ced6, cameraFillIntensity: 0.62,
-  fog: { near: [0.255, 0.285, 0.315] as const, sun: [0.12, 0.115, 0.1] as const, density: 0.0085, heightFalloff: 0.075, base: 2 },
+  fog: { near: [0.255, 0.285, 0.315] as const, sun: [0.12, 0.115, 0.1] as const, density: 0.0064, heightFalloff: 0.075, base: 2 },
   wind: [1.9, 0.7] as const,
   shadow: { size: 2048, extent: 24, /** Width of the soft edge, and how much of the light it takes away: cloud light reaches everywhere. */ soft: 4.5, strength: 0.62 },
   /** Ground fog lying in the low places. */
   mist: { count: 46, alpha: 0.2 },
   /** Warm light of the fires: strength and reach in metres. The cool air around them is what makes them welcome. */
-  fire: { color: 0xff8a3c, strength: 21, reach: 14 },
+  fire: { color: 0xff8a3c, strength: 15, reach: 13 },
 } as const;
 
 /**

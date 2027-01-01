@@ -13,7 +13,7 @@ export const L = {
   earth: { color: PAL.earth, kind: 'earth' }, earthDark: { color: PAL.earthDark, kind: 'earth' }, relief: { color: PAL.relief, kind: 'relief' }, stone: { color: PAL.stone, kind: 'stone' }, stoneDark: { color: PAL.stoneDark, kind: 'stone' }, rough: { color: PAL.stone, kind: 'rough' },
   carved: { color: PAL.stone, kind: 'relief' }, wood: { color: PAL.wood, kind: 'wood' }, char: { color: PAL.char, kind: 'wood' }, bark: { color: PAL.bark, kind: 'cliff' }, thatch: { color: PAL.thatch, kind: 'thatch' }, thatchDark: { color: PAL.thatchDark, kind: 'thatch' }, cliff: { color: 0x8d6a50, kind: 'cliff' },
   bronze: { color: PAL.bronze, kind: 'metal', rough: 0.45, metal: 0.85 }, bronzeDark: { color: PAL.bronzeDark, kind: 'metal', rough: 0.55, metal: 0.8 }, ash: { color: PAL.ash, kind: 'ash' }, clay: { color: PAL.clay, kind: 'earth', rough: 0.7 }, cloth: { color: PAL.maroon, kind: 'earth' }, clothPale: { color: 0x9c8462, kind: 'earth' },
-  ember: { color: PAL.ember, kind: 'ash', metal: 2 }, coal: { color: 0xff5a14, kind: 'ash', metal: 2 }, rot: { color: 0x1c0f10, kind: 'ash', rough: 0.35 }, gold: { color: PAL.gold, kind: 'ash', metal: 2 },
+  ember: { color: PAL.ember, kind: 'ash', metal: 2 }, coal: { color: 0xff5a14, kind: 'ash', metal: 2 }, rot: { color: 0x1c0f10, kind: 'ash', rough: 0.35 }, gold: { color: PAL.gold, kind: 'ash', metal: 2 }, hall: { color: 0x9a5a20, kind: 'ash', metal: 2 },
 } satisfies Record<string, Look>;
 
 const up = new Vector3(0, 1, 0), q = new Quaternion(), m = new Matrix4(), c = new Color(), tv = new Vector3();

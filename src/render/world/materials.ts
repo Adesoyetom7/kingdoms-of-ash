@@ -74,7 +74,7 @@ export function worldMaterial(opts: { ground?: boolean } = {}) {
         vec3 far = texture(uCol, vec3(g * 0.043, 8.0)).rgb;
         vec4 w = vec4(1.0, vSurf.x * 1.7, vSurf.y * 2.2, vSurf.z * 1.8) * (0.35 + vec4(c0.g, c1.g, c2.g * 1.3, c3.g) * 2.2) * vec4(1.0, 0.6 + 0.8 * big, 1.0, 0.5 + big);
         float top = max(max(w.x, w.y), max(w.z, w.w)); w = max(w - top * 0.72, 0.0); w /= w.x + w.y + w.z + w.w;
-        vec3 col = c0 * mix(vec3(0.43, 0.36, 0.30), vec3(0.40, 0.37, 0.33), wide) * w.x + c1 * mix(vec3(0.38, 0.38, 0.28), vec3(0.30, 0.355, 0.24), smoothstep(0.35, 0.7, wide)) * w.y + c2 * mix(vec3(0.49, 0.465, 0.43), vec3(0.42, 0.42, 0.41), big) * w.z + c3 * vec3(0.24, 0.23, 0.225) * w.w;
+        vec3 col = c0 * mix(vec3(0.43, 0.36, 0.30), vec3(0.40, 0.37, 0.33), wide) * w.x + c1 * mix(vec3(0.36, 0.35, 0.28), vec3(0.285, 0.305, 0.235), smoothstep(0.35, 0.7, wide)) * w.y + c2 * mix(vec3(0.49, 0.465, 0.43), vec3(0.42, 0.42, 0.41), big) * w.z + c3 * vec3(0.24, 0.23, 0.225) * w.w;
         vec3 n0 = texture(uNor, vec3(g * 0.3, 6.0)).rgb, n1 = texture(uNor, vec3(g * 0.27, 8.0)).rgb, n4 = texture(uNor, vec3(g * 0.24, 10.0)).rgb;
         vec2 nn = un(n0) * w.x * 1.4 + un(n1) * (w.y + w.w) * 1.3 + un(n4) * w.z * 1.2; gRough = n0.b * w.x + n1.b * (w.y + w.w) + n4.b * w.z * 0.85;
         float steep = smoothstep(0.80, 0.62, wn.y + (big - 0.5) * 0.16); vec3 bw = pow(abs(wn), vec3(5.0)); bw /= bw.x + bw.y + bw.z;

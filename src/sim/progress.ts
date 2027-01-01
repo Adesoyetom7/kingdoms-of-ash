@@ -68,6 +68,10 @@ export class Progress {
     this.sim.emit({ type: 'seal', on });
   }
 
+  /** The corruption across the way is gone. */
+  warded = true;
+  breakWard() { const { sim } = this, w = sim.level.ward; if (!w || !this.warded) return; this.warded = false; sim.physics.setMover('ward', w.y + w.h / 2, false); sim.emit({ type: 'ward', at: { x: w.x, y: w.y, z: w.z } }); }
+
   setCheckpoint(id: string, rest: boolean) {
     this.checkpoint = this.sim.level.checkpoints.find((c) => c.id === id)!;
     this.sim.emit({ type: 'checkpoint', id, rest });
@@ -130,7 +134,8 @@ export class Progress {
       this.setCheckpoint('shrine', true);
     }
     if (i.kind === 'pickup' || i.kind === 'altar') {
-      this.taken.add(i.id); if (i.gives) sim.give(i.gives);
+      this.taken.add(i.id); if (i.gives) sim.give(i.gives); if (i.kind === 'altar') { sim.abilities.unlocked.add('ancestralAwakening'); sim.hero.hp = sim.hero.maxHp; sim.player.heals = PLAYER.heal.charges; this.shrineLit = true; }
+      if (sim.level.ward?.opens === i.id) this.breakWard();
       for (const a of i.then ?? []) this.act(a);
     }
     if (i.kind === 'winch') {

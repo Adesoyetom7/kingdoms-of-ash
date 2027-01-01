@@ -4,13 +4,14 @@ import { dist2D, yawTo } from './math';
 import type { Simulation } from './simulation';
 import { emptyInput, type Actor, type InputFrame } from './types';
 
-type Goal = { x: number; z: number } | { use: string } | { wait: 'gate' | 'guardian' };
+type Goal = { x: number; z: number; /** Crouched and slow, for getting close unheard. */ quiet?: boolean } | { use: string } | { wait: 'gate' | 'guardian' } | { takedown: string };
 /** South-to-north route through the slice, touching every required interaction. */
 const ROUTE: Goal[] = [
-  { x: 0, z: 2 }, { x: 1.8, z: -9 }, { x: 4, z: -20 }, { x: 4.7, z: -33 }, { x: 8.2, z: -46 }, { x: 11.6, z: -52.0 }, { use: 'lore-plaque' },
-  { x: 6, z: -57 }, { x: 2, z: -67 }, { x: 0, z: -76 }, { x: -1.7, z: -82.4 }, { use: 'shrine' }, { x: 0, z: -88 }, { x: 0, z: -95.9 },
-  { use: 'leap' }, { x: 0.8, z: -104.2 }, { x: 0.9, z: -109.8 }, { x: 0.7, z: -111.6 }, { use: 'climb' }, { x: 0, z: -118 }, { x: -3, z: -128 },
-  { x: -8, z: -139 }, { x: -8.3, z: -141.4 }, { use: 'winch' }, { x: -7, z: -139 }, { x: 0, z: -141 }, { wait: 'gate' }, { x: 0, z: -150 }, { x: 0, z: -165 }, { x: 0, z: -170 }, { wait: 'guardian' },
+  { x: -0.4, z: 4 }, { x: 1.2, z: -6 }, { x: 3.4, z: -20 }, { x: 4.7, z: -33 }, { x: 1.2, z: -36.6 }, { use: 'bow' },
+  { x: 3.8, z: -40, quiet: true }, { x: 4.6, z: -46, quiet: true }, { x: 5, z: -51, quiet: true }, { takedown: 'village-1' }, { use: 'blade' },
+  { x: 6, z: -57 }, { x: 2.4, z: -67 }, { x: 0.8, z: -73 }, { x: -5, z: -76.4 }, { x: -5, z: -82 }, { use: 'oathkeeper' }, { use: 'shrine' }, { x: -5, z: -81.6 }, { x: -5, z: -76.2 }, { x: 3.4, z: -76.4 }, { x: 3.4, z: -86 }, { x: 0, z: -89.4 }, { x: 0, z: -95.9 },
+  { use: 'leap' }, { x: 0.8, z: -104.2 }, { x: 0.9, z: -109.8 }, { x: 0.7, z: -111.6 }, { use: 'climb' }, { x: 0, z: -118 }, { x: -3, z: -129 },
+  { x: -8, z: -139 }, { x: -8.3, z: -141.4 }, { use: 'winch' }, { x: -7.8, z: -140.6 }, { x: -7.6, z: -137 }, { x: 0, z: -138 }, { wait: 'gate' }, { x: 0, z: -150 }, { x: 0, z: -165 }, { x: 0, z: -170 }, { wait: 'guardian' },
 ];
 
 /**
@@ -47,15 +48,21 @@ export class Bot {
   private travel(i: InputFrame): InputFrame {
     const { sim } = this, h = sim.hero, g = ROUTE[this.step];
     if (h.state.name !== 'move' || !g) return i;
-    if (h.hp < 60 && sim.player.heals > 0) { i.pressed.heal = true; return i; }
+    if (h.hp < 120 && sim.player.heals > 0) { i.pressed.heal = true; return i; }
     if ('use' in g) {
       this.step++;
-      if (g.use === 'winch' && sim.progress.gate > 0) return i;
+      if ((g.use === 'winch' && sim.progress.gate > 0) || sim.progress.taken.has(g.use)) return i;
+      if (g.use === 'blade' && dist2D(h.pos, sim.actors.find((a) => a.brain?.spawn.id === 'village-1')!.pos) > 1.8) { this.step--; this.go(i, yawTo(h.pos, sim.actors.find((a) => a.brain?.spawn.id === 'village-1')!.pos)); return i; }
       i.pressed.interact = true;
       return i;
     }
     if ('wait' in g) { if (g.wait === 'gate' && sim.progress.gate >= 1) this.step++; return i; }
-    const d = dist2D(h.pos, g);
+    if ('takedown' in g) { // right behind him, unheard; if that fails the fight takes over and the next step takes the blade
+      const e = sim.actors.find((a) => a.brain?.spawn.id === g.takedown); if (!e || !alive(e)) { this.step++; return i; }
+      if (sim.takedownTarget()) { i.pressed.interact = true; return i; } this.go(i, yawTo(h.pos, e.pos), 0.6); return i;
+    }
+    const d = dist2D(h.pos, g); if (!!g.quiet !== sim.player.crouching && this.tick % 30 === 0) i.pressed.crouch = true;
+    i.sprint = !g.quiet && d > 1.6;
     if (d < 0.45) { this.step++; this.stuck = 0; return i; }
     this.stuck = Math.hypot(h.pos.x - h.prev.x, h.pos.z - h.prev.z) < 0.004 ? this.stuck + 1 : 0;
     this.go(i, Math.atan2(g.x - h.pos.x, g.z - h.pos.z) + (this.stuck > 40 ? 1.2 : 0), d < 1.2 ? 0.5 : 1);
@@ -80,8 +87,8 @@ export class Bot {
       }
       return i;
     }
-    if (h.hp < 45 && sim.player.heals > 0 && d > 3) { i.pressed.heal = true; return i; }
-    if (d > 2.0 + f.radius * 0.6) this.go(i, to);
+    if (h.hp < 110 && sim.player.heals > 0 && d > 3) { i.pressed.heal = true; return i; }
+    if (d > (sim.player.weapon === 'fists' ? 1.1 : 2.0) + f.radius * 0.6) { this.go(i, to); i.sprint = d > 4; }
     else if (this.tick % 9 === 0 && sim.player.stamina > 28) i.pressed[sim.player.combo >= 2 && f.brain!.def.armored ? 'heavy' : 'light'] = true;
     return i;
   }

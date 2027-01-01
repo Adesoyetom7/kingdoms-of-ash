@@ -9,18 +9,18 @@ import { emptyInput } from '../src/sim/types';
 
 const placed = L.structures.filter((s): s is Placed => s.kind === 'asset'), gates = placed.filter((s) => s.id === 'royalGate');
 const fresh = async () => Simulation.create({ ...L, spawns: [] }, 1);
-const put = (sim: Simulation, x: number, z: number) => { sim.hero.pos = { x, y: (sim.physics.groundBelow({ x, y: 40, z }, 80) ?? terrainHeight(x, z)) + 0.05, z }; sim.physics.place(sim.hero); };
-const walk = (sim: Simulation, yaw: number, s: number) => { for (let i = 0; i < s * 60; i++) sim.advance(1 / 60, { ...emptyInput(), moveX: Math.sin(yaw), moveZ: Math.cos(yaw), lookYaw: yaw }); };
+const put = (sim: Simulation, x: number, z: number) => { sim.hero.pos = { x, y: (sim.physics.groundBelow({ x, y: 40, z }, 80) ?? terrainHeight(x, z)) + 0.05, z }; sim.physics.place(sim.hero); sim.hero.vx = sim.hero.vz = 0; };
+const walk = (sim: Simulation, yaw: number, s: number) => { if (!sim.hero.vx && !sim.hero.vz) sim.hero.yaw = yaw; for (let i = 0; i < s * 60; i++) sim.advance(1 / 60, { ...emptyInput(), moveX: Math.sin(yaw), moveZ: Math.cos(yaw), lookYaw: yaw, sprint: true }); };
 
 describe('official environment', () => {
-  it('uses all three assets, many times, and never twice in a row the same way', () => {
-    expect(gates.length).toBe(3); expect(placed.filter((s) => s.id === 'ruinedWall').length).toBeGreaterThan(20); expect(placed.filter((s) => s.id === 'royalPillar').length).toBeGreaterThan(25);
+  it('uses every asset, many times, and never twice in a row the same way', () => {
+    expect(gates.length).toBe(4); expect(placed.filter((s) => s.id === 'ruinedWall').length).toBeGreaterThan(20); for (const id of Object.keys(ASSETS)) expect(placed.some((s) => s.id === id), id).toBe(true); expect(placed.filter((s) => s.id === 'royalPillar').length).toBeGreaterThan(25);
     expect(new Set(placed.map((s) => [s.id, s.variant, s.mirror, s.scale.toFixed(2), s.yaw.toFixed(1)].join())).size).toBeGreaterThan(placed.length * 0.8);
   });
   it('stands every piece in the ground, never above it', () => { for (const s of placed) if (s.y === undefined) expect(footOf(s)).toBeLessThanOrEqual(terrainHeight(s.x, s.z)); });
   it('lets Ade walk through the open gates, both ways, off centre too', async () => {
     const sim = await fresh(), g = gates.find((s) => s.z > -40)!;
-    for (const off of [-1.2, 0, 1.2]) for (const dir of [Math.PI, 0]) { put(sim, g.x + off, g.z - 5 * Math.cos(dir)); walk(sim, dir, 2.4); expect((sim.hero.pos.z - g.z) * Math.cos(dir)).toBeGreaterThan(3); }
+    for (const off of [-1.2, 0, 1.2]) for (const dir of [Math.PI, 0]) { put(sim, g.x + off, g.z - 5 * Math.cos(dir)); walk(sim, dir, 2.2); expect((sim.hero.pos.z - g.z) * Math.cos(dir)).toBeGreaterThan(3); }
     sim.dispose();
   });
   it('is solid at the towers of a gate, at walls and at pillars', async () => {
@@ -38,7 +38,7 @@ describe('official environment', () => {
   it('keeps every spawn, patrol, checkpoint, prompt and climb clear of stone', async () => {
     const sim = await fresh(), spots = [...L.spawns.flatMap((s) => [[s.x, s.z], ...(s.patrol ?? [])]), ...L.checkpoints.map((c) => [c.x, c.z])] as [number, number][];
     for (const [x, z] of spots) { const y = sim.physics.groundBelow({ x, y: terrainHeight(x, z) + 2, z }, 6)!; expect(sim.physics.roomFor({ x, y, z }, 0.45), `${x}, ${z}`).toBe(true); }
-    for (const s of placed) for (const i of L.interactables) expect(Math.hypot(s.x - i.x, s.z - i.z), i.id).toBeGreaterThan(1.6); sim.dispose();
+    for (const s of placed) for (const i of L.interactables) if (i.y === undefined) expect(Math.hypot(s.x - i.x, s.z - i.z), i.id).toBeGreaterThan(1.6); sim.dispose();
   });
   it('gives soldiers a way through the gate and round the columns', async () => {
     const sim = await fresh(), nav = new Nav(sim.physics), at = (x: number, z: number) => ({ x, y: terrainHeight(x, z), z });
@@ -50,5 +50,21 @@ describe('official environment', () => {
   it('closes the Throne Court all the way round', async () => {
     const sim = await fresh(); for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; if (Math.cos(a) > 0.95) continue; put(sim, 0, L.arena.z); walk(sim, a, 7); expect(Math.hypot(sim.hero.pos.x - L.arena.x, sim.hero.pos.z - L.arena.z), `${i}`).toBeLessThan(21); } sim.dispose();
   }, 30000);
+  it('lets Ade into the shelter and out again, with a floor underfoot', async () => {
+    const sim = await fresh(), h = placed.find((s) => s.id === 'villageHouse')!, door = h.x - 0.2 * h.scale; put(sim, door, h.z - 4.4); walk(sim, 0, 1.2); expect(sim.hero.pos.z).toBeGreaterThan(h.z - 0.6); expect(sim.hero.pos.y).toBeGreaterThan(footOf(h) + 0.2); expect(sim.physics.roomFor(sim.hero.pos, 0.34)).toBe(true);
+    sim.hero.pos.x = door; sim.hero.vx = sim.hero.vz = 0; sim.physics.place(sim.hero); walk(sim, Math.PI, 1.4); expect(sim.hero.pos.z).toBeLessThan(h.z - 3.2); put(sim, h.x + 1.5, h.z - 4.4); walk(sim, 0, 1.2); expect(sim.hero.pos.z).toBeLessThan(h.z - 1.2); sim.dispose();
+  });
+  it('lets a plain walk climb a stair, as a run does', async () => { const sim = await fresh(); put(sim, 13.5, -119.4); sim.hero.yaw = Math.PI; for (let i = 0; i < 300; i++) sim.advance(1 / 60, { ...emptyInput(), moveZ: -1 }); expect(sim.hero.pos.y).toBeGreaterThan(7.3); sim.dispose(); });
+  it('carries Ade up and down every royal stair without a step or a fall', async () => {
+    const sim = await fresh(); for (const s of placed.filter((p) => p.id === 'royalStaircase')) {
+      put(sim, s.x + Math.sin(s.yaw) * 2.9, s.z + Math.cos(s.yaw) * 2.9); const low = sim.hero.pos.y; let y = low; const climb = (yaw: number) => { for (let i = 0; i < 75; i++) { walk(sim, yaw, 1 / 60); expect(Math.abs(sim.hero.pos.y - y)).toBeLessThan(0.16); y = sim.hero.pos.y; } };
+      climb(s.yaw + Math.PI); expect(y - low).toBeGreaterThan(1.8); climb(s.yaw); expect(Math.abs(y - low)).toBeLessThan(0.3);
+    } sim.dispose();
+  });
+  it('keeps the causeway shut until the Oathkeeper is taken', async () => {
+    const sim = await fresh(); put(sim, 0, -89.4); walk(sim, Math.PI, 1.5); expect(sim.hero.pos.z).toBeGreaterThan(-91.6); put(sim, -5, -82); expect(sim.progress.prompt()?.text).toBe('Take up the Oathkeeper');
+    sim.progress.tryInteract(); for (let i = 0; i < 60 * 30 && (sim.cutscene || i < 200); i++) sim.advance(1 / 60, emptyInput()); expect(sim.player.owned.has('oathkeeper')).toBe(true); expect(sim.progress.checkpoint.id).toBe('shrine');
+    put(sim, 0, -89.4); walk(sim, Math.PI, 1.2); expect(sim.hero.pos.z).toBeLessThan(-93); sim.dispose();
+  });
   it('describes a shape for every variant that is placed', () => { for (const s of placed) { expect(ASSETS[s.id].variants[s.variant ?? 'whole']).toBeDefined(); expect(assetColliders(s).length).toBeGreaterThan(0); } });
 });

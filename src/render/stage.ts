@@ -6,6 +6,8 @@ import { CORRUPTION } from '../config/ashbound';
 import { ENEMIES } from '../config/enemies';
 import { engaged } from '../sim/enemy';
 import { terrainHeight } from '../level/terrain';
+import { footOf } from '../level/placement';
+import { ASSETS } from '../config/environment';
 import { dist2D } from '../sim/math';
 import type { Simulation } from '../sim/simulation';
 import type { Vec3 } from '../level/types';
@@ -25,7 +27,7 @@ import { AssetField } from './world/assets';
 import { createGround, groundMix, createSky, createVista, createWater, skyEnvironment, SUN } from './world/backdrop';
 import { createBanners, createCanopies, createGrass } from './world/foliage';
 import { QUALITY, type Quality } from '../config/quality';
-import { buildGate, buildStatics } from './world/kit';
+import { buildGate, buildWard, buildStatics } from './world/kit';
 import { worldMaterial } from './world/materials';
 
 type RGB = [number, number, number];
@@ -43,7 +45,7 @@ export class Stage {
   private sun = new DirectionalLight(A.sunColor, A.sunIntensity); private fill = new DirectionalLight(A.cameraFill, A.cameraFillIntensity);
   private lamps: PointLight[] = []; private flameList: Flame[] = []; private flames!: ReturnType<typeof createFlames>;
   private sky = createSky(); private vista = createVista(); private grass!: ReturnType<typeof createGrass>; private water = createWater();
-  private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private assets!: AssetField; private gateY = 0; private shrineFlame = -1;
+  private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private thorns?: Mesh; private wardGlow?: ReturnType<typeof createSeal>; private assets!: AssetField; private gateY = 0; private shrineFlame = -1;
   private wind = new Vector3(); private t = 0; private smokeT = 0;
 
   readonly weather = new Weather(); private fog!: FogExp2; private hemi!: HemisphereLight; private tint = new Color();
@@ -77,14 +79,16 @@ export class Stage {
         this.gate = new Mesh(buildGate(L.gate.width, L.gate.height), mat); this.gate.castShadow = this.gate.receiveShadow = true; this.gateY = sim.gateY;
         this.gate.position.set(L.gate.x, this.gateY, L.gate.z); root.add(this.gate);
         this.seal = createSeal(L.arena.sealHalfWidth * 2 + 3, 7); this.seal.mesh.position.set(L.arena.x, terrainHeight(0, L.arena.sealZ) + 3.4, L.arena.sealZ); root.add(this.seal.mesh);
+        if (L.ward) { const w = L.ward, m = (this.thorns = new Mesh(buildWard(w.w, w.h), mat)); m.castShadow = true; m.position.set(w.x, w.y - 0.05, w.z); this.wardGlow = createSeal(w.w + 1, w.h + 0.8); this.wardGlow.mesh.position.set(w.x, w.y + w.h / 2, w.z); root.add(m, this.wardGlow.mesh); }
       }],
       ['Lighting the fires', () => {
         for (const s of L.structures) {
           if (s.kind === 'brazier' && s.lit) this.flameList.push({ x: s.x, y: terrainHeight(s.x, s.z) + 1.12, z: s.z, size: 0.62 });
+          if (s.kind === 'asset' && !s.cold && ASSETS[s.id].flame) { const f = ASSETS[s.id].flame!; this.flameList.push({ x: s.x, y: footOf(s) + f.y * s.scale, z: s.z, size: f.size * s.scale }); }
           if (s.kind === 'fire') this.flameList.push({ x: s.x, y: terrainHeight(s.x, s.z) + 0.05, z: s.z, size: s.size });
         }
         const sh = L.interactables.find((i) => i.kind === 'shrine')!; this.shrineFlame = this.flameList.length;
-        this.flameList.push({ x: sh.x, y: terrainHeight(sh.x, sh.z) + 1.2, z: sh.z, size: 0.4 });
+        this.flameList.push({ x: sh.x, y: (sh.y ?? terrainHeight(sh.x, sh.z)) + 1.52, z: sh.z - 1.7, size: 0.4 });
         this.flames = createFlames(this.flameList); root.add(this.flames.mesh);
         for (let i = 0; i < 4; i++) { const p = new PointLight(A.fire.color, 0, A.fire.reach, 1.6); this.lamps.push(p); root.add(p); }
         this.grass = createGrass(1, L); root.add(this.grass.group, createCanopies(L), createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, ...this.flares.meshes); this.pickups.sync(this.sim);
@@ -237,7 +241,7 @@ export class Stage {
 
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.gate.position.y = this.gateY - sim.progress.gate * sim.level.gate.height * 1.02 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);
-    this.seal.update(t, dt, sim.progress.sealed); this.sky.update(t); this.vista.update(t); this.grass.update(t, cam.position.z); this.assets.update(cam, dt); this.water.update(t); this.flames.update(t);
+    this.seal.update(t, dt, sim.progress.sealed); if (this.thorns) { const on = sim.progress.warded; this.wardGlow!.update(t, dt, on); if (!on && this.thorns.visible) { this.thorns.scale.y = Math.max(0.01, this.thorns.scale.y - dt * 0.8); this.thorns.visible = this.thorns.scale.y > 0.02; } } this.sky.update(t); this.vista.update(t); this.grass.update(t, cam.position.z); this.assets.update(cam, dt); this.water.update(t); this.flames.update(t);
     this.ash.update(t, px); const slow = gameDt * sim.clock.world; this.particles.update(slow, px); this.flares.update(gameDt, cam);
   }
 }

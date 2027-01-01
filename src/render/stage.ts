@@ -1,6 +1,7 @@
 import { AmbientLight, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PCFShadowMap, PointLight, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { hitImpact, IMPACT, TRAILS, type Impact, type ImpactId } from '../config/impact';
 import { ATMOSPHERE as A } from '../config/atmosphere';
+import { Weather } from './effects/weather';
 import { CORRUPTION } from '../config/ashbound';
 import { ENEMIES } from '../config/enemies';
 import { engaged } from '../sim/enemy';
@@ -45,6 +46,7 @@ export class Stage {
   private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private assets!: AssetField; private gateY = 0; private shrineFlame = -1;
   private wind = new Vector3(); private t = 0; private smokeT = 0;
 
+  readonly weather = new Weather(); private fog!: FogExp2; private hemi!: HemisphereLight; private tint = new Color();
   private contact = new ContactShadows(); private arrows = new ArrowView(); private pickups = new PickupView();
 
   constructor(private sim: Simulation) {}
@@ -60,12 +62,12 @@ export class Stage {
     return [
       ['Raising the sky', () => {
         gl.shadowMap.enabled = true; gl.shadowMap.type = PCFShadowMap;
-        scene.fog = new FogExp2(new Color().setRGB(...A.fog.near), A.fog.density);
-        scene.environment = skyEnvironment(gl); scene.environmentIntensity = 0.75;
+        scene.fog = this.fog = new FogExp2(new Color().setRGB(...A.fog.near), A.fog.density);
+        scene.environment = skyEnvironment(gl); scene.environmentIntensity = 0.95;
         root.add(this.sky.mesh, this.vista.mesh);
-        this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(A.shadow.size); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.035;
+        this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(A.shadow.size); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = A.shadow.soft; this.sun.shadow.intensity = A.shadow.strength;
         const c = this.sun.shadow.camera, e = A.shadow.extent; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 1; c.far = 110;
-        root.add(this.contact.mesh, this.sun, this.sun.target, this.fill, this.fill.target, new HemisphereLight(A.skyFill, A.groundFill, A.fillIntensity), new AmbientLight(0xffffff, 0.12));
+        root.add(this.contact.mesh, this.sun, this.sun.target, this.fill, this.fill.target, (this.hemi = new HemisphereLight(A.skyFill, A.groundFill, A.fillIntensity)), new AmbientLight(0xffffff, A.ambient), this.weather.group);
       }],
       ['Laying the ash', () => { root.add(createGround(L), this.water.group); }],
       ['Building the homeland', () => {
@@ -84,7 +86,7 @@ export class Stage {
         const sh = L.interactables.find((i) => i.kind === 'shrine')!; this.shrineFlame = this.flameList.length;
         this.flameList.push({ x: sh.x, y: terrainHeight(sh.x, sh.z) + 1.2, z: sh.z, size: 0.4 });
         this.flames = createFlames(this.flameList); root.add(this.flames.mesh);
-        for (let i = 0; i < 4; i++) { const p = new PointLight(0xff7a2c, 0, 13, 1.7); this.lamps.push(p); root.add(p); }
+        for (let i = 0; i < 4; i++) { const p = new PointLight(A.fire.color, 0, A.fire.reach, 1.6); this.lamps.push(p); root.add(p); }
         this.grass = createGrass(1, L); root.add(this.grass.group, createCanopies(L), createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, ...this.flares.meshes); this.pickups.sync(this.sim);
       }],
       ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), ...(ashboundModel() ? [] : ['soldier' as const]), 'brute', 'guardian'] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
@@ -222,7 +224,7 @@ export class Stage {
 
     // Four lamps follow the nearest flames. The count never changes, so shaders never recompile mid-fight.
     const fl = this.flameList.map((q, i) => ({ i, d: Math.hypot(q.x - f.x, q.z - f.z) })).sort((p, q) => p.d - q.d);
-    this.lamps.forEach((l, i) => { const q = this.flameList[fl[i].i]; l.position.set(q.x, q.y + q.size * 0.9, q.z); l.intensity = 15 * q.size * (0.85 + 0.1 * Math.sin(t * 11 + i * 2) + 0.08 * Math.sin(t * 23.7 + i)) * Math.max(0, 1 - fl[i].d / 34); });
+    this.lamps.forEach((l, i) => { const q = this.flameList[fl[i].i]; l.position.set(q.x, q.y + q.size * 0.9, q.z); l.intensity = A.fire.strength * q.size * (0.85 + 0.1 * Math.sin(t * 11 + i * 2) + 0.08 * Math.sin(t * 23.7 + i)) * Math.max(0, 1 - fl[i].d / 34); });
     if ((this.smokeT -= dt) < 0) {
       this.smokeT = 0.16;
       for (const q of fl.slice(0, 4)) { const s = this.flameList[q.i]; if (q.d > 40) continue;
@@ -230,6 +232,8 @@ export class Stage {
         if (Math.random() < 0.6) this.particles.burst({ at: { x: s.x, y: s.y + 0.3, z: s.z }, n: 1, color: 0xff7a30, intensity: 2.6, speed: [0.5, 1.6], size: [0.015, 0.035], life: [1, 2.4], glow: 1, gravity: -0.7, dir: { x: 0.3, y: 1, z: 0.1 }, spread: 0.4, drag: 0.7, jitter: 0.3 });
       }
     }
+
+    const mood = this.weather.update(dt, sim.cutscene ? cam.position.z : h.pos.z); this.fog.density = A.fog.density * mood.fog * (1 + this.weather.rain * 0.3); this.fog.color.setRGB(A.fog.near[0] * mood.tint[0], A.fog.near[1] * mood.tint[1], A.fog.near[2] * mood.tint[2]); this.sun.intensity = A.sunIntensity * mood.light; this.hemi.intensity = A.fillIntensity * (0.5 + 0.5 * mood.light); this.sun.color.set(A.sunColor).multiply(this.tint.setRGB(...mood.tint));
 
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.gate.position.y = this.gateY - sim.progress.gate * sim.level.gate.height * 1.02 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);

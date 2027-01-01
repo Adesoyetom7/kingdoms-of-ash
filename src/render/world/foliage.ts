@@ -38,9 +38,9 @@ export function createGrass(density: number, level: LevelDef) {
       vec3 iw = instanceMatrix[3].xyz; float gust = sin(uTime*1.1 + iw.x*0.22 + iw.z*0.17) * 0.5 + 0.5, sway = (sin(uTime*2.1 + iw.x*0.7 + iw.z*0.5) * 0.35 + 0.65) * gust + sin(uTime*5.3 + iw.x*2.1) * 0.08;
       vTip = clamp(position.y * 3.4, 0.0, 1.0); transformed.x += sway * position.y * position.y * 1.5; transformed.z += sway * position.y * position.y * 0.5;`);
     // Dark at the root, bright at the tip, and lit through from behind when the sun is ahead.
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTip;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.42, 1.18, vTip);').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = diffuseColor.rgb * vec3(0.24, 0.22, 0.10) * vTip * vTip;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTip;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.42, 1.18, vTip);').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = diffuseColor.rgb * vec3(0.11, 0.12, 0.09) * vTip * vTip;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
-  const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), c = new Color(), gold = new Color(0xa39152), straw = new Color(0x83794a), green = new Color(0x55692f), burnt = new Color(0x3a3228), rot = level.structures.filter((s) => s.kind === 'corruption');
+  const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), c = new Color(), gold = new Color(0x76745a), straw = new Color(0x625f4c), green = new Color(0x47553a), burnt = new Color(0x33302b), rot = level.structures.filter((s) => s.kind === 'corruption');
   const built = level.structures.filter((s): s is Placed => s.kind === 'asset');
   const blocked = level.structures.flatMap((s) => (s.kind === 'house' ? [[s.x, s.z, s.r + 0.3]] : s.kind === 'tower' || s.kind === 'pillar' ? [[s.x, s.z, s.r]] : []));
   for (let z0 = 22; z0 > -146; z0 -= 12) {
@@ -57,7 +57,7 @@ export function createGrass(density: number, level: LevelDef) {
     const im = new InstancedMesh(geo, mat, list.length); list.forEach((x, i) => { im.setMatrixAt(i, x); im.setColorAt(i, cols[i]); });
     im.receiveShadow = true; im.computeBoundingSphere(); group.add(im); strips.push({ mesh: im, z: z0 - 6, full: list.length });
   }
-  const sm = new MeshStandardMaterial({ color: 0x7d7266, roughness: 1, flatShading: true }), stones = new InstancedMesh(new IcosahedronGeometry(0.12, 1), sm, 1100);
+  const sm = new MeshStandardMaterial({ color: 0x66645f, roughness: 1, flatShading: true }), stones = new InstancedMesh(new IcosahedronGeometry(0.12, 1), sm, 1100);
   for (let i = 0; i < 1100; i++) {
     let z = 12 - r() * 210; if (z < RAVINE.near + 3 && z > RAVINE.far - 4) z -= 30;
     const x = centreX(z) + (r() - 0.5) * 2 * (pathHalfWidth(z) + 2), s = 0.22 + r() ** 4 * 1.7;
@@ -86,10 +86,10 @@ export function createCanopies(level: LevelDef) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.uTime = time;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 iw = instanceMatrix[3].xyz; transformed.xy += 0.035 * vec2(sin(uTime*1.7 + iw.x + position.y*3.0), sin(uTime*2.3 + iw.z + position.x*3.0));').replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * normalize(vec3(0.0, 1.0, 0.0) + 0.45 * (mat3(instanceMatrix) * normal));');
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = diffuseColor.rgb * vec3(0.12, 0.10, 0.03);');
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = diffuseColor.rgb * vec3(0.05, 0.06, 0.04);');
   };
   const near: [Matrix4, Color][] = [], far: [Matrix4, Color][] = [], q = new Quaternion(), q2 = new Quaternion(), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
-  const card = (out: [Matrix4, Color][], x: number, y: number, z: number, s: number, lie: number, tone: number, red = 0) => { q.setFromAxisAngle(Y, r() * 6.28).multiply(q2.setFromAxisAngle(X, -Math.PI / 2 * lie + (r() - 0.5) * 0.7)); out.push([new Matrix4().compose(new Vector3(x, y, z), q, new Vector3(s, s, s)), red ? new Color(2.5 + tone, 0.36 + tone * 0.35, 0.75) : new Color(0.84 + tone, 0.92 + tone * 0.9, 0.66 + tone * 0.6)]); };
+  const card = (out: [Matrix4, Color][], x: number, y: number, z: number, s: number, lie: number, tone: number, red = 0) => { q.setFromAxisAngle(Y, r() * 6.28).multiply(q2.setFromAxisAngle(X, -Math.PI / 2 * lie + (r() - 0.5) * 0.7)); out.push([new Matrix4().compose(new Vector3(x, y, z), q, new Vector3(s, s, s)), red ? new Color(2.5 + tone, 0.36 + tone * 0.35, 0.75) : new Color(0.72 + tone * 0.9, 0.84 + tone * 0.9, 0.78 + tone * 0.8)]); };
   const crown = (t: { x: number; z: number; h: number; r: number }, out: [Matrix4, Color][], n: number, k: number, red = 0) => { for (const p of acaciaPads(t).pads) for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * p.r, up = (1 - (d / p.r) ** 2) * p.r * 0.3; card(out, p.x + Math.sin(a) * d, p.y + 0.15 + up * r(), p.z + Math.cos(a) * d, (0.9 + r() * 0.7) * k, 0.8, (r() - 0.35) * 0.5 + up * 0.12, red); } };
   for (const s of level.structures) if (s.kind === 'tree') crown(s, near, 44, 1);
   for (const [i, t] of wildTrees().entries()) crown(t, far, 13, 1.75, i % 9 === 4 ? 1 : 0); // here and there one of the red trees from the sheet

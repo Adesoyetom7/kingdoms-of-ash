@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Bloom, BrightnessContrast, EffectComposer, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import { memo, useEffect, useRef } from 'react';
 import { HalfFloatType, NoToneMapping, type PerspectiveCamera } from 'three';
@@ -28,12 +28,13 @@ const View = memo(function View() {
     <Canvas shadows frameloop={DEV ? 'never' : 'always'} dpr={Q.dpr} camera={{ fov: 52, near: 0.1, far: 900 }} gl={{ antialias: false, toneMapping: NoToneMapping, powerPreference: 'high-performance' }}>
       <Loop />
       <EffectComposer multisampling={Q.msaa} frameBufferType={HalfFloatType}>
-        <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.25} intensity={0.75} radius={0.72} />
+        <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.25} intensity={0.38} radius={0.6} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        <Vignette offset={0.22} darkness={0.62} />
+        <Vignette offset={0.22} darkness={0.5} />
 
-        <BrightnessContrast brightness={0.02} contrast={0.15} />
-        <Noise premultiply opacity={0.16} />
+        <HueSaturation saturation={-0.06} />
+        <BrightnessContrast brightness={0.025} contrast={0.13} />
+        <Noise premultiply opacity={0.1} />
       </EffectComposer>
     </Canvas>
   );

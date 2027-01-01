@@ -5,6 +5,7 @@ import { buildTerrainMesh, centreX, noise2, terrainHeight, VALLEY } from '../../
 import { edgeOf, type Placed } from '../../level/placement';
 import type { LevelDef, StructureOf } from '../../level/types';
 import { rng } from '../../sim/math';
+import { FLASH } from '../effects/weather';
 import { worldMaterial } from './materials';
 
 export const SUN = new Vector3(...ATMOSPHERE.sunDir).normalize();
@@ -13,26 +14,25 @@ const SKY_FN = /* glsl */ `
 float sh(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*43758.5453); }
 float sn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+vec2(1,1)),f.x),f.y); }
 float sf(vec2 p){ float a=0.0,m=0.5; for(int i=0;i<5;i++){ a+=sn(p)*m; p=p*2.03+17.0; m*=0.5; } return a; }
+uniform float uFlash;
 vec3 koaSky(vec3 d, vec3 sun, float t){
+  // A closed lid of cloud. Light leaks through where it is thin, and a colder band of distance lies along the horizon.
   float h = max(d.y, 0.0), g = max(dot(d, sun), 0.0);
-  vec3 low = vec3(0.95,0.59,0.39), mid = vec3(0.46,0.36,0.44), top = vec3(0.13,0.18,0.33);
-  vec3 c = mix(low, mid, smoothstep(0.0, 0.24, h)); c = mix(c, top, smoothstep(0.14, 0.75, h));
-  c += vec3(1.05,0.50,0.20) * (0.26*g*g*g + 0.55*pow(g, 14.0));
-  vec2 uv = d.xz / (h + 0.16);
-  float a = sf(uv*0.62 + vec2(t*0.005, t*0.003)), b = sf(uv*1.7 - vec2(t*0.009, 0.0) + a*1.8), w = sf(uv*vec2(0.5,2.6) + 4.0 + a);
-  float body = a*0.62 + b*0.42, cover = smoothstep(0.42, 0.64, body) * smoothstep(0.0, 0.09, h), thick = smoothstep(0.42, 0.72, body);
-  // Clouds are slate in the middle and catch peach and rose light along their thin edges.
-  vec3 edge = mix(vec3(0.74,0.47,0.40), vec3(1.5,0.74,0.36), pow(g, 1.6)), cloud = mix(edge, mix(vec3(0.27,0.215,0.285), vec3(0.42,0.27,0.24), pow(g, 2.0)), thick);
-  c = mix(c, cloud, cover*0.9);
-  c += edge * 0.16 * smoothstep(0.5, 0.8, w) * smoothstep(0.02,0.12,h) * smoothstep(0.55,0.2,h) * (1.0-cover);
-  float disc = smoothstep(0.9985, 0.9991, g);
-  c += vec3(7.0,3.4,1.4) * disc * (1.0 - cover*0.8);
+  vec2 uv = d.xz / (h + 0.22);
+  float a = sf(uv*0.55 + vec2(t*0.006, t*0.003)), b = sf(uv*1.5 - vec2(t*0.010, 0.0) + a*1.9), w = sf(uv*vec2(0.45,2.2) + 4.0 + a);
+  float thick = smoothstep(0.30, 0.72, a*0.62 + b*0.46);
+  vec3 thin = vec3(0.47,0.515,0.56), deep = vec3(0.135,0.155,0.185), c = mix(thin, deep, thick);
+  c *= mix(0.92, 0.66, smoothstep(0.1, 0.9, h));
+  c += vec3(0.52,0.52,0.49) * pow(g, 5.0) * (1.0 - thick*0.75) + vec3(0.14,0.14,0.13) * g * g;
+  vec3 low = mix(vec3(0.40,0.445,0.49), vec3(0.53,0.50,0.46), pow(g, 2.0)); // the faintest warmth, low and far away
+  c = mix(low, c, smoothstep(0.0, 0.26, h + (w - 0.5)*0.10));
+  c += vec3(0.55,0.62,0.75) * uFlash * smoothstep(0.35, 0.75, b) * (0.35 + thick);
   return c;
 }`;
 
 export function createSky() {
   const mat = new ShaderMaterial({
-    side: BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN }, uTime: { value: 0 } },
+    side: BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN }, uTime: { value: 0 }, uFlash: FLASH },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 vDir; uniform vec3 uSun; uniform float uTime; ${SKY_FN}\nvoid main(){ gl_FragColor = vec4(koaSky(normalize(vDir), uSun, uTime), 1.0); }`,
   });
@@ -79,12 +79,12 @@ export function createGround(level: LevelDef) {
 
 /** The river in the gorge and the falls that feed it. */
 export function createWater() {
-  const time = { value: 0 }, group = new Group(), noise = SKY_FN.slice(0, SKY_FN.indexOf('vec3 koaSky'));
-  const river = new ShaderMaterial({ transparent: true, fog: false, uniforms: { uTime: time, uSun: { value: SUN } }, vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+  const time = { value: 0 }, group = new Group(), noise = SKY_FN.slice(0, SKY_FN.indexOf('uniform float uFlash'));
+  const river = new ShaderMaterial({ transparent: true, fog: false, uniforms: { uTime: time, uSun: { value: SUN }, uFlash: FLASH }, vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec3 vW; uniform float uTime; uniform vec3 uSun; ${SKY_FN}
       void main(){ vec2 p=vW.xz*0.16; float a=sf(p+vec2(uTime*0.05,uTime*0.09)), b=sf(p*2.7-vec2(uTime*0.12,0.0)); vec3 v=normalize(cameraPosition-vW), n=normalize(vec3((a-0.5)*0.5,1.0,(b-0.5)*0.5));
-        float f=0.06+0.94*pow(1.0-max(dot(n,v),0.0),4.0); vec3 r=reflect(-v,n); r.y=abs(r.y)+0.02; vec3 c=mix(vec3(0.018,0.05,0.055),koaSky(normalize(r),uSun,uTime),f*0.75); c+=vec3(0.5,0.46,0.44)*smoothstep(0.62,0.74,b*0.6+a*0.5)*0.35;
-        float d=length(cameraPosition-vW), h=1.0-exp(-d*0.0065); gl_FragColor=vec4(mix(c,koaSky(normalize(vec3(-v.x,0.05,-v.z)),uSun,uTime)*0.62,h),0.94); }` });
+        float f=0.06+0.94*pow(1.0-max(dot(n,v),0.0),4.0); vec3 r=reflect(-v,n); r.y=abs(r.y)+0.02; vec3 c=mix(vec3(0.02,0.04,0.045),koaSky(normalize(r),uSun,uTime),f*0.7); c+=vec3(0.44,0.47,0.5)*smoothstep(0.62,0.74,b*0.6+a*0.5)*0.35;
+        float d=length(cameraPosition-vW), h=1.0-exp(-d*0.0065); gl_FragColor=vec4(mix(c,koaSky(normalize(vec3(-v.x,0.05,-v.z)),uSun,uTime)*0.8,h),0.94); }` });
   /** Where the far wall of the valley starts to rise. */
   const terrainEdge = (z: number) => { let x = 60; while (x < 108 && terrainHeight(x, z) < -4) x += 0.5; return x - 0.5; };
   const add = (w: number, d: number, x: number, z: number) => { const m = new Mesh(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), river); m.position.set(x, VALLEY.water, z); group.add(m); };
@@ -92,7 +92,7 @@ export function createWater() {
   const fall = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, uniforms: { uTime: time }, vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec3 p=position; p.z+=sin(uv.x*9.0)*0.35+(1.0-uv.y)*(1.0-uv.y)*1.6; vec4 w=modelMatrix*vec4(p,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec2 vUv; varying vec3 vW; uniform float uTime; ${noise}
       void main(){ float y=vW.y; float a=sf(vec2(vUv.x*14.0,y*0.22+uTime*1.9)), b=sf(vec2(vUv.x*34.0+3.0,y*0.5+uTime*3.1)); float e=smoothstep(0.0,0.14,vUv.x+(a-0.5)*0.16)*smoothstep(1.0,0.86,vUv.x+(a-0.5)*0.16);
-        float d=length(cameraPosition-vW), h=1.0-exp(-d*0.006); vec3 c=mix(vec3(0.13,0.16,0.20),vec3(0.66,0.58,0.55),smoothstep(0.3,0.75,a*0.6+b*0.5)); c=mix(c,vec3(0.40,0.28,0.26),h*0.8); gl_FragColor=vec4(c,e*(0.5+0.5*smoothstep(0.25,0.6,a+b*0.4))*mix(1.0,0.35,smoothstep(0.18,0.0,vUv.y))); }` });
+        float d=length(cameraPosition-vW), h=1.0-exp(-d*0.006); vec3 c=mix(vec3(0.14,0.17,0.20),vec3(0.60,0.64,0.68),smoothstep(0.3,0.75,a*0.6+b*0.5)); c=mix(c,vec3(0.33,0.37,0.41),h*0.8); gl_FragColor=vec4(c,e*(0.5+0.5*smoothstep(0.25,0.6,a+b*0.4))*mix(1.0,0.35,smoothstep(0.18,0.0,vUv.y))); }` });
   const drop = (x: number, z: number, w: number, top: number, bottom: number, yaw: number) => { const m = new Mesh(new PlaneGeometry(w, top - bottom, 16, 12), fall); m.position.set(x, (top + bottom) / 2, z); m.rotation.y = yaw; m.renderOrder = 2; group.add(m); };
   drop(-19, -109.6, 8, 9, VALLEY.water - 1, 0); drop(24, -109.4, 6, 8.5, VALLEY.water - 1, 0.1); drop(terrainEdge(-30), -30, 13, 6, VALLEY.water - 1, -1.5); drop(terrainEdge(-58), -58, 7, 7, VALLEY.water - 1, -1.6); drop(terrainEdge(-4), -4, 6, 6, VALLEY.water - 1, -1.55);
   return { group, update: (t: number) => { time.value = t; } };
@@ -132,16 +132,16 @@ export function createVista() {
   for (let i = 0; i < 34; i++) { const a = (i / 34) * 6.283, d = 430 + r() * 130, x = Math.sin(a) * d, z = -100 + Math.cos(a) * d; if (z > 60) continue; add(new ConeGeometry(80 + r() * 80, 50 + r() * 70, 7, 1), x, 6, z, 0.86 + r() * 0.1); }
   const g = mergeGeometries(parts)!;
   const mat = new ShaderMaterial({
-    fog: false, uniforms: { uSun: { value: SUN }, uTime: { value: 0 } },
+    fog: false, uniforms: { uSun: { value: SUN }, uTime: { value: 0 }, uFlash: FLASH },
     vertexShader: 'attribute vec3 aD; varying vec3 vD, vW, vN; void main(){ vD=aD; vN=normal; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec3 vD, vW, vN; uniform vec3 uSun; uniform float uTime; ${SKY_FN}
-      void main(){ vec3 d=normalize(vW-cameraPosition), n=normalize(vN); vec3 haze=koaSky(normalize(vec3(d.x,0.04,d.z)),uSun,uTime)*vec3(0.56,0.52,0.60);
+      void main(){ vec3 d=normalize(vW-cameraPosition), n=normalize(vN); vec3 haze=koaSky(normalize(vec3(d.x,0.04,d.z)),uSun,uTime)*vec3(0.86,0.88,0.90);
         float grain=sf(vec2(vW.x+vW.z,vW.y*0.35)*0.22), crag=sf(vec2(vW.x*0.5+vW.z*0.5,vW.y*1.6)*0.13), lit=max(dot(n,uSun),0.0), side=0.5+0.5*dot(n,normalize(vec3(0.3,0.5,0.8)));
-        vec3 stone=mix(vec3(0.13,0.085,0.07),vec3(0.27,0.185,0.14),grain*0.8+crag*0.5); if(n.y>0.7) stone=mix(stone,vec3(0.15,0.13,0.07),0.7);
+        vec3 stone=mix(vec3(0.085,0.08,0.078),vec3(0.19,0.175,0.16),grain*0.8+crag*0.5); if(n.y>0.7) stone=mix(stone,vec3(0.09,0.10,0.075),0.7);
         float strata=sf(vec2((vW.x+vW.z)*0.02,vW.y*0.55)), rift=smoothstep(0.42,0.3,sf(vec2((vW.x-vW.z*0.7)*0.16+grain,vW.y*0.03))); if(n.y<0.7) stone*=(0.55+0.9*strata)*(1.0-0.6*rift);
-        vec3 body=stone*(vec3(0.42,0.38,0.48)*(0.5+side)+vec3(2.2,1.15,0.6)*lit)*(0.55+0.7*crag);
+        vec3 body=stone*(vec3(0.44,0.48,0.53)*(0.5+side)+vec3(0.55,0.55,0.53)*lit)*(0.55+0.7*crag);
         float a=clamp(vD.r*1.25+0.5*exp(-max(vW.y+6.0,0.0)*0.04),0.0,1.0);
-        vec3 c=mix(body,haze,a); if(vD.g>0.0) c=mix(vec3(0.02),vec3(3.2,1.5,0.5)*vD.g*(0.85+0.15*sin(uTime*0.9+vW.x)),step(0.01,vD.g)); gl_FragColor=vec4(c,1.0); }`,
+        vec3 c=mix(body,haze,a); if(vD.g>0.0) c=mix(vec3(0.02),vec3(2.2,1.0,0.34)*vD.g*(0.85+0.15*sin(uTime*0.9+vW.x)),step(0.01,vD.g)); gl_FragColor=vec4(c,1.0); }`,
   });
   const mesh = new Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = -5;
   return { mesh, update: (t: number) => { mat.uniforms.uTime.value = t; } };

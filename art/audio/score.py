@@ -277,7 +277,7 @@ def crown():
         r = [0, 0, 1, 0, 0, 3, 1, 0][b % 8]; p.play('bass', b, 0, r - 14, 13, .7, 0, .5, .3, .9); p.play('celloShake', b, 0, r - 7, 13, .24, -.35, .5, .6, .9); p.drum('great', b, 'x...........' if b % 2 == 0 else '......o.....', .6); p.drum('dundun', b, '...o.x......', .4, .2)
         if b % 2: p.drum('bell', b, '........o...', .16, .4)
     p.line('trombone', 0, CROWN, .42, -.15, attack=.1); p.line('horn', 8, CROWN, .42, .15, attack=.1, up=7); p.line('trombone', 8, CROWN, .42, -.15, attack=.1); p.voice(p.t(4, 0), 0, .7, who='throat'); p.voice(p.t(12, 0), 0, .7, who='throat'); p.voice(p.t(8, 0), 2, .45, .84); p.put(ins('gong').hit(), p.t(0, 0), .35, 0, .5); return p
-PIECES = {'oath': title, 'opening': opening, 'morning': explore, 'ashfall': danger, 'hunt': combat, 'warlord': boss, 'hollow': lambda: boss(True), 'wrath': wrath, 'dawn': victory, 'dust': defeat, 'sorrow': sorrow, 'ancestors': ancestors, 'hearth': hearth, 'road': brother, 'road-two': lambda: road(True), 'crown': crown}
+PIECES = {'oath': title, 'opening': opening, 'morning': explore, 'ashfall': danger, 'hunt': combat, 'warlord': boss, 'hollow': lambda: boss(True), 'wrath': wrath, 'dawn': victory, 'dust': defeat, 'sorrow': sorrow, 'ancestors': ancestors, 'hearth': hearth, 'road': road, 'road-two': lambda: road(True), 'crown': crown}
 if __name__ == '__main__':
     T = os.path.join(ROOT, 'src/config/musicBank.ts'); have = dict(re.findall(r"'([\w-]+)': (\[[^\]]+\])", open(T).read())) if os.path.exists(T) else {}
     for n in ONLY or PIECES: rng = np.random.default_rng(abs(hash(n)) % 1000 if False else sum(map(ord, n))); have[n] = str(PIECES[n]().finish(n)).replace('True', 'true').replace('False', 'false')

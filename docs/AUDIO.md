@@ -28,7 +28,7 @@ Nothing starts before the first click or key, as browsers require. Volumes and m
 
 The score is the game's own, written and arranged in `art/audio/score.py` and played by recorded instruments, all CC0: VCSL and VSCO 2 CE by Versilian Studios, and the Freesound voices and drums above. 16 pieces, about 12 MB, in `public/audio/music/`.
 
-Two parts are stand-ins. No free kora recording was found, so the **kora part is played on a recorded folk harp**. The **talking drum is a recorded frame drum with its pitch bent**. The balafon and shekere are recordings of the real instruments. A real kora and talking drum player would lift the whole score.
+Three parts are stand-ins. No free kora recording was found, so the **kora part is played on a recorded folk harp**. The **talking drum is a recorded frame drum with its pitch bent**. The **shekere is a recorded cabasa**, its close relative. The balafon is a real one. Real kora, talking drum and shekere players would lift the whole score.
 
 | State | When | Own piece | Reference track |
 |---|---|---|---|

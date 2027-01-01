@@ -4,7 +4,9 @@ import { ATMOSPHERE as A, SCENE_MOODS } from '../config/atmosphere';
 import { SKY, Weather } from './effects/weather';
 import { CORRUPTION } from '../config/ashbound';
 import { ENEMIES } from '../config/enemies';
-import { engaged } from '../sim/enemy';
+import { engaged, RISING, risen } from '../sim/enemy';
+import type { Ground } from '../audio/audio';
+import { RESURRECTION } from '../config/enemies';
 import { terrainHeight } from '../level/terrain';
 import { footOf } from '../level/placement';
 import { ASSETS } from '../config/environment';
@@ -141,7 +143,15 @@ export class Stage {
   }
 
 /** What is underfoot, for footsteps: built stone and paving ring, everything else is earth. */
-  groundAt(p: { x: number; y: number; z: number }): 'earth' | 'stone' { return p.y > terrainHeight(p.x, p.z) + 0.3 || groundMix(p.x, p.z, [])[1] > 0.45 ? 'stone' : 'earth'; }
+  /** What a foot meets there. */
+  groundAt(p: { x: number; y: number; z: number }): Ground {
+    const L = this.sim.level; if (p.y > terrainHeight(p.x, p.z) + 0.3) return L.barriers.some((b) => b.look === 'bridge' && Math.abs(b.x - p.x) < b.w / 2 + 0.4 && Math.abs(b.z - p.z) < (b.d ?? 2) / 2 + 0.4) ? 'wood' : 'stone';
+    const [grass, paved] = groundMix(p.x, p.z, []); return paved > 0.45 ? 'stone' : grass > 0.62 || (L.cover ?? []).some((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r) ? 'grass' : 'earth';
+  }
+  /** By the shrine of the ancestors, or in the hall before it. */
+  holyAt(p: { x: number; z: number }) { return this.holy.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < 24); }
+  private get holy() { return (this.holies ??= this.sim.level.structures.flatMap((s) => (s.kind === 'asset' && s.id === 'ancestralShrine' ? [{ x: s.x, z: s.z }] : []))); }
+  private holies: { x: number; z: number }[] | null = null;
   /** How near the closest flame is, 0 to 1. */
   fireAt(p: { x: number; z: number }) { let k = 0; for (const f of this.flameList) k = Math.max(k, f.size * (1 - Math.hypot(f.x - p.x, f.z - p.z) / 11)); return Math.min(1, k); }
   /** A blow of the awakened Oathkeeper. */
@@ -184,6 +194,11 @@ export class Stage {
       case 'stoneLand': this.puff(e.at, 6, 0.6); break;
       case 'ability': { const h = this.sim.hero.pos; if (e.id === 'ancestralWrath') { if (e.phase === 'peak') this.wrath.cast(ATTACKS.wrath, h, this.sim.hero.yaw); break; } if (e.phase === 'peak') { this.flares.spawn('ring', h, 9, 0.8, [2.4, 1.5, 0.5]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 130, color: 0xffc05a, intensity: 2.6, speed: [1, 7], size: [0.018, 0.045], life: [0.5, 1.6], glow: 1, gravity: -1.5, drag: 2.2, jitter: 0.6 }); } break; }
       case 'phase': P.burst({ at: { ...e.at, y: e.at.y + 1.2 }, n: 240, color: 0xff5a18, intensity: 3.2, speed: [3, 14], size: [0.03, 0.09], life: [0.5, 1.6], glow: 1, gravity: 2 }); this.flares.spawn('ring', e.at, 13, 0.8, RED); { const t = v(e.actor); if (t) { t.uniforms.uCrack.value = 1.5; t.uniforms.uFlash.value = 1.2; } } break;
+      case 'resurrect': {
+        if (e.part === 'falls') { this.puff(e.at, 26, 1.3); break; } if (e.part !== 'bursts') break;
+        P.burst({ at: { ...e.at, y: e.at.y + 1.1 }, n: 90, color: 0x17110f, speed: [2.5, 8], size: [0.35, 0.9], life: [0.7, 1.7], glow: 0, gravity: -0.3, drag: 2.2, grow: 1.6 }); P.burst({ at: { ...e.at, y: e.at.y + 1.3 }, n: 150, color: 0xff3a14, intensity: 2.6, speed: [2, 9], size: [0.014, 0.04], life: [0.6, 1.7], glow: 1, gravity: 1, drag: 1.4 });
+        this.flares.spawn('ring', e.at, 12, 0.9, RED); break;
+      }
       case 'perfectDodge': { const h = this.sim.hero.pos; this.flares.spawn('ring', h, e.slowed ? 4.2 : 2.6, 0.5, [0.75, 0.68, 0.56]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 26, color: 0xcfd8ff, intensity: 1.6, speed: [0.5, 3], size: [0.02, 0.05], life: [0.4, 1], glow: 1, gravity: -1, jitter: 0.9 }); break; }
       case 'takedownImpact': this.impact('takedown', e.at, { x: 0, y: 0.3, z: 0 }, v(e.target)); break;
       case 'arrowStuck': P.burst({ at: e.at, n: 9, color: 0x6b6058, speed: [0.4, 2], size: [0.05, 0.16], life: [0.3, 0.8], glow: 0, gravity: 1.5, drag: 3, grow: 1.2 }); break;
@@ -229,6 +244,17 @@ export class Stage {
         if (!this.glinted.has(s) && (atk.blockable ? left < 0.3 : s.t > 0.05)) { this.glinted.add(s); this.flares.spawn('glint', v.tip, atk.blockable ? 0.95 : 2.4, atk.blockable ? 0.22 : 0.45, atk.blockable ? PALE : RED); this.onGlint?.(!atk.blockable); if (atk.blockable) { u.uTellColor.value.setRGB(2, 1.7, 1.3); u.uTell.value = 0.8; } }
       } else if (a.brain) v.uniforms.uTell.value *= Math.exp(-10 * dt);
       if ((a.brain?.def.kind === 'guardian' || a.brain?.def.kind === 'general') && a.brain.phase > 0 && a.state.name !== 'dead' && Math.random() < dt * 26) this.particles.burst({ at: { x: a.pos.x, y: a.pos.y + 1.2, z: a.pos.z }, n: 1, color: 0xff6a20, intensity: 2.4, speed: [0.1, 0.7], size: [0.02, 0.05], life: [0.8, 1.6], glow: 1, gravity: -1.4, jitter: 1 });
+      // His second life: ash hangs round him and climbs, dark before it is bright, and the light in his cracks will not settle.
+      if (a.brain && a.state.name !== 'dead' && risen(a.brain)) {
+        const s0 = a.state, filling = s0.name === 'phaseShift' && s0.variant === RISING, pull = filling && s0.t > RESURRECTION.fill[0] - 0.4 && s0.t < RESURRECTION.burst;
+        for (let n = Math.floor(dt * (pull ? 190 : 130) + Math.random()); n-- > 0;) {
+          const w = Math.random() * Math.PI * 2, out = pull ? 2.9 : 0.7 + Math.random() * 0.6, smoke = Math.random() < 0.42, at = { x: a.pos.x + Math.sin(w) * out, y: a.pos.y + 0.15 + Math.random() * (pull ? 0.7 : 2.6), z: a.pos.z + Math.cos(w) * out }, dir = pull ? { dir: { x: -Math.sin(w + 0.5), y: 0.45, z: -Math.cos(w + 0.5) }, spread: 0.12 } : {};
+          if (smoke) this.particles.burst({ at, n: 1, color: 0x120e0d, speed: pull ? [2, 3] : [0.1, 0.4], size: [0.4, 0.85], life: [0.8, 1.5], glow: pull ? 0 : -0.35, gravity: -0.7, drag: 0.9, grow: 1.1, jitter: 0.15, ...dir });
+          else if (Math.random() < 0.4) this.particles.burst({ at, n: 1, color: 0xff3a14, intensity: 2, speed: pull ? [2.2, 3.4] : [0.2, 0.8], size: [0.02, 0.045], life: [0.9, 1.8], glow: 0.9, gravity: -0.8, drag: 0.8, jitter: 0.25, ...dir });
+          else this.particles.burst({ at, n: 1, color: 0x4a423d, speed: pull ? [2.2, 3.4] : [0.2, 0.8], size: [0.03, 0.07], life: [0.9, 2], glow: -1.2, gravity: -0.55, drag: 0.8, jitter: 0.25, ...dir });
+        }
+        if (v.uniforms.uCrack) v.uniforms.uCrack.value = Math.max(v.uniforms.uCrack.value, filling ? 0.3 + 1.2 * Math.min(1, s0.t / RESURRECTION.burst) : 1.05 + 0.3 * Math.sin(t * 2.1));
+      }
       if (v.dissolve > 0.02 && v.dissolve < 0.95 && Math.random() < dt * 50) this.particles.burst({ at: { x: a.pos.x, y: a.pos.y + 0.5, z: a.pos.z }, n: 2, color: 0xff7a30, intensity: 2, speed: [0.1, 0.8], size: [0.015, 0.045], life: [0.8, 2], glow: 1, gravity: -1.2, jitter: 1.1 });
     }
 

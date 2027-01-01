@@ -1,15 +1,15 @@
 import { ARSENAL, TAKEDOWN, type Arm } from '../config/arsenal';
-import { ENEMIES } from '../config/enemies';
+import { ENEMIES, RESURRECTION } from '../config/enemies';
 import { ENEMY_AI, GROUP, PLAYER, SIM, SLEEP, STONE, TIME } from '../config/tuning';
 import { levelColliders } from '../level/colliders';
 import { buildTerrainMesh, terrainHeight } from '../level/terrain';
 import type { Cutscene, LevelDef, SceneAct, Spawn, Vec3 } from '../level/types';
 import { Abilities } from './abilities';
 import { Archery } from './archery';
-import { alive, canExecute, isElite, push, resolveAttacks } from './combat';
-import { createBrain, engaged, hear, setMode, updateEnemy } from './enemy';
+import { alive, canExecute, floorOf, isElite, push, resolveAttacks, wound } from './combat';
+import { createBrain, engaged, hear, RISING, setMode, updateEnemy } from './enemy';
 import { Nav } from './nav';
-import { dist2D, rng, wrap, yawTo } from './math';
+import { clamp, dist2D, rng, turnTo, wrap, yawTo } from './math';
 import { initPhysics, Physics } from './physics';
 import { PlayerControl, updatePlayer } from './player';
 import { Progress } from './progress';
@@ -286,7 +286,7 @@ export class Simulation {
   executable(): Actor | null { return this.actors.find((e) => e.faction === 'enemy' && canExecute(this.hero, e)) ?? null; }
 
   executeImpact(p: Actor, t: Actor) {
-    const D = t.brain!.def.executeDamage, spared = !!D && t.hp > D, final = isElite(t) && t.brain!.phase >= t.brain!.def.phases!.length && !spared; t.hp = spared ? t.hp - D : 0;
+    const D = t.brain!.def.executeDamage, spared = !!D && (t.hp > D || floorOf(t) > 0), final = isElite(t) && t.brain!.phase >= t.brain!.def.phases!.length && !spared; if (spared) wound(t, D!); else t.hp = 0;
     this.clock.freeze(TIME.hold.execute); this.clock.play(final ? 'finalBlow' : 'execute');
     p.hp = Math.min(p.maxHp, p.hp + PLAYER.execution.healAmount);
     this.player.stamina = this.player.maxStamina; this.player.exhausted = false;
@@ -315,8 +315,18 @@ export class Simulation {
   }
   /** A change of mind in the middle of a fight: a shout nothing can interrupt, and then other blows. */
   beginStage(e: Actor) {
-    const b = e.brain!, next = b.def.stages![b.phase++]; this.releaseToken(e); b.cooldown = 0.4; b.hardened = 0; b.nextAttack = null; e.posture *= 0.4;
+    const b = e.brain!, S = b.def.stages!; if (b.due) b.phase = S.findIndex((s) => s.rises); b.due = false; const next = S[b.phase++]; this.releaseToken(e); b.cooldown = 0.4; b.hardened = 0; b.nextAttack = null; if (next.rises) { e.posture = 0; setState(e, 'phaseShift', next.shout, { variant: RISING }); this.emit({ type: 'stage', actor: e.id, n: b.phase }); this.emit({ type: 'resurrect', actor: e.id, at: { ...e.pos }, part: 'falls' }); return; }
+    e.posture *= 0.4;
     setState(e, 'phaseShift', next.shout); this.emit({ type: 'stage', actor: e.id, n: b.phase }); if (next.says) this.emit({ type: 'say', lines: next.says });
+  }
+  /** He goes to his knees, the Ash runs back into him, and he stands. Nothing in it can hurt Ade, and nothing can hurt him. */
+  resurrect(e: Actor, dt: number) {
+    const s = e.state, b = e.brain!, R = RESURRECTION, at = (t: number) => s.t >= t && s.t - dt < t, part = (p: 'fills' | 'stands' | 'bursts') => this.emit({ type: 'resurrect', actor: e.id, at: { ...e.pos }, part: p });
+    if (at(R.speaks)) this.emit({ type: 'say', lines: b.def.stages![b.phase - 1].says! }); if (at(R.fill[0])) part('fills'); if (at(R.stands)) part('stands');
+    e.hp = Math.max(e.hp, e.maxHp * (R.at + (R.to - R.at) * clamp((s.t - R.fill[0]) / (R.fill[1] - R.fill[0]), 0, 1))); e.posture = e.maxPosture * R.posture; b.stunHits = b.guardStreak = 0;
+    if (s.t > R.stands) e.yaw = turnTo(e.yaw, yawTo(e.pos, this.hero.pos), 3 * dt);
+    if (at(R.burst)) { part('bursts'); if (dist2D(e.pos, this.hero.pos) < 6) push(this.hero, e, 4.5); }
+    if (s.t >= s.dur) { b.cooldown = R.grace; b.hardened = 1; setState(e, 'move'); }
   }
   phaseBurst(e: Actor) {
     if (e.brain!.def.stages && !e.brain!.def.stages[e.brain!.phase - 1].burst) return;

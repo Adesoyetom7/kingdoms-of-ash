@@ -1,5 +1,6 @@
 import { ATTACKS } from '../config/attacks';
-import type { AttackChoice, EnemyDef } from '../config/enemies';
+import type { AttackDef } from '../config/attacks';
+import { RESURRECTION, type AttackChoice, type EnemyDef } from '../config/enemies';
 import { ENEMY_AI, GROUP, NAV, STEALTH } from '../config/tuning';
 import type { Spawn, Vec3 } from '../level/types';
 import { alive, isElite } from './combat';
@@ -35,11 +36,21 @@ export const createBrain = (def: EnemyDef, spawn: Spawn): EnemyBrain => ({
   patrolIndex: 0, patrolWait: 1, stunHits: 0, hardened: 0, guardStreak: 0, phase: 0, stuck: 0,
   awareness: 0, unseen: 0, seen: null, seesT: 0, sees: false, shieldRest: 0, shieldT: 0, blocks: 0, waited: 0, rank: 0, route: null, routeT: 0,
 });
+/** Marks the phase shift in which he falls and is filled again. */
+export const RISING = 5;
 const post = (s: Spawn): EnemyMode => (s.behaviour === 'patrol' && s.patrol ? 'patrol' : 'idle');
 export function setMode(e: Actor, mode: EnemyMode) { const b = e.brain!; if (b.mode === mode) return; b.mode = mode; b.modeT = 0; b.route = null; b.routeT = 0; if (mode !== 'guarding') b.shieldT = 0; }
 
 const current = (b: EnemyBrain): { attacks: AttackChoice[]; cooldown: [number, number]; speed: number } =>
   b.phase > 0 && b.def.stages ? b.def.stages[b.phase - 1] : b.phase > 0 && b.def.phases?.length ? b.def.phases[b.phase - 1] : { attacks: b.def.attacks, cooldown: b.def.cooldown, speed: 1 };
+
+/** Whether the Ash has filled him a second time. */
+export const risen = (b: EnemyBrain) => !!b.def.stages?.some((s, i) => s.rises && b.phase > i);
+const quick = new Map<string, AttackDef>();
+/** His blows, as fast as he is now. The whole of a blow is shortened evenly, so its picture, its steel and its warning stay together. */
+function blow(b: EnemyBrain, id: string): AttackDef {
+  const a = ATTACKS[id]; if (!risen(b)) return a; let q = quick.get(id); if (!q) { const k = RESURRECTION.attackSpeed; quick.set(id, (q = { ...a, windup: a.windup / k, active: a.active / k, recovery: a.recovery / k })); } return q;
+}
 
 export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
   const b = e.brain!, s = e.state, hero = sim.hero;
@@ -77,13 +88,14 @@ export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
     case 'executed':
       stop();
       if (s.t >= s.dur) {
+        if (b.due) return sim.beginStage(e);
         if (e.hp > 0) { e.posture = 0; b.hardened = 1.6; b.cooldown = 0.5; setState(e, 'rise', 0.9); } // it took him to his knees, and he has more in him
         else if (isElite(e) && b.phase < b.def.phases!.length) sim.beginPhase(e);
         else sim.killEnemy(e, hero, true);
       }
       return;
     case 'phaseShift':
-      stop();
+      stop(); if (s.variant === RISING) return sim.resurrect(e, dt);
       if (!b.def.stages) e.hp = e.maxHp * clamp(s.t / 1.6, 0.02, 1);
       e.yaw = turnTo(e.yaw, yawTo(e.pos, hero.pos), 3 * dt);
       if (!s.fired && s.t > 1.35) { s.fired = true; sim.phaseBurst(e); }
@@ -109,7 +121,7 @@ export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
       return;
     case 'returning': {
       const home = b.spawn;
-      if (dist2D(e.pos, home) < 0.6) { e.hp = e.maxHp; e.posture = 0; b.awareness = 0; setMode(e, post(home)); return; }
+      if (dist2D(e.pos, home) < 0.6) { e.hp = e.maxHp; e.posture = 0; if (b.def.stages) { b.phase = 0; b.due = false; } b.awareness = 0; setMode(e, post(home)); return; }
       go(sim, e, { x: home.x, y: e.pos.y, z: home.z }, b.def.walkSpeed * 1.6, dt, true);
       if (b.awareness > ENEMY_AI.suspicious && dist2D(hero.pos, home) < b.def.leash * 0.7) notice(sim, e);
       return;
@@ -302,7 +314,7 @@ function detour(e: Actor, dt: number) {
 }
 
 function begin(sim: Simulation, e: Actor, id: string) {
-  const atk = ATTACKS[id];
+  const atk = blow(e.brain!, id);
   e.brain!.nextAttack = null; sim.attackBegan();
   setState(e, 'attack', atk.windup + atk.active + atk.recovery, { attack: atk });
   sim.emit({ type: 'telegraph', actor: e.id, perilous: !atk.blockable });

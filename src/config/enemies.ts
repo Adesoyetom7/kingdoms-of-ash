@@ -59,9 +59,26 @@ export interface EnemyDef {
   /** What an execution takes, for those who are not finished by one. They fall only when less than this is left. */
   executeDamage?: number;
   /** Changes of mind in the middle of one long fight, by the share of health left. Each begins with a shout that cannot be struck through. */
-  stages?: { at: number; shout: number; attacks: AttackChoice[]; cooldown: [number, number]; speed: number; says?: string; /** Throws back whoever stands close. */ burst?: boolean }[];
+  stages?: { at: number; shout: number; attacks: AttackChoice[]; cooldown: [number, number]; speed: number; says?: string; /** Throws back whoever stands close. */ burst?: boolean; /** He goes down, and is filled again: see RESURRECTION. */ rises?: boolean }[];
   phases?: { hp: number; posture: number; attacks: AttackChoice[]; cooldown: [number, number]; speed: number }[];
 }
+
+/**
+ * The Resurrection of the Hollow: the General's second life. It comes once in a fight, however he is brought to it, and nothing can carry him past it.
+ * Change the numbers here; the rules (simulation.ts, combat.ts), the picture and the sound all read them.
+ */
+export const RESURRECTION = {
+  /** Share of his health at which he falls, and the share he gets up with. */
+  at: 0.4, to: 0.7,
+  /** His posture when he rises, as a share of what breaks it. 0 is whole again. */
+  posture: 0,
+  /** His blows come this much faster from then on, and ordinary blows and arrows take this much less from him. Ancestral Wrath and finishing blows are not weakened. */
+  attackSpeed: 1.15, resist: 0.2,
+  /** Seconds: the whole of it, when health runs back in, when he gets off his knees, and when the Ash bursts out of him. It throws Ade back and hurts nobody. */
+  time: 5.4, fill: [1.7, 3.6], stands: 2.9, burst: 4.1, speaks: 1.5,
+  /** Seconds after it before his first blow. */
+  grace: 0.9,
+} as const;
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   /** What is left of the levy: soldiers who lost shield and sword and fight with their hands. Slow to turn, open after every blow. */
@@ -146,9 +163,13 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { at: 0.7, shout: 3.4, speed: 1.08, cooldown: [0.35, 0.8], says: 'generalChange', burst: true, attacks: [
         { id: 'genCut', min: 0, max: 3.9, weight: 3 }, { id: 'genRise', min: 0, max: 4.2, weight: 3 }, { id: 'genSlam', min: 0, max: 4.8, weight: 3 }, { id: 'genReap', min: 1.0, max: 4.4, weight: 2 }, { id: 'genKick', min: 0, max: 2.1, weight: 1 }, { id: 'genJudgment', min: 3.4, max: 7.5, weight: 4 },
       ] },
+      // The Resurrection of the Hollow. He falls, once, and the Ash gets him up again. What it gives him is in RESURRECTION below.
+      { at: RESURRECTION.at, shout: RESURRECTION.time, speed: 1.14, cooldown: [0.35, 0.75], says: 'generalRises', burst: true, rises: true, attacks: [
+        { id: 'genWake', min: 0, max: 4.2, weight: 4 }, { id: 'genFury', min: 0, max: 3.9, weight: 2 }, { id: 'genRise', min: 0, max: 4.2, weight: 2 }, { id: 'genSlam', min: 0, max: 4.8, weight: 2 }, { id: 'genKick', min: 0, max: 2.1, weight: 1 }, { id: 'genJudgment', min: 3.4, max: 7.5, weight: 4 },
+      ] },
       // III. The Hollow Kingmaker: closer, angrier, and a little quicker to recover.
       { at: 0.3, shout: 2.8, speed: 1.16, cooldown: [0.2, 0.55], says: 'generalLast', burst: true, attacks: [
-        { id: 'genFury', min: 0, max: 3.9, weight: 4 }, { id: 'genRise', min: 0, max: 4.2, weight: 3 }, { id: 'genSlam', min: 0, max: 4.8, weight: 2 }, { id: 'genCleave', min: 0, max: 4.0, weight: 2 }, { id: 'genKick', min: 0, max: 2.1, weight: 1 }, { id: 'genJudgment', min: 3.0, max: 8, weight: 4 },
+        { id: 'genFury', min: 0, max: 3.9, weight: 3 }, { id: 'genWake', min: 0, max: 4.2, weight: 3 }, { id: 'genRise', min: 0, max: 4.2, weight: 2 }, { id: 'genSlam', min: 0, max: 4.8, weight: 2 }, { id: 'genCleave', min: 0, max: 4.0, weight: 2 }, { id: 'genKick', min: 0, max: 2.1, weight: 1 }, { id: 'genJudgment', min: 3.0, max: 8, weight: 4 },
       ] },
     ],
   },

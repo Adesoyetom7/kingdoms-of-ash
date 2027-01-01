@@ -1,10 +1,11 @@
 import { ARSENAL, type Cut } from '../config/arsenal';
 import type { AttackDef } from '../config/attacks';
+import { RESURRECTION } from '../config/enemies';
 import { ENEMY_AI, PLAYER, TIME } from '../config/tuning';
 import { WEAPONS } from '../config/weapons';
 import type { Vec3 } from '../level/types';
 import { sweepBlade } from './bladeSweep';
-import { engaged } from './enemy';
+import { engaged, risen } from './enemy';
 import { hasBlade } from './heroMotion';
 import { clamp, dist2D, wrap, yawTo } from './math';
 import type { Simulation } from './simulation';
@@ -59,11 +60,15 @@ function resolveWave(sim: Simulation, a: Actor, atk: AttackDef, into: number) {
     a.hitIds.add(t.id); strikeWave(sim, a, t, atk);
   }
 }
+/** The health nothing can take him below yet, because he has a second life to come. 0 for everyone else. */
+export const floorOf = (t: Actor) => { const s = t.brain?.def.stages?.slice(t.brain.phase).find((x) => x.rises); return s ? t.maxHp * s.at : 0; };
+/** Takes health from a foe. One who will rise again stops at the edge of it, whatever struck him, and then must. */
+export function wound(t: Actor, damage: number) { const low = floorOf(t); t.hp = Math.max(low, t.hp - damage); if (low && t.hp <= low) t.brain!.due = true; }
 function strikeWave(sim: Simulation, a: Actor, t: Actor, atk: AttackDef) {
   const b = t.brain!; if (!engaged(t)) sim.alert(t, true);
-  t.hp = Math.max(0, t.hp - atk.damage); t.sinceHurt = 0;
+  wound(t, atk.damage); t.sinceHurt = 0;
   sim.emit({ type: 'hit', attacker: a.id, target: t.id, at: contactPoint(a, t), dirX: Math.sin(a.yaw), dirZ: Math.cos(a.yaw), damage: atk.damage, heavy: true, attack: atk.id });
-  sim.clock.freeze(atk.hitstop); push(t, a, atk.knockback * Math.max(0.3, b.def.knockbackTaken));
+  sim.clock.freeze(atk.hitstop); push(t, a, atk.knockback * Math.max(0.3, b.def.knockbackTaken)); if (b.due) return sim.beginStage(t);
   if (t.hp <= 0) { if (!isElite(t)) sim.killEnemy(t, a, false, true); else if (t.state.name !== 'broken') breakPosture(sim, t); return; }
   if (t.state.name === 'broken' || addPosture(sim, t, atk.posture)) return; if (t.state.name === 'knockdown' || t.state.name === 'arise') return;
   // Whatever he was doing, he stops doing it.
@@ -177,7 +182,7 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
     if (pc.riposte > 0) { damage *= PLAYER.parry.riposteDamage; posture *= PLAYER.parry.ripostePosture; pc.riposte = 0; }
   }
 
-  posture *= b.def.poise ?? 1; if (t.state.name !== 'broken') damage *= 1 - (b.def.plate ?? 0); b.cooldown -= b.def.temper ?? 0;
+  posture *= b.def.poise ?? 1; if (t.state.name !== 'broken') damage *= 1 - (b.def.plate ?? 0); if (risen(b)) damage *= 1 - RESURRECTION.resist; b.cooldown -= b.def.temper ?? 0;
   const free = t.state.name === 'move' || t.state.name === 'block';
   const facing = Math.abs(wrap(yawTo(t.pos, a.pos) - t.yaw)) < 1.4;
   if (b.def.guard && free && facing && (b.guardStreak >= 1 || sim.random() < b.def.guard.chance)) {
@@ -216,12 +221,12 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
   }
   b.guardStreak++;
 
-  t.hp = Math.max(0, t.hp - damage);
+  wound(t, damage);
   t.sinceHurt = 0;
   const heavy = atk.reaction !== 'light';
   sim.emit({ type: 'hit', attacker: a.id, target: t.id, at, dirX: Math.sin(a.yaw), dirZ: Math.cos(a.yaw), damage, heavy, attack: atk.id, cut: touch.cut });
   sim.clock.freeze(atk.hitstop);
-  push(t, a, atk.knockback * b.def.knockbackTaken);
+  push(t, a, atk.knockback * b.def.knockbackTaken); if (b.due) return sim.beginStage(t);
 
   if (t.state.name === 'broken') { if (t.hp <= 0 && !isElite(t)) sim.killEnemy(t, a); return; }
   if (t.hp <= 0) {

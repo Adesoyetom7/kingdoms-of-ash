@@ -18,7 +18,7 @@ const ART: Record<StoryText['art'], ReactNode> = {
 export function StoryScreen() {
   const st = useUi((s) => s.story), id = st?.id;
   useEffect(() => {
-    if (!id) return; const f = (e: KeyboardEvent) => { if (e.repeat) return; if (['Space', 'Enter', 'KeyE'].includes(e.code)) { e.preventDefault(); game.nextLine(); } if (e.code === 'Escape') { e.preventDefault(); game.skipStory(); } };
+    if (!id) return; const f = (e: KeyboardEvent) => { if (e.repeat) return; if (['Space', 'Enter', 'KeyE'].includes(e.code)) { e.preventDefault(); game.nextLine(); } if (e.code === 'Escape') { e.preventDefault(); game.skipStory(); } if (e.code === 'KeyR') { e.preventDefault(); game.restartStory(); } };
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f);
   }, [id]);
   if (!st) return null; const S = STORY_TEXTS[st.id], n = st.shown, first = Math.max(0, n - 3);
@@ -28,7 +28,7 @@ export function StoryScreen() {
       <div className="motes" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} style={{ left: `${(i * 61) % 100}%`, animationDelay: `${-i * 1.7}s`, animationDuration: `${13 + (i % 5) * 3}s` }} />)}</div>
       {st.title && S.title ? <header className="act" key="t"><p>{S.title.over}</p><h1>{S.title.main}</h1></header>
         : <div className="lines" aria-live="polite">{S.lines.slice(first, n).map((l, i) => <p key={first + i} className={first + i === n - 1 ? 'now' : ''}>{l}</p>)}</div>}
-      <nav><button type="button" onClick={() => game.nextLine()}><kbd>Space</kbd>{st.id === 'whispering' && n >= S.lines.length ? 'End the chapter' : 'Continue'}</button>{!st.title && <button type="button" className="quiet" onClick={() => game.skipStory()}><kbd>Esc</kbd>Skip</button>}</nav>
+      <nav><button type="button" onClick={() => game.nextLine()}><kbd>Space</kbd>{st.id === 'whispering' && n >= S.lines.length ? 'End the chapter' : 'Continue'}</button>{!st.title && <button type="button" className="quiet" onClick={() => game.skipStory()}><kbd>Esc</kbd>Skip</button>}{(n > 1 || st.title) && <button type="button" className="quiet" onClick={() => game.restartStory()}><kbd>R</kbd>From the start</button>}</nav>
       {game.narrated(st.id) && <p className="standin">Temporary narration</p>}
     </div>
   );

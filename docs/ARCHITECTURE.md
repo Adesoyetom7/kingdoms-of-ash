@@ -40,6 +40,8 @@ React draws the interface only. The 3D frame, floating enemy bars and lock-on ma
 
 **Impact.** `config/impact.ts` is one table for shake, camera push, sparks, dust, debris, flash and recoil per kind of contact. `stage.ts`, `cameraRig.ts` and `game.ts` read it.
 
+**Sound.** `audio/audio.ts` is the one manager; `director.ts` picks the music state, `soundtrack.ts` plays it, `mixer.ts` holds the volumes. See `AUDIO.md` and `NARRATION.md`.
+
 **Abilities.** `sim/abilities.ts` holds Ancestral Wrath (struck as the attack `wrath`, unlocked by `progress.bless()`) and hooks for Veil Shift, Spirit Breaker, Ancestral Echo and a shared attack with Amara. Only Ancestral Wrath has a performance; the rest are not unlocked in the story.
 
 **Enemies.** One state machine in `sim/enemy.ts` runs every enemy: idle, patrol, suspicious, alerted, pursuit, positioning, preparing, attacking, guarding, staggered, recovering, returning, dead. `config/enemies.ts` gives each kind its temperament, `GROUP` in `config/tuning.ts` shares out permission to attack, and `sim/nav.ts` finds a way round walls. See [ASHBOUND.md](ASHBOUND.md).

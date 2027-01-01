@@ -3,7 +3,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CustomBlendin
 const MAX = 2600;
 export interface Burst {
   at: { x: number; y: number; z: number }; n: number; color: number; speed: [number, number]; size: [number, number]; life: [number, number];
-  /** 0 = opaque dust, 1 = pure light. */
+  /** 0 = dust, 1 = pure light; below 0 the dust is thicker, for smoke and ash that must hide what is behind it. */
   glow: number; gravity?: number; dir?: { x: number; y: number; z: number }; spread?: number; drag?: number; jitter?: number; intensity?: number; grow?: number;
   /** Sparks are drawn as short lines along their flight. This is their length in widths; 0 draws a round mote. */
   streak?: number;

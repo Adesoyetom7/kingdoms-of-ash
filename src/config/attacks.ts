@@ -124,6 +124,10 @@ const list: AttackDef[] = [
   def({ id: 'genSlam', windup: 1.45, active: 0.12, recovery: 1.5, damage: 38, posture: 0, lunge: 1.4, range: 4.2, arc: 1.3, guardDamage: 100, blockable: false, knockback: 6, reaction: 'knockdown', hitstop: 0.14, track: 0.62, shock: true }),
   def({ id: 'genJudgment', windup: 1.2, active: 0.12, recovery: 1.35, damage: 45, posture: 0, lunge: 4.8, range: 3.4, arc: 0.8, guardDamage: 100, blockable: false, knockback: 7, reaction: 'knockdown', hitstop: 0.16, track: 0.72, shock: true }),
   def({ id: 'genAnswer', windup: 0.58, active: 0.13, recovery: 0.85, damage: 20, posture: 0, lunge: 1.4, range: 3.2, guardDamage: 30, hitstop: 0.08 }),
+  // What he learns in his second life: a wide reap, a cut back across, and then the ground itself. The first two can be parried, and a parry ends it. The last is red, and leaves him open longest.
+  def({ id: 'genWake', windup: 0.94, active: 0.14, recovery: 0.2, damage: 24, posture: 0, lunge: 1.5, range: 3.5, arc: 1.5, guardDamage: 40, knockback: 2.4, hitstop: 0.09, track: 0.7, chain: 'genWake2' }),
+  def({ id: 'genWake2', windup: 0.66, active: 0.14, recovery: 0.24, damage: 24, posture: 0, lunge: 1.4, range: 3.2, guardDamage: 38, knockback: 2.6, hitstop: 0.09, chain: 'genWake3' }),
+  def({ id: 'genWake3', windup: 1.3, active: 0.12, recovery: 1.75, damage: 36, posture: 0, lunge: 1.4, range: 4.2, arc: 1.3, guardDamage: 100, blockable: false, knockback: 6, reaction: 'knockdown', hitstop: 0.14, track: 0.62, shock: true }),
   def({ id: 'genFury', windup: 0.62, active: 0.13, recovery: 0.16, damage: 20, posture: 0, lunge: 1.6, range: 3.2, guardDamage: 30, knockback: 2.4, hitstop: 0.08, chain: 'genFury2', parryRecoil: false }),
   def({ id: 'genFury2', windup: 0.52, active: 0.13, recovery: 0.16, damage: 20, posture: 0, lunge: 1.3, range: 3.2, guardDamage: 30, knockback: 2.4, hitstop: 0.08, chain: 'genFury3', parryRecoil: false }),
   def({ id: 'genFury3', windup: 0.72, active: 0.14, recovery: 1.2, damage: 30, posture: 0, lunge: 1.7, range: 3.3, guardDamage: 50, knockback: 4.6, reaction: 'heavy', hitstop: 0.11 }),

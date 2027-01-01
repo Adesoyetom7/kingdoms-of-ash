@@ -2,7 +2,8 @@ import { TAKEDOWN } from '../../../config/arsenal';
 import { ASHBOUND_FADES as F, type FoeBody } from '../../../config/ashbound';
 import { HERO, type Segment } from '../../../config/heroMotion';
 import { PLAYER } from '../../../config/tuning';
-import { engaged } from '../../../sim/enemy';
+import { RESURRECTION } from '../../../config/enemies';
+import { engaged, RISING } from '../../../sim/enemy';
 import { attackClipTime } from '../../../sim/heroMotion';
 import { clamp } from '../../../sim/math';
 import type { Actor } from '../../../sim/types';
@@ -45,7 +46,9 @@ export class AshboundAnimator extends ClipAnimator {
       case 'attack': { const k = s.attack!, c = this.body.attacks[k.id]; if (!c || (c.rest && t > k.windup + k.active + c.rest)) return { key: 'move', fade: 0.3 }; return { key: s.attack!.id, fade: /[23]$/.test(s.attack!.id) || this.key === 'guardHit' ? F.chain : this.body.heavy ? 0.24 : F.attack, seg: c, time: attackClipTime(s.attack!.id, s.attack!, t) }; }
       case 'block': return { key: 'guardHit', fade: F.guardHit, seg: C.guardHit, time: over(C.guardHit, s.dur, 0.6) };
       case 'dormant': return { key: 'dormant', fade: 0.3, seg: C.kneel, time: C.kneel.from };
-      case 'phaseShift': return { key: 'shout', fade: 0.3, seg: C.shout, time: over(C.shout, s.dur) };
+      // Down on his knees, held there while the Ash runs back in, up again, and the shout.
+      case 'phaseShift': if (s.variant === RISING) { const R = RESURRECTION, up = R.burst - 0.35; return t < R.stands ? { key: 'broken', fade: F.broken, seg: C.broken, time: kneel } : t < up ? { key: 'rise', fade: F.rise, seg: C.rise, time: C.rise.from + (C.rise.to - C.rise.from) * clamp((t - R.stands) / (up - R.stands), 0, 1) } : { key: 'shout', fade: 0.3, seg: C.shout, time: C.shout.from + (C.shout.to - C.shout.from) * clamp((t - up) / (s.dur - up), 0, 1) }; }
+        return { key: 'shout', fade: 0.3, seg: C.shout, time: over(C.shout, s.dur) };
       case 'rise': return { key: 'rise', fade: F.rise, seg: C.rise, time: over(C.rise, s.dur) };
     }
     return { key: 'move', fade: F.move };

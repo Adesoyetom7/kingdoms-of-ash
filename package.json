@@ -15,7 +15,11 @@
     "optimize:ade": "node scripts/optimize-ade.mjs",
     "optimize:ashbound": "node scripts/optimize-ashbound.mjs",
     "optimize:environment": "node scripts/optimize-environment.mjs",
-    "optimize:weapons": "node scripts/optimize-weapons.mjs"
+    "optimize:weapons": "node scripts/optimize-weapons.mjs",
+    "voices": "node scripts/voices.mjs",
+    "predev": "node scripts/voices.mjs",
+    "prebuild": "node scripts/voices.mjs",
+    "prebuild:single": "node scripts/voices.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

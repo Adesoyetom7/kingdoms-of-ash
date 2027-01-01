@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { STORY } from '../config/story';
 import { QUALITY, type Quality } from '../config/quality';
-import { VOICE } from '../config/voice';
-import { TEMPORARY_VOICE } from '../config/voice';
+import { type Bus, REFERENCES } from '../config/music';
+import { NARRATOR, TEMPORARY_VOICE } from '../config/voice';
+import { VOICE_FILES } from '../config/voiceFiles';
 import { game } from '../game';
 import { setUi, useUi } from '../state/store';
 import { Keys } from './Hud';
@@ -24,24 +25,29 @@ function Credits() {
       <p><b>Ade</b> Model created with <Out to="https://www.meshy.ai/">Meshy</Out> – <Out to={CC}>CC BY 4.0 License</Out>. Changed for the game: textures compressed, animations trimmed, blended and retimed.</p>
       <p><b>Weapons, the Ashbound, the Corrupted Brute, the Hollow General, and the gates, walls, houses, statues and shrine of the Homeland</b> Original models made for Kingdoms of Ash.</p>
       <p><b>The Exiled Guardian, the ground and the older stonework</b> Built from MakeHuman base bodies and Poly Haven surface scans, both CC0.</p>
-      <p><b>Sound and music</b> Field and studio recordings from <Out to="https://freesound.org/">Freesound</Out>, each released by its maker as CC0, found through the <Out to="https://zenodo.org/records/4060432">FSD50K</Out> collection.</p>
+      <p><b>Music</b> Written for Kingdoms of Ash, and played from instrument recordings by <Out to="https://github.com/sgossner/VCSL">Versilian Studios</Out> (VCSL and VSCO 2 Community Edition, CC0).</p>
+      <p><b>Sound</b> Field and studio recordings from <Out to="https://freesound.org/">Freesound</Out>, each released by its maker as CC0, found through the <Out to="https://zenodo.org/records/4060432">FSD50K</Out> collection.</p>
       {TEMPORARY_VOICE && <p><b>Voices</b> A temporary synthetic reading made with YarnGPT2b, a model of Nigerian English (Apache 2.0), standing in until people record it.</p>}
+      {!TEMPORARY_VOICE && VOICE_FILES.length > 0 && <p><b>Narration</b> {NARRATOR}, made with ElevenLabs.</p>}
       <p><b>Lettering</b> Marcellus SC and Spectral, SIL Open Font License.</p>
     </div>
   );
 }
 
+const FADERS: [Bus, string][] = [['master', 'Everything'], ['music', 'Music'], ['narration', 'Voices'], ['sfx', 'Effects'], ['ambience', 'Surroundings']];
 function Settings() {
-  const { quality, volume, music, shake, showFps, narration, markers } = useUi();
+  const { quality, levels, muted, shake, showFps, narration, markers, references, refCount, ownVoice } = useUi();
   return (
     <div className="settings">
-      <label>Volume <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => { const x = +e.target.value; setUi({ volume: x }); game.audio.setVolume(x); }} /></label>
-      <label>Music <input type="range" min={0} max={1} step={0.05} value={music} onChange={(e) => { const x = +e.target.value; setUi({ music: x }); game.audio.setMusic(x); }} /></label>
+      {FADERS.map(([b, name]) => <label key={b}>{name} <input type="range" min={0} max={1} step={0.05} value={levels[b]} onChange={(e) => setUi({ levels: { ...levels, [b]: +e.target.value } })} /></label>)}
+      <button type="button" aria-pressed={muted} onClick={() => setUi({ muted: !muted })}>Sound: {muted ? 'Off' : 'On'}</button>
+      <button type="button" onClick={() => { if (narration) game.audio.hush(); setUi({ narration: !narration }); }}>Spoken lines: {narration ? 'On' : 'Off'}</button>
       <label>Camera shake <input type="range" min={0} max={1.5} step={0.1} value={shake} onChange={(e) => setUi({ shake: +e.target.value })} /></label>
       <button type="button" onClick={() => setUi({ quality: LEVELS[(LEVELS.indexOf(quality) + 1) % LEVELS.length] })}>Graphics: {QUALITY[quality].name}</button>
-      {Object.keys(VOICE).length > 0 && <button type="button" onClick={() => { if (narration) game.audio.hush(); setUi({ narration: !narration }); }}>Spoken lines: {narration ? 'On' : 'Off'}</button>}
       <button type="button" onClick={() => setUi({ markers: !markers })}>Objective marker: {markers ? 'Shown' : 'Hidden'}</button>
       <button type="button" onClick={() => setUi({ showFps: !showFps })}>Frame rate: {showFps ? 'Shown' : 'Hidden'}</button>
+      <label className="files">Try your own audio files <input type="file" accept="audio/*,.mp3" multiple onChange={(e) => game.useFiles(e.target.files)} /><small>{refCount || ownVoice ? `${refCount} of ${Object.keys(REFERENCES).length} reference tracks and ${ownVoice} spoken lines found.` : 'Reference tracks by title, or narration named opening1.mp3 to opening10.mp3.'} They stay on this computer and are forgotten when the page closes.</small></label>
+      {refCount > 0 && <button type="button" onClick={() => setUi({ references: !references })}>Music: {references ? 'Your reference tracks' : 'The game\'s own'}</button>}
     </div>
   );
 }
@@ -57,10 +63,10 @@ export function TitleScreen() {
     <div className="screen title">
       <h1>Kingdoms<span>of</span>Ash</h1>
       <p className="chapter">{STORY.chapter}</p>
-      <nav>{saved && <button type="button" className="main" autoFocus onClick={() => game.begin(true)}>Continue: {saved}</button>}<button type="button" className={saved ? '' : 'main'} autoFocus={!saved} onClick={() => game.begin()}>{saved ? 'Begin again' : 'Begin'}</button><button type="button" onClick={() => void game.train(true)}>Ashbound trial</button><button type="button" onClick={() => void game.train()}>Training ground</button><button type="button" onClick={() => setMore(more === 'set' ? '' : 'set')}>{more === 'set' ? 'Hide controls' : 'Controls and settings'}</button><button type="button" onClick={() => setMore(more === 'who' ? '' : 'who')}>Credits</button></nav>
+      <nav>{saved && <button type="button" className="main" autoFocus onClick={() => game.begin(true)}>Continue: {saved}</button>}<button type="button" className={saved ? '' : 'main'} autoFocus={!saved} onClick={() => game.begin()}>{saved ? 'Begin again' : 'Begin'}</button><button type="button" onClick={() => game.replay()}>Hear the opening</button><button type="button" onClick={() => void game.train(true)}>Ashbound trial</button><button type="button" onClick={() => void game.train()}>Training ground</button><button type="button" onClick={() => setMore(more === 'set' ? '' : 'set')}>{more === 'set' ? 'Hide controls' : 'Controls and settings'}</button><button type="button" onClick={() => setMore(more === 'who' ? '' : 'who')}>Credits</button></nav>
       {more === 'set' && <div className="panel"><Controls /><Settings /></div>}
       {more === 'who' && <Credits />}
-      <p className="foot">Mouse and keyboard or a gamepad. Best with headphones.</p>
+      <p className="foot">Mouse and keyboard or a gamepad. Best with headphones. Sound begins with your first click or key.</p>
     </div>
   );
 }

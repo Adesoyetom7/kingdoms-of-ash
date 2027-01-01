@@ -131,6 +131,37 @@ B = {
   'drumSlap': [mix(-28, cut(i, start=0, dur=.18, rate=.9, lp=6500)) for i in (422343, 422316)],
   'shaker': [mix(-36, cut(388692, n=n, pre=.03, dur=.11, lp=7000, rise=.015)) for n in (1, 2)] + [mix(-36, cut(99843, pre=.03, dur=.13, lp=7000))],
 }
+# ---- more ground, more gear, more country ----
+SHAKE = [1.25, 7.1, 9.3, 3.4]
+B['stepGrass'] = [mix(-34, cut(319206, n=n, pre=.05, dur=.3, rate=.9, lp=5200), cut(422854, n=1, pre=.01, dur=.12, db=-9, lp=800)) for n in range(5)]
+B['runGrass'] = [mix(-30, cut(411148, n=n, pre=.05, dur=.28, rate=.92, lp=5600), cut(FALL[n % 4], pre=.006, dur=.12, rate=1.3, db=-9, lp=600)) for n in (1, 2, 3, 4, 5)]
+B['stepWood'] = [mix(-32, cut(405112, n=n, pre=.015, dur=.26, rate=.86, lp=3600)) for n in (1, 2, 3, 4, 5)]
+B['runWood'] = [mix(-28, cut(389658, n=n, pre=.015, dur=.24, rate=.84, lp=3800), cut(401126, n=n % 3, pre=.01, dur=.2, db=-10, lp=300)) for n in (1, 2, 3, 4, 5)]
+# What Ade wears: straps and a buckle, never a bell.
+B['gear'] = [mix(-40, cut(127555, n=n, pre=.06, dur=.22, hp=250, lp=3200, rise=.03), cut(137252, start=s, dur=.1, db=-15, lp=4200, rise=.02)) for n, s in enumerate(SHAKE)]
+B['roll'] = [mix(-25, cut(FALL[k], pre=.015, dur=.34, rate=.95, lp=1500), cut(97167, n=k, pre=.1, dur=.42, db=-5, lp=3800, rise=.05), cut(422751, pre=.04, dur=.34, rate=r, db=-6, at=.12, lp=3200), cut(127555, n=k, pre=.04, dur=.25, db=-11, at=.2)) for k, r in enumerate((.84, .92, 1))]
+# Loose masonry giving way somewhere, a pop from a brazier, the wind finding a hole in a wall, a drum nobody living is beating.
+B['crumble'] = [mix(-31, cut(132929, start=a, dur=1.7, rate=r, rise=.12, fade=.75, hp=120, lp=3400), *[cut(422756, n=i % 2, pre=.006, dur=.14, rate=.7 + .09 * i, db=-7 - i * 1.5, at=.35 + .9 * (i / 6) ** .7, lp=3000) for i in range(6)]) for a, r in ((2.6, .8), (3.4, .7), (2.2, .92))]
+B['ember'] = [mix(-37, cut(186924, n=n, pre=.003, dur=.12, hp=500, lp=7000)) for n in (0, 1, 2, 3, 4)]
+B['gust'] = [mix(-35, cut(i, start=a, dur=4.6, rate=r, rise=1.5, fade=.45, lp=1500)) for i, a, r in ((422863, 1, .8), (422864, 1, .72), (256862, 3, .7))]
+B['farDrum'] = [mix(-36, *[cut(99742 if k % 2 else 99747, start=0, dur=.9, rate=.62, db=-2 * k, at=t, lp=340) for k, t in enumerate(ts)], soft=700) for ts in ((0, .62), (0, .5, .74), (0,))]
+B['farSteel'] = [mix(-39, cut(CLASH[k], pre=.003, dur=.6, rate=.66, lp=1500, fade=.9), cut(CLASH[k + 1], pre=.003, dur=.5, rate=.7, db=-5, at=.42, lp=1200, fade=.9)) for k in (0, 3)]
+# The ancestors near a shrine: the chant drawn out until no voice can be told from another.
+B['elders'] = [mix(-36, cut(i, start=a, dur=5.5, rate=r, rise=1.8, fade=.5, lp=900), cut(i, start=a + .9, dur=5.2, rate=r * 1.005, rise=1.5, fade=.5, db=-4, lp=1300, back=True), soft=1200) for i, a, r in ((401003, 2.4, .5 * 2 ** (26 / 1200)), (401002, 2.6, .5 * 2 ** (4 / 1200)))]
+# A second and third warning, so that none wears out. The pitch of each stays close: it has to be known at once.
+B['glint'] += [mix(-32, cut(37596, start=.02, dur=.32, rate=r, hp=1500, lp=8000, rise=.03, fade=.8)) for r in (1.06, 1.14)]
+B['peril'] += [mix(-19, cut(391492, start=0, dur=1.1, rate=.62, lp=2500, rise=.02, fade=.9), cut(157432, start=0, dur=1, rate=.8, db=-4, lp=1200, fade=.9), cut(99742, start=0, dur=.5, rate=.7, db=-9, lp=500))]
+B['swingHeavy'] += [mix(-23, cut(60002, n=0, pre=.1, dur=.5, rate=.62), cut(60003, pre=.09, dur=.45, rate=.6, db=-4, lp=1400), cut(AIR[1], pre=.07, dur=.4, rate=.74, db=-7), soft=5000)]
+B['hitGreat'] += [mix(-13, cut(269483, n=0, pre=.004, dur=.3, rate=.9, hp=160, db=2), cut(269484, n=1, pre=.004, dur=.24, rate=.8, hp=300, db=-3), cut(395361, pre=.02, dur=.4, rate=.64, hp=110, lp=3000, db=1), cut(348244, pre=.006, dur=.45, rate=.74, lp=240, db=-5), soft=5500)]
+B['kick'] += [mix(-17, cut(395361, pre=.015, dur=.28, rate=.87, hp=150, lp=3400, db=2), cut(395357, pre=.012, dur=.12, hp=600, lp=4200, db=-5), cut(348243, pre=.006, dur=.3, rate=.8, lp=340, db=-5), cut(FALL[2], pre=.01, dur=.25, lp=1400, db=-6, at=.01), soft=4500)]
+B['execute'] += [mix(-14, cut(411743, n=1, pre=.004, dur=.3, rate=.76), cut(269483, n=0, pre=.004, dur=.35, rate=.8), cut(234235, n=1, pre=.004, dur=.3, db=-8, at=.04), cut(401126, n=0, pre=.015, dur=.6, lp=350), soft=5500)]
+# The menus: a knuckle on a drum's rim to move, the drum itself to choose.
+B['uiMove'] = [mix(-41, cut(405701, n=n, pre=.003, dur=.07, rate=r, lp=2600)) for n, r in ((1, 1.25), (1, 1.18))]
+B['uiStart'] = [mix(-24, cut(422315, start=0, dur=.6, rate=.8), cut(388692, n=1, pre=.03, dur=.2, db=-9, lp=6000, at=.02), cut(415137, start=0, dur=2.2, rate=1, db=-10, fade=.95, at=.05))]
+B['kept'] = [mix(-28, cut(415137, start=0, dur=1.8, rate=1.5, db=-2, fade=.95), cut(388692, n=1, pre=.03, dur=.14, db=-10, lp=6000))]
+B['fellDone'] = [mix(-21, cut(99742, start=0, dur=.8, rate=.7), cut(415136, start=0, dur=3.4, db=-5, fade=.95, at=.04), cut(422315, start=0, dur=.5, rate=.9, db=-6, at=.24))]
+# A dead man's armour filling again: iron dragged upright, and a breath that is not breath.
+B['refill'] = [mix(-17, cut(431390, start=0, dur=2.6, rate=.7, rise=1.4, fade=.2, lp=800), cut(401003, start=2.4, dur=2.8, rate=.6, back=True, rise=1.6, fade=.15, db=-3, lp=1000), cut(399453, start=.6, dur=2.2, rate=.5, db=-9, lp=1300, rise=.6, fade=.3), *[cut(i, n=0, pre=.02, dur=.3, rate=.8, db=-8 + k * 1.5, at=.9 + .42 * k, lp=5000) for k, i in enumerate((386213, 336580, 386218, 336576))])]
 # ---- weather and birds ----
 B['thunder'] = [mix(l, cut(i, start=a, dur=d, rate=r, lp=f, rise=.25, fade=.7), soft=1500, drive=1.1) for i, a, d, r, f, l in [(394070, .9, 5.2, .7, 420, -25), (399326, 4.6, 6.5, .8, 380, -26), (434352, 7.4, 6, .8, 420, -26), (432163, .4, 5.5, .8, 340, -25)]]
 B['crows'] = [mix(-41, cut(414320, start=a, dur=2.4, rate=.82, hp=350, lp=2300, rise=.3, fade=.6)) for a in (.8, 7, 14)]

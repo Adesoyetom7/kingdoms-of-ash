@@ -68,6 +68,7 @@ export const LINES: Record<string, Line[]> = {
   procession: [{ who: 'ADE', text: 'My father walked me up these steps. They were taller then.', time: 3.8 }],
   generalIntro: [{ who: 'ADE', text: 'General. You taught me to hold a sword.', time: 3.6 }, { who: 'THE HOLLOW GENERAL', text: 'Then hold it, little prince.', time: 3.2 }],
   generalChange: [{ who: 'THE HOLLOW GENERAL', text: 'It will not let me fall.', time: 2.8 }],
+  generalRises: [{ who: 'THE HOLLOW GENERAL', text: 'You cannot extinguish what is already dead.', time: 4 }],
   generalLast: [{ who: 'THE HOLLOW GENERAL', text: 'Finish it, Ade. While I still know your name.', time: 3.6 }],
   generalFalls: [
     { who: 'ADE', text: 'You swore to protect my father\'s crown. Why did you betray him?', time: 4.4 },

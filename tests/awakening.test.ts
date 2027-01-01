@@ -70,8 +70,12 @@ describe('the Hollow General', () => {
   const length = (id: string): number => ATTACKS[id].chain ? 1 + length(ATTACKS[id].chain!) : 1;
   it('lands each swing once at most', async () => { for (const id of blows) { const d = await duel('general', 2.4); d.attack(id); while (d.foe.state.name === 'attack') d.run(1 / 60); expect(d.events.filter((e) => e.type === 'hit' && e.target === d.sim.hero.id).length, id).toBeLessThanOrEqual(length(id)); } }, 30000);
   it('being caught by the first blow of a string never forces the next: a guard raised after it stops the rest', async () => {
-    for (const id of blows.filter((b) => ATTACKS[b].chain)) { const d = await duel('general', 2.4); d.attack(id); let n = 0; while (d.sim.hero.hp === PLAYER.maxHp && n++ < 200) d.run(1 / 60); const hp = d.sim.hero.hp; expect(hp, id).toBeLessThan(PLAYER.maxHp); d.run(3, { blockHeld: true }); expect(d.sim.hero.hp, id).toBe(hp); expect(d.saw('blocked'), id).toBeGreaterThan(0); }
+    for (const id of blows.filter((b) => ATTACKS[b].chain && b !== 'genWake')) { const d = await duel('general', 2.4); d.attack(id); let n = 0; while (d.sim.hero.hp === PLAYER.maxHp && n++ < 200) d.run(1 / 60); const hp = d.sim.hero.hp; expect(hp, id).toBeLessThan(PLAYER.maxHp); d.run(3, { blockHeld: true }); expect(d.sim.hero.hp, id).toBe(hp); expect(d.saw('blocked'), id).toBeGreaterThan(0); }
   }, 30000);
+  it('the long string of his second life can be lived through after its first blow lands: guard the second, and step away from the red one', async () => {
+    const d = await duel('general', 2.4); d.attack('genWake'); let n = 0; while (d.sim.hero.hp === PLAYER.maxHp && n++ < 200) d.run(1 / 60); const hp = d.sim.hero.hp; while (d.foe.state.attack?.id !== 'genWake3' && n++ < 400) d.run(1 / 60, { blockHeld: true }); expect(d.saw('blocked')).toBe(1);
+    d.run(ATTACKS.genWake3.windup * 0.8); d.run(1.5, { pressed: { dodge: true }, moveZ: -1 }); expect(d.sim.hero.hp).toBe(hp);
+  });
   it('a parry ends his ordinary string', async () => { const d = await duel('general', 2.4); d.attack('genCut'); d.run(ATTACKS.genCut.windup - 0.1); d.run(0.3, { pressed: { block: true }, blockHeld: true }); expect(d.saw('parried')).toBe(1); expect(d.foe.state.name).toBe('recoil'); });
   it('from the sanctuary door to his fall, blessed on the way', async () => {
     const sim = await from({ checkpoint: 'hall', quest: index('secure'), taken: [], scenes: [], fallen: before({}).fallen.filter((id) => !DEFENDERS.includes(id)), weapon: 'ashboundBlade', owned: ['fists', 'bow', 'ashboundBlade'] }), bot = new Bot(sim, 0.8, rng(8)); let end = false, cast = 0, met = 0, deaths = 0;

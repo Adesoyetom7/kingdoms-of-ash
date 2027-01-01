@@ -28,6 +28,17 @@ sim (60 Hz): state, attack, time ─► HeroAnimator: which clip, which second �
 - A foot that carries weight is held still on the real ground and follows stairs and slopes. Typical (median) slip on flat ground while a foot is planted: 0.001 m/s walking, 0.03 m/s running and 0.36 m/s sprinting, where top speed is 6.7 m/s.
 - The three.js loader strips the colon from bone names (`mixamorig:RightHand` becomes `mixamorigRightHand`). Config uses the original names and the code handles it.
 
+### Legs (2027-01-01)
+
+Four faults made the legs look wrong, and each is fixed where it began:
+
+1. Walking sideways turned only where the feet landed, not the thighs and knees, so ankles twisted up to about 90 degrees and the legs crossed. The sidestep clips now carry the whole leg.
+2. Going backwards ran the walk in reverse and snapped. Cycles now meet at the same footfall.
+3. The idle clip stands 40 to 80 degrees off the way he faces, which wrung the hips at every start and stop. Stances are squared to him.
+4. A planted foot was pulled toward an old mark. It now takes a step when it has to move.
+
+Measured, before and after: foot slip walking sideways 2.3 to 0 m/s (median), twist walking forward and left 79 to 36 degrees, sidestepping on guard 77 to 42, changing direction in a fight 92 to 55, worst slip starting and stopping a run 17.3 to 10.0 m/s.
+
 ## Animation mapping (version 2, 50 clips)
 
 Each clip was viewed frame by frame before it was given a job. Times are in `config/heroMotion.ts`.

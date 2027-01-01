@@ -117,3 +117,30 @@ Simulated fights, not people. Before: 8 each, 250 health. Now: 12 each, blessed.
 | Near perfect | 8 of 8, 47, 31 | 12 of 12, 29, 8 |
 
 No swing registered twice and no two hits came closer than 0.75 s in any of these. Tests: `tests/awakening.test.ts`.
+
+## Resurrection of the Hollow (2027-01-01)
+
+The General was too easy for a blessed Ade. Ancestral Wrath is unchanged. All values are in `RESURRECTION`, `src/config/enemies.ts`.
+
+| | Value |
+|---|---|
+| Begins | the first time he reaches 40 % health, once in each fight |
+| Nothing takes him lower before it | a blow past 40 % stops there, Wrath included |
+| Health | fills to 70 % (630 of 900) between 1.7 and 3.6 s |
+| Posture and stamina | restored in full |
+| Length | 5.4 s. He cannot be hurt, and he does not hurt Ade |
+| After it | attacks 15 % quicker, 20 % less damage from ordinary blows and arrows. Wrath and finishers are not reduced |
+| New combination | reaping cut, triple cut, charged slam. The last is red: 1.3 s wind-up, dodge it, then 1.75 s to strike back (both 15 % shorter at his new speed) |
+| Starts over | when Ade falls, or the fight is left |
+
+Simulated fights, not people: 12 each, blessed Ade.
+
+| Player | Won before | Won now | Now, drinking while he rises | Now, without Wrath |
+|---|---|---|---|---|
+| Hesitant, never defends | 6 | 0 | 4 | 0 |
+| Hesitant, defends about a third of the time | 11 | 2 | 7 | 0 |
+| Average, defends half the time | 11 (42 s) | 9 (66 s) | 11 | 9 |
+| Only attacks, never defends | 12 | 5 | 6 | 0 |
+| Near perfect | 12 | 12 | 12 | 12 |
+
+The most damage taken in any three seconds rose from 56 to 67, of Ade's 300. To ease him, lower `to`, `resist` or `attackSpeed`. Tests: `tests/resurrection.test.ts`.

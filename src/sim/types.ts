@@ -74,7 +74,7 @@ export interface EnemyBrain {
   stunHits: number;
   hardened: number;
   guardStreak: number;
-  phase: number;
+  phase: number; /** He has been brought to the edge of his first life, and must go through what follows it. */ due?: boolean;
   stuck: number;
   /** 0 unaware to 1 certain. Seconds since it last had a clear view of Ade, and where that was. */
   /** Set while a cutscene decides how brightly the Ash shows in him. */ ember?: number; awareness: number; unseen: number; seen: Vec3 | null;
@@ -140,6 +140,8 @@ export type SimEvent =
   | { type: 'playerDeath' } | { type: 'respawn' }
   | { type: 'alerted'; actor: number } | { type: 'suspicious'; actor: number }
   | { type: 'phase'; actor: number; at: Vec3 } | { type: 'stage'; actor: number; n: number }
+  /** A second life, step by step: he goes down, the Ash runs in, he stands, it bursts out of him. */
+  | { type: 'resurrect'; actor: number; at: Vec3; part: 'falls' | 'fills' | 'stands' | 'bursts' }
   | { type: 'heal'; actor: number }
   | { type: 'traverse'; actor: number; kind: 'leap' | 'climb' }
   | { type: 'fell' }

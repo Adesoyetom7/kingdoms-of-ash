@@ -61,10 +61,25 @@ B = {
   # A blade through air. The crest sits 60 ms in, so it passes as the steel arrives.
   'swing': [mix(-27, cut(s, pre=.06, dur=.3, rate=r), cut(AIR[k % 3], pre=.05, dur=.3, db=-7, hp=900), soft=6500) for k, (s, r) in enumerate(zip(SWISH, [.95, .9, 1, .88, .96, .92]))],
   'swingHeavy': [mix(-23, cut(s, n=n, pre=.1, dur=.5, rate=.68), cut(60003, pre=.09, dur=.45, rate=.55, db=-3, lp=1400), cut(AIR[k], pre=.07, dur=.4, rate=.8, db=-8), soft=5000) for k, (s, n) in enumerate([(60002, 0), (60023, 0), (60022, -1)])],
-  # Edge into a body: the bite, the weight behind it, then cloth and leather.
-  'hitLight': [mix(-19, cut(411743, n=n, pre=.004, dur=.16, hp=350, db=-3), cut(FALL[k % 4], pre=.01, dur=.2, rate=1.25, lp=1500), cut(395357 if k % 2 else 395356, pre=.02, dur=.2, db=-7, lp=5000), soft=6000) for k, n in enumerate([0, 1, 2, 3, 4])],
-  'hitHeavy': [mix(-16, cut(269484, n=n, pre=.004, dur=.2, hp=250), cut(395361, pre=.02, dur=.3, rate=.85, hp=180, lp=4500), cut(FALL[k], pre=.01, dur=.32, hp=90, lp=1500, db=-4), cut(401126, n=k % 3, pre=.015, dur=.3, lp=260, db=-8), soft=5500) for k, n in enumerate([0, 1, 2, 3])],
-  'hitGreat': [mix(-14, cut(269483, n=0, pre=.004, dur=.3), cut(395361, pre=.02, dur=.4, rate=.7, lp=3000), cut(234235, n=k, pre=.004, dur=.2, db=-9, hp=500, at=.012), cut(400997, n=k, pre=.02, dur=.5, lp=300, db=-6), soft=5500) for k in range(2)],
+  # Edge into a body: the cut itself is bright and very short, the body under it is dull and heavy, and cloth and leather give last.
+  'hitLight': [mix(-18, cut(259559, n=n, pre=.003, dur=.09, rate=.82, hp=900, lp=9000, db=1), cut(411743, n=m, pre=.004, dur=.17, hp=260, lp=7000, db=2), cut(321810, pre=.02, dur=.24, rate=.8, hp=130, lp=2400, db=0), cut(348244, pre=.006, dur=.14, rate=1.1, lp=300, db=-11), cut(97167, n=0, pre=.02, dur=.22, hp=500, lp=4200, db=-16, at=.03), soft=7000) for n, m in [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4)]],
+  'hitHeavy': [mix(-15, cut(259559, n=n, pre=.003, dur=.12, rate=.66, hp=700, lp=8000, db=1), cut(269484, n=n, pre=.004, dur=.22, hp=240, db=2), cut(395361, pre=.02, dur=.3, rate=.8, hp=120, lp=3600, db=1), cut(348244, pre=.006, dur=.26, rate=.85, lp=260, db=-7), cut(127555, n=n, pre=.03, dur=.3, hp=300, lp=3800, db=-15, at=.04), soft=6000) for n in range(4)],
+  'hitGreat': [mix(-13, cut(269483, n=0, pre=.004, dur=.3, hp=160, db=2), cut(259559, n=k, pre=.003, dur=.14, rate=.6, hp=700, db=0), cut(395361, pre=.02, dur=.4, rate=.7, hp=110, lp=3200, db=1), cut(234235, n=k, pre=.004, dur=.2, db=-10, hp=500, at=.014), cut(348244, pre=.006, dur=.45, rate=.7, lp=240, db=-5), soft=5500) for k in range(2)],
+  # Bare hands: knuckles on leather and bone, no edge anywhere.
+  'punch': [mix(-20, cut(i, n=n, pre=.008, dur=.17, rate=r, hp=170, lp=4200), cut(348243, pre=.006, dur=.14, rate=1.15, hp=90, lp=700, db=-7), cut(395357 if k % 2 else 395356, pre=.012, dur=.1, hp=700, lp=5000, db=-5), cut(97167, n=k % 2, pre=.02, dur=.16, hp=600, lp=4000, db=-17, at=.02), soft=5000) for k, (i, n, r) in enumerate([(395357, 0, .86), (395356, 0, .84), (413292, 1, .74), (413292, 4, .7), (321810, 0, .88)])],
+  'kick': [mix(-17, cut(395361, pre=.015, dur=.28, rate=r, hp=150, lp=3400, db=2), cut(395356, pre=.012, dur=.12, hp=600, lp=4200, db=-5), cut(348244, pre=.006, dur=.3, rate=.85, lp=340, db=-5), cut(FALL[k], pre=.01, dur=.25, lp=1400, db=-6, at=.01), soft=4500) for k, r in enumerate((.74, .8))],
+  'fistAir': [mix(-31, cut(i, pre=.06, dur=.24, rate=r, lp=3800), soft=4200) for i, r in [(395342, 1), (395353, .9), (395336, 1.25)]],
+  # The bow: yew and sinew taking the strain, the string let go, the shaft passing.
+  'draw': [mix(-33, cut(127555, start=s, dur=.62, rate=.8, hp=180, lp=3200, rise=.16, fade=.3), cut(95264, n=n, pre=.1, dur=.6, rate=1.5, hp=400, lp=3800, db=-5, rise=.1, fade=.4)) for s, n in [(1.1, 0), (4.2, 1)]],
+  'loose': [mix(-19, cut(i, pre=.006, dur=.34, rate=r), cut(394180, start=.05, dur=.45, rate=1.05, db=-6, at=.02, hp=250), cut(394181, pre=.06, dur=.25, db=-9, at=.06)) for i, r in [(394178, .94), (394185, .9), (394178, 1.02)]],
+  'arrowBody': [mix(-17, cut(411743, n=n, pre=.004, dur=.14, rate=.9, hp=300), cut(196562 if n % 2 else 196563, pre=.004, dur=.16, rate=.8, lp=2600, db=-5), cut(321810, pre=.02, dur=.22, rate=.7, lp=1200, db=-1)) for n in range(3)],
+  'arrowHard': [mix(-20, cut(i, pre=.004, dur=.24, rate=r, hp=150, lp=7000), cut(249160, n=-1, pre=.006, dur=.25, db=-5, lp=4500)) for i, r in [(196563, .92), (196562, .88), (196563, 1.05)]],
+  # Small things: a weapon taken up, cloth as he drops low, a man taken from behind.
+  'take': [mix(-25, cut(396429, start=.3, dur=.7, lp=5500, rise=.05), cut(245204, n=0, pre=.05, dur=.5, rate=.85, db=-9, lp=6000, at=.16))],
+  'takeSoft': [mix(-30, cut(396429, start=.3, dur=.35, rate=1.1, lp=4500, rise=.03))],
+  'cloth': [mix(-35, cut(97167, n=n, pre=.14, dur=.42, lp=4200, rise=.06), cut(127555, n=n, pre=.06, dur=.3, lp=2400, db=-10)) for n in range(3)],
+  'grab': [mix(-26, cut(97167, n=0, pre=.05, dur=.35, lp=4500), cut(321810, pre=.02, dur=.22, rate=.8, lp=1500, db=-2), cut(344415, n=0, pre=.05, dur=.34, rate=.9, lp=2400, db=-5, at=.05))],
+  'silence': [mix(-22, cut(411743, n=2, pre=.004, dur=.22, rate=.75, lp=3600), cut(321810, pre=.02, dur=.3, rate=.65, lp=900, db=-1), cut(340985, start=0, dur=.6, rate=.85, lp=2200, db=-9, at=.14, rise=.05))],
   # Worn plate and mail: short, dull and loose, never a bell.
   'armour': [mix(-24, cut(a, n=n, pre=.004, dur=.22, rate=r, db=0, lp=6500), cut(b, n=m, pre=.02, dur=.26, db=-6, hp=500, lp=8000, at=.008), soft=5000) for a, n, r, b, m in [(164220, 0, .9, 386213, 0), (164219, 0, .84, 336580, 0), (363181, 0, .95, 386218, 0), (164220, 0, 1.06, 336576, 0), (363186, 0, .9, 386213, 0)]],
   # Steel on steel, damped by two hands.
@@ -116,7 +131,37 @@ B = {
   'drumSlap': [mix(-28, cut(i, start=0, dur=.18, rate=.9, lp=6500)) for i in (422343, 422316)],
   'shaker': [mix(-36, cut(388692, n=n, pre=.03, dur=.11, lp=7000, rise=.015)) for n in (1, 2)] + [mix(-36, cut(99843, pre=.03, dur=.13, lp=7000))],
 }
-LOOPS = {'wind': loop(256862, 7, 11, -31, lp=1400, hp=60), 'fire': loop(186924, 1, 5, -31, hp=80, lp=6000, x=.8)}
+# ---- weather and birds ----
+B['thunder'] = [mix(l, cut(i, start=a, dur=d, rate=r, lp=f, rise=.25, fade=.7), soft=1500, drive=1.1) for i, a, d, r, f, l in [(394070, .9, 5.2, .7, 420, -25), (399326, 4.6, 6.5, .8, 380, -26), (434352, 7.4, 6, .8, 420, -26), (432163, .4, 5.5, .8, 340, -25)]]
+B['crows'] = [mix(-41, cut(414320, start=a, dur=2.4, rate=.82, hp=350, lp=2300, rise=.3, fade=.6)) for a in (.8, 7, 14)]
+B['creak'] = [mix(-39, cut(95264, n=n, pre=.3, dur=1.6, rate=.7, hp=120, lp=2200, rise=.2, fade=.6)) for n in (0, 2)]
+# ---- music: a cello section, a men's chant, and bowls, all played by people and brought to one key (E) ----
+NOTE = {40: (372860, 40), 45: (372842, 47), 47: (372842, 47), 48: (372858, 50), 50: (372858, 50), 52: (372849, 53), 53: (372849, 53), 55: (372853, 57), 57: (372853, 57), 59: (372857, 60), 60: (372857, 60), 64: (372857, 60)}
+def warm(y, lp): return band(band(y, 'low', lp), 'low', lp * 1.6)
+def note(m, dur, rise, lp, db=0, start=.25):
+    i, was = NOTE[m]; r = 2 ** ((m - was) / 12); x = load(i); n = int((dur + 1.2) * R); src = x[int(start * R):int(5.6 * R)]; f = Fraction(1 / r).limit_denominator(90); y = resample_poly(src, f.numerator, f.denominator) if r != 1 else src.copy()
+    while len(y) < n: k = int(.9 * R); w = np.linspace(0, np.pi / 2, k); y = np.concatenate([y[:-k], y[-k:] * np.cos(w) + y[:k] * np.sin(w), y[k:]])  # bow changes, crossfaded
+    y = warm(y[:int(dur * R)], lp); y = y / np.sqrt((y * y).mean()); a = int(rise * R); b = int(min(dur - rise, 2.8) * R); y[:a] *= np.sin(np.linspace(0, np.pi / 2, a)) ** 2; y[-b:] *= np.cos(np.linspace(0, np.pi / 2, b)) ** 2; return y * 10 ** (db / 20)
+def chord(level, notes, dur=8, rise=2.6, lp=900):
+    y = sum(note(m, dur, rise, lp, db) for m, db in notes); return y / np.sqrt((y * y).mean()) * 10 ** (level / 20)
+S = {'strHome': [(40, 0), (47, -3), (55, -6)], 'strLow': [(40, 0), (47, -4), (52, -5)], 'strDread': [(40, 0), (53, -5), (47, -6)], 'strLift': [(48, 0), (55, -4), (52, -5)], 'strFall': [(45, 0), (52, -4), (60, -8)], 'strOpen': [(50, 0), (57, -4), (45, -2)], 'strVow': [(40, 0), (47, -2), (52, -3), (59, -6), (64, -9)]}
+for k, v in S.items(): B[k] = [chord(-27, v, 9 if k == 'strVow' else 8, lp=1500 if k == 'strVow' else 900)]
+def sung(i, a, dur, cents, lp, level, rise=1.4):
+    r = 2 ** (cents / 1200); y = cut(i, start=a, dur=dur, rate=r, hp=60, lp=lp, rise=rise, fade=.4); return y / np.sqrt((y * y).mean()) * 10 ** (level / 20)
+B['voice'] = [sung(401003, 2.2, 6.4, 26, 1100, -29), sung(401002, 2.4, 6, 4, 1000, -29), sung(401007, 2.4, 6.2, -38, 1000, -29)]
+B['throat'] = [sung(220058, 3, 6, 90, 1500, -33)]
+B['bowl'] = [mix(-32, cut(415136, start=0, dur=6, rate=2 ** (-95 / 1200 * 0 - 67 / 1200), fade=.95, lp=3200)), mix(-32, cut(415138, start=0, dur=6, rate=2 ** (33 / 1200), fade=.95, lp=3000))]
+def bed(dur, *layers):
+    y = sum(l[:int(dur * R)] for l in layers); return y
+def under(i, a, dur, r, lp, level): x = load(i); f = Fraction(1 / r).limit_denominator(90); y = resample_poly(x[int(a * R):int(a * R + (dur + 1.3) * r * R)], f.numerator, f.denominator); return ring(y, dur, lp, level)
+def ring(y, dur, lp, level, x=1.2):
+    y = warm(band(y, 'high', 45), lp); n = int(x * R); d = int(dur * R); k = np.linspace(0, np.pi / 2, n); z = y[:d].copy(); z[:n] = z[:n] * np.sin(k) + y[d:d + n] * np.cos(k); return z / np.sqrt((z * z).mean()) * 10 ** (level / 20)
+LOOPS = {
+  'wind': loop(256862, 7, 11, -31, lp=1400, hp=60), 'fire': loop(186924, 1, 5, -31, hp=80, lp=6000, x=.8),
+  'rain': np.tanh((loop(392830, 9, 12, -33, hp=260, lp=6500) + loop(398737, 3, 12, -40, hp=900, lp=7500)) * 14) / 14,
+  # The held low E that everything else leans on: the chant slowed almost to stone.
+  'hold': ring(np.concatenate([note(40, 15.6, .02, 420)]), 11, 420, -32) * .8 + under(401003, 2.4, 11, .5 * 2 ** (26 / 1200), 500, -36),
+}
 
 MARK = .1; out = [np.zeros(int(.2 * R))]; out[0][int(MARK * R):int(MARK * R) + 24] = .9; n = len(out[0]); table = {}
 def put(x):

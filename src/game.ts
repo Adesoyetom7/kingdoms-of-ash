@@ -24,6 +24,8 @@ import { ARMS, ARSENAL } from './config/arsenal';
 import { dist2D } from './sim/math';
 import { aimTarget, lockTarget } from './sim/targeting';
 import { Simulation } from './sim/simulation';
+import type { ScoreId } from './config/score';
+import { TEMPORARY_VOICE, VOICE } from './config/voice';
 import type { Actor, SimEvent } from './sim/types';
 import { setUi, useUi, type UiState } from './state/store';
 
@@ -62,6 +64,7 @@ export class Game {
     this.input.onPause = () => (ui().bench ? this.bench(false) : this.pause());
     this.input.onTool = (t) => (t === 'debug' ? setUi({ debug: !ui().debug }) : this.training && this.bench(!ui().bench));
     this.stage.onStep = (a, sp) => { if (dist2D(a.pos, this.sim.hero.pos) < 16 && ui().screen === 'playing') this.hear(a.pos, a === this.sim.hero, () => { this.audio.step(a.kind === 'brute', sp > 3, this.stage.groundAt(a.pos), a === this.sim.hero); if (a.kind === 'soldier' && sp > 2.4) this.audio.mail(); }); if (a.kind === 'brute' && dist2D(a.pos, this.sim.hero.pos) < 9) this.rig.shake(0.12 * ui().shake); };
+    this.stage.weather.onThunder = (n) => { if (ui().screen !== 'paused') this.audio.thunder(n); };
     this.stage.onFall = (a) => this.hear(a.pos, false, () => this.audio.fallen());
     this.stage.onGlint = (p) => this.audio.glint(p);
     // Compile every shader and upload every texture now. Nothing is allowed to do that mid-fight.
@@ -81,12 +84,13 @@ export class Game {
 
   // ---- Screens ----
   begin() {
-    this.audio.start(); this.audio.setVolume(ui().volume); this.audio.ui(); this.input.capture();
+    this.audio.start(); this.audio.learn(Object.keys(VOICE));
+    this.audio.start(); this.audio.setVolume(ui().volume); this.audio.setMusic(ui().music); this.audio.ui(); this.input.capture();
     setUi({ screen: 'playing' }); this.input.enabled = true; this.enterWorld();
   }
   // ---- Training ground: the same rules and the same place, with drills instead of a story ----
   async train(trial = false) {
-    if (this.training) { if (trial) this.trial(); return; } this.audio.start(); this.audio.setVolume(ui().volume); this.audio.ui();
+    if (this.training) { if (trial) this.trial(); return; } this.audio.start(); this.audio.setVolume(ui().volume); this.audio.setMusic(ui().music); this.audio.ui();
     const sim = await Simulation.create(trainingLevel(FALLEN_HOMELAND), 7); this.story = this.sim; this.storyObjective = ui().objective; this.quiet();
     this.sim = sim; this.training = new Training(sim); this.stage.show(sim); this.applyDrills();
     setUi({ screen: 'playing', training: true, objective: '', debug: false, bench: false }); this.take();
@@ -126,8 +130,15 @@ export class Game {
   private after(t: number, f: () => void) { this.timers.push({ t, f }); }
   /** Plays a cue from where it happened, relative to the way the camera looks. */
   private hear(at: { x: number; z: number }, mine: boolean, play: () => void) { const h = this.sim.hero.pos, dx = at.x - h.x, dz = at.z - h.z, d = Math.hypot(dx, dz), y = this.input.yaw; this.audio.from(d < 0.3 ? 0 : ((-Math.cos(y) * dx + Math.sin(y) * dz) / d) * Math.min(1, d / 2.5), d, mine, play); }
-  private say(key: string) { this.queue.push(...LINES[key]); }
+  private say(key: string) { this.queue.push(...LINES[key].map((l, i) => (i ? l : { ...l, voice: key }))); }
   private hint(key: string) { if (this.hintsSeen.has(key)) return; this.hintsSeen.add(key); setUi({ hint: HINTS[key] }); const h = HINTS[key]; this.after(9, () => { if (ui().hint === h) setUi({ hint: null }); }); }
+
+  /** What the music should be saying right now. */
+  private mood(): ScoreId {
+    const { sim } = this, s = ui(), cs = sim.cutscene; if (s.screen === 'title') return 'title'; if (s.screen === 'dead' || s.screen === 'ended' || this.training) return 'silent';
+    if (cs?.def.id === 'opening') { const m = this.rig.scene.mood; return m === 'before' || m === 'fall' || m === 'waking' ? m : cs.t < 30 ? 'before' : 'vow'; } if (cs?.def.id === 'oathkeeper') return 'vow'; if (cs) return 'wary';
+    if (sim.inCombat) return 'fight'; return sim.actors.some((a) => a.brain && alive(a) && a.brain.awareness > 0.25 && dist2D(a.pos, sim.hero.pos) < 24) ? 'wary' : 'explore';
+  }
 
   // ---- Frame ----
   update(dt: number, cam: PerspectiveCamera, viewportH: number) {
@@ -140,7 +151,7 @@ export class Game {
       this.slowT = fps < 42 && s.screen === 'playing' && !this.sim.cutscene ? this.slowT + this.fpsT : 0;
       if (this.slowT > 5 && !this.advised && s.quality === 'high') { this.advised = true; this.toast('Running slowly? Pause and set Graphics to Performance'); }
       this.fpsT = 0; this.fpsN = 0; }
-    this.audio.update(dt); this.audio.setFire(this.ready && s.screen !== 'title' ? stage.fireAt(sim.hero.pos) : 0);
+    this.audio.setScore(this.mood()); this.audio.setRain(stage.weather.rain); this.audio.update(dt); this.audio.setFire(this.ready && s.screen !== 'title' ? stage.fireAt(sim.hero.pos) : 0);
 
     if (s.screen === 'title') { rig.title(dt); stage.update(dt, 1, cam, viewportH, dt); return; }
     const live = s.screen === 'playing' || s.screen === 'dead' || s.screen === 'ended';
@@ -170,7 +181,7 @@ export class Game {
     this.lineT -= dt;
     if (this.lineT > 0) return;
     const l = this.queue.shift();
-    if (l) { this.lineT = l.time; setUi({ subtitle: { who: l.who, text: l.text, id: ++this.lineId } }); } else if (ui().subtitle) setUi({ subtitle: null });
+    if (l) { this.lineT = l.time; setUi({ subtitle: { who: l.who, text: l.text, id: ++this.lineId } }); if (l.voice) void this.audio.speak(l.voice, l.who === 'NARRATOR'); } else if (ui().subtitle) setUi({ subtitle: null });
   }
 
   private hud(dt: number, cam: PerspectiveCamera) {
@@ -240,7 +251,7 @@ export class Game {
   private onEvent(e: SimEvent) {
     const { audio, rig, sim } = this, me = sim.hero.id, K = ui().shake, at = (id: number) => sim.actor(id)?.pos ?? sim.hero.pos;
     switch (e.type) {
-      case 'swing': this.hear(at(e.actor), e.actor === me, () => audio.swing(e.heavy, e.actor === me)); break;
+      case 'swing': this.hear(at(e.actor), e.actor === me, () => (e.actor === me && /^(punch|kick)/.test(e.attack) ? audio.throwFist(e.attack.startsWith('kick')) : audio.swing(e.heavy, e.actor === me))); break;
       case 'hit': {
         const id = hitImpact(e, e.target === me); rig.impact(id, e.dirX, e.dirZ, K);
         if (e.target === me) { this.hear(at(e.attacker), true, () => audio.hurt()); setUi({ hurt: 1 }); this.hurtFrom = { ...at(e.attacker) }; this.hurtT = 1; } else this.hear(e.at, true, () => { const soft = id === 'fist' || id === 'fistHard', shot = id === 'arrow' || id === 'arrowHead', p = id === 'light' || id === 'fist' || id === 'arrow' ? 0 : id === 'heavy' || soft || shot ? 1 : 2; if (soft) audio.fist(p > 0, e.attack.startsWith('kick')); else if (shot) audio.arrowIn(true); else audio.hit(p); const foe = sim.actor(e.target); if (foe?.kind === 'soldier') audio.armour(p); if (foe?.state.name === 'hit' && p) audio.stagger(); });
@@ -258,7 +269,9 @@ export class Game {
       case 'executeImpact': audio.execute(e.final); rig.impact(e.final ? 'finalBlow' : 'execute', 0, 0, K); break;
       case 'loose': audio.loose(); break; case 'draw': audio.drawBow(); break; case 'dry': this.toast('No arrows left'); audio.ui(); break;
       case 'arrowStuck': this.hear(e.at, true, () => audio.arrowIn(false)); break; case 'arrowTaken': audio.taken(false); break;
-      case 'crouch': audio.cloth(); break; case 'takedown': audio.cloth(); break; case 'takedownImpact': audio.takedown(e.blade); rig.impact('takedown', 0, 0, K); break;
+      case 'crouch': audio.cloth(); break; case 'takedown': audio.grab(); break;
+      case 'glow': audio.glow(); break; case 'surge': audio.surge(); rig.shake(0.5 * K); break; case 'ward': audio.wardBurns(); rig.shake(0.6 * K); break;
+      case 'takedownImpact': audio.takedown(e.blade); rig.impact('takedown', 0, 0, K); break;
       case 'armed': audio.taken(true); if (!this.training) this.toast(ARSENAL[e.arm].name); break;
       case 'death': this.hear(e.at, false, () => audio.death()); break;
       case 'alerted': audio.growl(sim.actor(e.actor)?.kind === 'guardian'); break;
@@ -273,7 +286,7 @@ export class Game {
       case 'objective': setUi({ objective: e.text }); break;
       case 'place': { const p = { title: e.title, subtitle: e.subtitle }; setUi({ place: p }); this.after(4.6, () => { if (ui().place === p) setUi({ place: null }); }); break; }
       case 'hint': this.hint(e.text); break;
-      case 'cutscene': if (!e.on && e.skipped && e.id !== 'guardian-intro') { this.queue = []; this.lineT = 0; setUi({ place: null }); } if (e.id === 'guardian-intro' && e.on) this.after(5.4, () => setUi({ nameCard: { name: 'The Exiled Guardian', line: 'Elite of the Fallen Palace' } })); if (e.id === 'guardian-intro' && !e.on) this.after(0.8, () => setUi({ nameCard: null })); break;
+      case 'cutscene': if (!e.on && e.skipped && e.id !== 'guardian-intro') { this.queue = []; this.lineT = 0; this.audio.hush(); setUi({ place: null }); } if (e.id === 'opening' && e.on) if (e.id === 'opening') setUi({ standIn: e.on && TEMPORARY_VOICE });  if (e.id === 'guardian-intro' && e.on) this.after(5.4, () => setUi({ nameCard: { name: 'The Exiled Guardian', line: 'Elite of the Fallen Palace' } })); if (e.id === 'guardian-intro' && !e.on) this.after(0.8, () => setUi({ nameCard: null })); break;
       case 'playerDeath': audio.died(); this.after(1.1, () => { if (sim.hero.state.name === 'dead') { setUi({ screen: 'dead', subtitle: null }); this.input.release(); this.input.enabled = false; } }); this.queue = []; break;
       case 'victory': audio.victory(); this.input.release(); this.input.enabled = false; setUi({ screen: 'ended' }); break;
     }

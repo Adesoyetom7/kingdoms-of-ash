@@ -85,7 +85,7 @@ describe('body', () => {
     run(PLAYER.hurt.knockdown); expect(sim.hero.state.name).toBe('arise'); run(PLAYER.hurt.arise); expect(sim.hero.state.name).toBe('move');
   });
   it('jumps, clears about a metre and lands', async () => {
-    const { sim, run, saw } = await duel('soldier', 9); const y = sim.hero.pos.y; let top = 0;
+    const { sim, run, saw } = await duel('soldier', 9); run(0.5); const y = sim.hero.pos.y; let top = 0;
     run(1 / 60, { pressed: { jump: true } }); for (let i = 0; i < 60; i++) { run(1 / 60); top = Math.max(top, sim.hero.pos.y - y); }
     expect(top).toBeGreaterThan(0.7); expect(top).toBeLessThan(1.1); expect(saw('land')).toBe(1); expect(sim.hero.state.name).toBe('move'); expect(sim.hero.pos.y).toBeCloseTo(y, 1);
   });

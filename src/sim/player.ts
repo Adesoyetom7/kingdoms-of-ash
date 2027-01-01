@@ -309,7 +309,8 @@ function tryActions(sim: Simulation, input: InputFrame, mag: number): boolean {
     startExecution(sim, victim);
     return true;
   }
-  if (pc.weapon === 'bow' && p.grounded) {
+  // A press in the instant he leaves the ground waits in the buffer until his feet are back under him.
+  if (pc.weapon === 'bow' && !p.grounded) { /* wait */ } else if (pc.weapon === 'bow') {
     // Too close for the string, the same press strikes with the free hand.
     const foe = pc.has('light') && !input.blockHeld ? aimTarget(sim) : null, near = foe && dist2D(p.pos, foe.pos) < 2.1;
     if (!near && pc.nock <= 0 && pc.take('light') && draw(sim, true)) return true;
@@ -321,7 +322,7 @@ function tryActions(sim: Simulation, input: InputFrame, mag: number): boolean {
   if (pc.take('heavy')) { if (!pc.exhausted) { startAttack(sim, movesOf(pc).heavy, input, mag); return true; } }
   if (pc.take('crouch')) { pc.crouching = !pc.crouching; sim.emit({ type: 'crouch', on: pc.crouching }); }
   if (pc.take('heal') && pc.heals > 0 && p.hp < p.maxHp) { setState(p, 'heal', PLAYER.heal.duration); return true; }
-  if (pc.take('jump') && p.grounded && !pc.exhausted && p.state.name === 'move') {
+  if (p.grounded && pc.take('jump') && !pc.exhausted && p.state.name === 'move') {
     const yaw = mag > 0.1 ? moveYaw(input) : p.yaw, link = linkAhead(sim, yaw); if (link && startLink(sim, link)) return true;
     const v = Math.hypot(p.vx, p.vz), most = jumpSpeed(sim, mag > 0.1 ? yaw : Math.atan2(p.vx, p.vz), v);
     if (most !== null || (mag <= 0.1 && v < 0.5)) {

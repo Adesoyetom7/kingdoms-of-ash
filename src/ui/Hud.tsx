@@ -29,7 +29,7 @@ export function Hud() {
   if (s.screen === 'loading' || s.screen === 'title' || s.screen === 'dead' || s.screen === 'ended' ) return null;
   const quiet = s.letterbox || s.screen !== 'playing';
   return (
-    <div className="hud">
+    <div className={`hud ${s.screen === 'paused' ? 'away' : ''}`}>
       <div className={`letterbox ${s.letterbox ? 'on' : ''}`} />
       <div className="hurt" style={{ opacity: Math.max(s.hurt * 0.75, s.hp < 0.3 ? 0.4 : 0) }} />
       <div className={`focus ${s.focus ? 'on' : ''}`} />
@@ -52,6 +52,7 @@ export function Hud() {
       {s.prompt && !quiet && <p className={`prompt ${s.prompt.blocked ? 'blocked' : ''}`}>{!s.prompt.blocked && <kbd>E</kbd>}{s.prompt.text}</p>}
       {s.hint && !quiet && <aside className="hint" key={s.hint.title}><h3>{s.hint.title}</h3><p><Keys text={s.hint.body} /></p></aside>}
       {s.skip && <p className="skip">Press <kbd>Space</kbd> again to skip</p>}
+      {s.standIn && <p className="standin">Temporary narration</p>}
       {s.toast && <p className="toast" key={s.toast}>{s.toast}</p>}
       {s.place && <header className="place" key={s.place.title}><h1>{s.place.title}</h1><p>{s.place.subtitle}</p></header>}
       {s.nameCard && <header className="namecard"><h1>{s.nameCard.name}</h1><p>{s.nameCard.line}</p></header>}

@@ -1,5 +1,5 @@
 /** All words the player reads. Keys are referenced from level data. */
-export interface Line { who?: 'NARRATOR' | 'ADE' | 'THE GUARDIAN' | 'THE ASH'; text: string; time: number }
+export interface Line { who?: 'NARRATOR' | 'ADE' | 'THE GUARDIAN' | 'THE ASH'; text: string; time: number; /** The recording of it, if there is one. */ voice?: string }
 
 export const STORY = {
   title: 'Kingdoms of Ash',

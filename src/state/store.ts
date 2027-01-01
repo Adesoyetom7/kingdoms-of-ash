@@ -21,13 +21,13 @@ export interface UiState {
   boss: { name: string; hp: number; posture: number; phase: number; phases: number } | null;
   nameCard: { name: string; line: string } | null;
   letterbox: boolean; toast: string | null; hurt: number; fps: number; showFps: boolean;
-  quality: Quality; shake: number; volume: number; /** How dark a cutscene has gone, and whether it is waiting for a second press to skip. */ dark: number; skip: boolean;
+  quality: Quality; shake: number; volume: number; /** How dark a cutscene has gone, and whether it is waiting for a second press to skip. */ dark: number; skip: boolean; /** The narration being heard is a stand-in. */ standIn: boolean; music: number;
   /** Practice in the training ground, its panel, and the read-out that can be opened anywhere. */
   training: boolean; bench: boolean; debug: boolean; lines: boolean;
   drills: { kind: EnemyKind; count: number; drill: Drill; endless: boolean; tireless: boolean; weakened: boolean; speed: number };
 }
 export const useUi = create<UiState>(() => ({
-  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: 'high', shake: 1, volume: 0.8, dark: 1, skip: false,
+  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: 'high', shake: 1, volume: 0.8, dark: 1, skip: false, standIn: false, music: 0.8,
   training: false, bench: false, debug: false, lines: false, drills: { kind: 'soldier', count: 1, drill: 'still', endless: true, tireless: false, weakened: false, speed: 1 },
 }));
 const cur = () => useUi.getState();
@@ -38,6 +38,6 @@ export function setUi(p: Partial<UiState>) {
 }
 
 // Settings are a convenience of this browser only. Storage may be missing or refuse, and the game must not care.
-const KEEP = ['quality', 'volume', 'shake', 'showFps'] as const;
-try { const d = JSON.parse(localStorage.getItem('koa-settings') ?? '{}'); setUi({ ...(d.quality in QUALITY ? { quality: d.quality } : {}), ...(typeof d.shake === 'number' ? { shake: d.shake } : {}), ...(typeof d.volume === 'number' ? { volume: d.volume } : {}), showFps: d.showFps === true }); } catch { /* defaults */ }
-useUi.subscribe((s, p) => { if (KEEP.some((k) => s[k] !== p[k])) try { localStorage.setItem('koa-settings', JSON.stringify({ quality: s.quality, volume: s.volume, shake: s.shake, showFps: s.showFps })); } catch { /* fine */ } });
+const KEEP = ['quality', 'volume', 'music', 'shake', 'showFps'] as const;
+try { const d = JSON.parse(localStorage.getItem('koa-settings') ?? '{}'); setUi({ ...(d.quality in QUALITY ? { quality: d.quality } : {}), ...(typeof d.shake === 'number' ? { shake: d.shake } : {}), ...(typeof d.volume === 'number' ? { volume: d.volume } : {}), ...(typeof d.music === 'number' ? { music: d.music } : {}), showFps: d.showFps === true }); } catch { /* defaults */ }
+useUi.subscribe((s, p) => { if (KEEP.some((k) => s[k] !== p[k])) try { localStorage.setItem('koa-settings', JSON.stringify({ quality: s.quality, volume: s.volume, music: s.music, shake: s.shake, showFps: s.showFps })); } catch { /* fine */ } });

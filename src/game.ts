@@ -1,6 +1,6 @@
 import { HalfFloatType, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { GameAudio } from './audio/audio';
-import { HINTS, LINES, LORE, STORY, type Line } from './config/story';
+import { HINTS, LINES, LORE, type Line } from './config/story';
 import { PLAYER } from './config/tuning';
 import { Input } from './input/input';
 import { FALLEN_HOMELAND } from './level/fallenHomeland';
@@ -29,7 +29,6 @@ import { setUi, useUi, type UiState } from './state/store';
 
 const v = new Vector3();
 const ui = () => useUi.getState();
-const LINE = 3.4;
 
 /** Conducts a frame: device input -> simulation -> events -> picture, sound and interface. */
 export class Game {
@@ -43,7 +42,7 @@ export class Game {
   private queue: Line[] = []; private lineT = 0; private lineId = 0;
   private timers: { t: number; f: () => void }[] = [];
   private bars: HTMLDivElement[] = []; private dot: HTMLDivElement | null = null;
-  private slowT = 0; private advised = false; private fpsT = 0; private fpsN = 0; private openT = 0; private ready = false; private wantRespawn = false;
+  private slowT = 0; private advised = false; private fpsT = 0; private fpsN = 0; private ready = false; private wantRespawn = false;
   private onFoe = false; private hurtFrom: { x: number; z: number } | null = null; private hurtT = 0; private marks!: { reticle: HTMLDivElement; hurt: HTMLDivElement; eyes: HTMLDivElement[] };
   private hintsSeen = new Set<string>();
 
@@ -83,14 +82,14 @@ export class Game {
   // ---- Screens ----
   begin() {
     this.audio.start(); this.audio.setVolume(ui().volume); this.audio.ui(); this.input.capture();
-    setUi({ screen: 'playing', opening: 0 }); this.openT = 0; this.input.enabled = true;
+    setUi({ screen: 'playing' }); this.input.enabled = true; this.enterWorld();
   }
   // ---- Training ground: the same rules and the same place, with drills instead of a story ----
   async train(trial = false) {
     if (this.training) { if (trial) this.trial(); return; } this.audio.start(); this.audio.setVolume(ui().volume); this.audio.ui();
     const sim = await Simulation.create(trainingLevel(FALLEN_HOMELAND), 7); this.story = this.sim; this.storyObjective = ui().objective; this.quiet();
     this.sim = sim; this.training = new Training(sim); this.stage.show(sim); this.applyDrills();
-    setUi({ screen: 'playing', training: true, opening: -1, objective: '', debug: false, bench: false }); this.take();
+    setUi({ screen: 'playing', training: true, objective: '', debug: false, bench: false }); this.take();
     if (!trial) setUi({ hint: HINTS.training }); this.after(12, () => { if (ui().hint === HINTS.training) setUi({ hint: null }); }); if (trial) this.trial();
   }
   leaveTraining() {
@@ -115,13 +114,11 @@ export class Game {
 
   private enterWorld() {
     this.begun = true;
-    setUi({ opening: -1 });
+    setUi({ dark: 1 });
     this.input.yaw = Math.PI; this.rig.snap(this.sim); this.input.read(0);
     this.sim.progress.playCutscene('opening');
-    this.after(6.6, () => setUi({ place: { title: STORY.chapter, subtitle: 'Kingdoms of Ash' } })); this.after(11, () => setUi({ place: null }));
-    this.after(8, () => this.hint('move'));
   }
-  pause() { if (ui().screen !== 'playing' || ui().lore || ui().opening >= 0) return; this.input.release(); this.input.enabled = false; this.audio.setPaused(true); this.sim.clock.settle(); this.audio.setBend(0); setUi({ screen: 'paused' }); }
+  pause() { if (ui().screen !== 'playing' || ui().lore) return; this.input.release(); this.input.enabled = false; this.audio.setPaused(true); this.sim.clock.settle(); this.audio.setBend(0); setUi({ screen: 'paused' }); }
   resume() { this.input.enabled = true; this.input.capture(); this.audio.setPaused(false); setUi({ screen: 'playing' }); }
   closeLore() { if (!ui().lore) return; this.audio.ui(); setUi({ lore: null }); this.input.enabled = true; this.input.capture(); }
   respawn() { if (!this.sim.canRespawn) { this.wantRespawn = this.sim.hero.state.name === 'dead'; return; } this.wantRespawn = false; this.sim.respawn(); this.rig.snap(this.sim); this.input.yaw = this.sim.hero.yaw; this.input.pitch = 0.12; this.input.enabled = true; this.input.capture(); setUi({ screen: 'playing', boss: null, hurt: 0 }); }
@@ -140,19 +137,12 @@ export class Game {
     this.fpsT += dt; this.fpsN++; if (this.fpsT > 0.5) {
       const fps = this.fpsN / this.fpsT; setUi({ fps: Math.round(fps) });
       // Never lowers sharpness by itself. It only tells the player where the setting is.
-      this.slowT = fps < 42 && s.screen === 'playing' ? this.slowT + this.fpsT : 0;
+      this.slowT = fps < 42 && s.screen === 'playing' && !this.sim.cutscene ? this.slowT + this.fpsT : 0;
       if (this.slowT > 5 && !this.advised && s.quality === 'high') { this.advised = true; this.toast('Running slowly? Pause and set Graphics to Performance'); }
       this.fpsT = 0; this.fpsN = 0; }
     this.audio.update(dt); this.audio.setFire(this.ready && s.screen !== 'title' ? stage.fireAt(sim.hero.pos) : 0);
 
     if (s.screen === 'title') { rig.title(dt); stage.update(dt, 1, cam, viewportH, dt); return; }
-    if (s.opening >= 0) {
-      this.openT += dt; const i = Math.floor(this.openT / LINE), skip = this.input.read(dt).pressed;
-      if (this.openT > 0.5 && (skip.light || skip.interact || skip.dodge)) this.openT = (i + 1) * LINE;
-      const n = Math.floor(this.openT / LINE);
-      if (n >= STORY.opening.length) this.enterWorld(); else setUi({ opening: n });
-      return;
-    }
     const live = s.screen === 'playing' || s.screen === 'dead' || s.screen === 'ended';
     this.frameMs += (dt * 1000 - this.frameMs) * 0.05;
     if (!live || s.lore) { stage.update(dt, 1, cam, viewportH, 0); return; }
@@ -166,7 +156,7 @@ export class Game {
     if (this.sim.hero.state.name !== 'dead' && s.screen === 'dead') setUi({ screen: 'playing', hurt: 0 });
 
     if (this.wantRespawn) this.respawn();
-    rig.update(dt, alpha, sim, this.input);
+    rig.update(dt, alpha, sim, this.input); stage.scene = rig.scene.mood; const cs = sim.cutscene; setUi({ dark: Math.round(rig.scene.dark * 50) / 50, skip: !!cs && cs.dur >= 12 && cs.asked > 0 && cs.t - cs.asked < 4 });
     // Effects and cloth share the game's sense of time, including slow motion.
     stage.update(dt, alpha, cam, viewportH, dt * sim.timeScale * (this.training ? slow : 1)); this.audio.setBend(1 - sim.clock.world);
     const hv = this.heroView; this.lines.lines.visible = s.lines && !!hv; if (s.lines && hv) this.lines.update(sim, hv, stage.views);
@@ -283,7 +273,7 @@ export class Game {
       case 'objective': setUi({ objective: e.text }); break;
       case 'place': { const p = { title: e.title, subtitle: e.subtitle }; setUi({ place: p }); this.after(4.6, () => { if (ui().place === p) setUi({ place: null }); }); break; }
       case 'hint': this.hint(e.text); break;
-      case 'cutscene': if (e.id === 'guardian-intro' && e.on) this.after(5.4, () => setUi({ nameCard: { name: 'The Exiled Guardian', line: 'Elite of the Fallen Palace' } })); if (e.id === 'guardian-intro' && !e.on) this.after(0.8, () => setUi({ nameCard: null })); break;
+      case 'cutscene': if (!e.on && e.skipped && e.id !== 'guardian-intro') { this.queue = []; this.lineT = 0; setUi({ place: null }); } if (e.id === 'guardian-intro' && e.on) this.after(5.4, () => setUi({ nameCard: { name: 'The Exiled Guardian', line: 'Elite of the Fallen Palace' } })); if (e.id === 'guardian-intro' && !e.on) this.after(0.8, () => setUi({ nameCard: null })); break;
       case 'playerDeath': audio.died(); this.after(1.1, () => { if (sim.hero.state.name === 'dead') { setUi({ screen: 'dead', subtitle: null }); this.input.release(); this.input.enabled = false; } }); this.queue = []; break;
       case 'victory': audio.victory(); this.input.release(); this.input.enabled = false; setUi({ screen: 'ended' }); break;
     }

@@ -5,7 +5,7 @@ import type { EnemyDef } from '../config/enemies';
 import type { Interactable, Spawn, TraversalLink, Vec3 } from '../level/types';
 
 export type StateName =
-  | 'move' | 'attack' | 'dodge' | 'block' | 'deflect' | 'heal' | 'interact' | 'traverse'
+  | 'scene' | 'move' | 'attack' | 'dodge' | 'block' | 'deflect' | 'heal' | 'interact' | 'traverse'
   | 'aim' | 'takedown' | 'hit' | 'knockdown' | 'arise' | 'jump' | 'ability' | 'guardBreak' | 'recoil' | 'broken' | 'execute' | 'executed'
   | 'dormant' | 'rise' | 'phaseShift' | 'dead';
 
@@ -22,6 +22,8 @@ export interface ActorState {
   otherId?: number;
   link?: TraversalLink;
   reverse?: boolean;
+  /** The clip a cutscene asks for, and how fast it runs. */
+  scene?: string; rate?: number;
   interactable?: Interactable;
   fired?: boolean;
   variant?: number;
@@ -143,6 +145,7 @@ export type SimEvent =
   | { type: 'place'; title: string; subtitle: string }
   | { type: 'hint'; text: string }
   | { type: 'seal'; on: boolean }
-  | { type: 'ward'; at: Vec3 }
-  | { type: 'cutscene'; id: string; on: boolean }
+  | { type: 'ward'; at?: Vec3 }
+  | { type: 'glow' } | { type: 'surge' }
+  | { type: 'cutscene'; id: string; on: boolean; skipped?: boolean }
   | { type: 'victory' };

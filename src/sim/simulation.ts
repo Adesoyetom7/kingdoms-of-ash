@@ -40,7 +40,7 @@ export class Simulation {
   lookYaw = Math.PI;
   time = 0;
   /** Set while a camera shot owns the screen. Ade ignores input and cannot be hurt. */
-  cutscene: { def: Cutscene; t: number; dur: number; done: () => void } | null = null;
+  cutscene: { def: Cutscene; t: number; dur: number; done: () => void; /** When a first press asked to skip a long one; a second press does it. */ asked: number; act: number; cue: number; walk: number } | null = null;
   inCombat = false;
   readonly gateY: number;
   readonly sealY: number;
@@ -135,10 +135,10 @@ export class Simulation {
     }
     this.time += dt; this.lookYaw = input.lookYaw;
     if (this.cutscene) {
-      const c = this.cutscene; c.t += dt;
-      const skip = c.t > 0.6 && (input.pressed.interact || input.pressed.light || input.pressed.dodge);
-      if (c.t >= c.dur || skip) { this.cutscene = null; this.emit({ type: 'cutscene', id: c.def.id, on: false }); c.done(); }
-      input = { ...emptyInput(), lookYaw: input.lookYaw };
+      const c = this.cutscene; c.t += dt; this.playScene(c);
+      const press = c.t > 0.6 && !!(input.pressed.interact || input.pressed.light || input.pressed.dodge), skip = press && (c.dur < 12 || (c.asked > 0 && c.t - c.asked < 4)); if (press) c.asked = c.t;
+      if (c.t >= c.dur || skip) { this.cutscene = null; this.leaveScene(c.def); this.emit({ type: 'cutscene', id: c.def.id, on: false, skipped: c.t < c.dur }); c.done(); }
+      input = { ...emptyInput(), lookYaw: input.lookYaw, moveX: Math.sin(this.hero.yaw) * c.walk, moveZ: Math.cos(this.hero.yaw) * c.walk };
       this.player.invuln = 0.4;
       this.player.clearBuffer();
     }
@@ -301,8 +301,27 @@ export class Simulation {
 
   startCutscene(def: Cutscene, done: () => void) {
     this.clock.reset();
-    this.cutscene = { def, t: 0, dur: def.shots.reduce((n, s) => n + s.duration, 0), done };
+    this.cutscene = { def, t: 0, dur: def.shots.reduce((n, s) => n + s.duration, 0), done, asked: 0, act: 0, cue: 0, walk: 0 };
     this.emit({ type: 'cutscene', id: def.id, on: true });
+  }
+
+  /** Moves Ade to a mark of a cutscene, on whatever floor is there. */
+  private mark(x: number, z: number, yaw: number) {
+    const h = this.hero, t = terrainHeight(x, z), y = this.physics.groundBelow({ x, y: Math.max(t, Math.abs(h.pos.x - x) + Math.abs(h.pos.z - z) < 4 ? h.pos.y : t) + 1.2, z }, 4) ?? t;
+    h.pos = { x, y: y + 0.03, z }; h.prev = { ...h.pos }; h.yaw = h.prevYaw = yaw; h.vx = h.vz = h.vy = 0; h.grounded = true; this.physics.place(h); this.player.safe = { ...h.pos, yaw };
+  }
+  private playScene(c: NonNullable<Simulation['cutscene']>) {
+    const { acts = [], cues = [] } = c.def;
+    for (; c.act < acts.length && c.t >= acts[c.act].at; c.act++) {
+      const a = acts[c.act]; if (a.x !== undefined) this.mark(a.x, a.z!, a.yaw ?? this.hero.yaw); else if (a.yaw !== undefined) this.hero.yaw = this.hero.prevYaw = a.yaw;
+      c.walk = a.walk ?? 0; if (a.clip) setState(this.hero, 'scene', Infinity, { scene: a.clip, rate: a.rate ?? 1 }); else setState(this.hero, 'move');
+    }
+    for (; c.cue < cues.length && c.t >= cues[c.cue].at; c.cue++) this.progress.act(cues[c.cue]);
+  }
+  private leaveScene(def: Cutscene) {
+    if (def.cues?.some((q) => q.type === 'ward')) this.progress.breakWard();
+    if (this.hero.state.name === 'scene') setState(this.hero, 'move');
+    const l = def.leave; if (l && dist2D(l, this.hero.pos) > 0.6) this.mark(l.x, l.z, l.yaw);
   }
 
   // ---- Death and return -------------------------------------------------------------------------------

@@ -182,6 +182,7 @@ export function updatePlayer(sim: Simulation, input: InputFrame, dt: number) {
       if (s.t >= s.dur) { setState(p, 'move'); pc.invuln = 0.4; }
       break;
     }
+    case 'scene': p.vx = p.vz = 0; return;
     case 'interact':
       brake(p, dt);
       if (s.interactable) p.yaw = turnTo(p.yaw, Math.atan2(s.interactable.x - p.pos.x, s.interactable.z - p.pos.z), 6 * dt);

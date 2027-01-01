@@ -87,6 +87,8 @@ export const STATE_CLIPS = {
   finisherFists: { clip: 'Punch_Combo_4', from: 1.28, to: 2.5 }, takedownFists: { clip: 'Punch_Combo_5', from: 1.16, to: 2.3 }, takedownBlade: { clip: 'Attack', from: 0.55, to: 1.95, aim: -0.62 },
   pickUp: { clip: 'Male_Bend_Over_Pick_Up', from: 0.5, to: 3.1 },
   wake: { clip: 'Wake_Up_and_Look_Up', from: 0, to: 3.5 },
+  /** Drawing the sword out of the stone and holding it up to look at. */
+  claim: { clip: 'Reaping_Swing', from: 0.35, to: 1.45 },
   victory: { clip: 'victory', from: 0, to: 8.5 },
   finisher: { clip: 'Attack', from: 0.22, to: 2.3, aim: -0.62 },
   finisherGreat: { clip: 'Sword_Judgment', from: 0.3, to: 2.2 },

@@ -52,7 +52,7 @@ export class Particles {
     this.time += dt; this.mat.uniforms.uTime.value = this.time; this.mat.uniforms.uPx.value = px;
     if (!this.dirty) return;
     const [lo, hi] = this.dirty; this.dirty = null;
-    for (const at of Object.values(this.geo.attributes) as BufferAttribute[]) { at.clearUpdateRanges(); at.addUpdateRange(lo * at.itemSize, (hi - lo + 1) * at.itemSize); at.needsUpdate = true; }
+    for (const at of Object.values(this.geo.attributes) as BufferAttribute[]) { at.addUpdateRange(lo * at.itemSize, (hi - lo + 1) * at.itemSize); at.needsUpdate = true; }
   }
 }
 

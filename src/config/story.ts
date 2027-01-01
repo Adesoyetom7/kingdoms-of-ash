@@ -1,14 +1,9 @@
 /** All words the player reads. Keys are referenced from level data. */
-export interface Line { who?: 'ADE' | 'THE GUARDIAN' | 'THE ASH'; text: string; time: number }
+export interface Line { who?: 'NARRATOR' | 'ADE' | 'THE GUARDIAN' | 'THE ASH'; text: string; time: number }
 
 export const STORY = {
   title: 'Kingdoms of Ash',
   chapter: 'Chapter I: The Fallen Homeland',
-  opening: [
-    'Aderin was the light of the highlands, until the Ash came and the king was betrayed.',
-    'His only heir was driven into exile with one thing his ancestors left him: the Oathkeeper.',
-    'Tonight Ade walks home.',
-  ],
   ending: [
     'The Guardian kept a throne with no king, for a general with no heart.',
     'Somewhere above the falls, Tayo Odafe is waiting for his little prince.',
@@ -17,6 +12,18 @@ export const STORY = {
 };
 
 export const LINES: Record<string, Line[]> = {
+  opening1: [{ who: 'NARRATOR', text: 'Before the ashes, there was a kingdom.', time: 4 }],
+  opening2: [{ who: 'NARRATOR', text: 'A kingdom built not upon fear, but upon an oath.', time: 4.6 }],
+  opening3: [{ who: 'NARRATOR', text: 'An oath that no crown was greater than its people.', time: 4.4 }],
+  opening4: [{ who: 'NARRATOR', text: 'But even the strongest kingdoms can fall from within.', time: 4 }],
+  opening5: [{ who: 'NARRATOR', text: 'The throne was taken.', time: 3.2 }],
+  opening6: [{ who: 'NARRATOR', text: 'The royal bloodline was hunted.', time: 3.4 }],
+  opening7: [{ who: 'NARRATOR', text: 'And its rightful heir was erased from history.', time: 4 }],
+  opening8: [{ who: 'ADE', text: 'They took my home. My family. My name.', time: 4.8 }],
+  opening9: [{ who: 'ADE', text: 'They should have taken my life when they had the chance.', time: 5.2 }],
+  opening10: [{ who: 'NARRATOR', text: 'Some kingdoms are remembered for their glory.', time: 4.2 }],
+  opening11: [{ who: 'NARRATOR', text: 'Others, for their destruction.', time: 3.4 }],
+  opening12: [{ who: 'NARRATOR', text: 'His would be remembered for what rose from the ashes.', time: 4.6 }],
   ashfolk: [
     { who: 'ADE', text: 'Not statues. They were running.', time: 3.6 },
   ],

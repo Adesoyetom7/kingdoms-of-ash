@@ -59,12 +59,6 @@ export function TitleScreen() {
   );
 }
 
-export function OpeningText() {
-  const i = useUi((s) => s.opening);
-  if (i < 0) return null;
-  return <div className="screen opening"><p key={i}>{STORY.opening[i]}</p></div>;
-}
-
 export function PauseScreen() {
   const training = useUi((s) => s.training);
   return <div className="screen paused"><h2>Paused</h2><nav><button type="button" className="main" autoFocus onClick={() => game.resume()}>Continue</button><button type="button" onClick={() => void game.train(true)}>{training ? 'Start the Ashbound trial' : 'Ashbound trial'}</button>{training ? <button type="button" onClick={() => game.leaveTraining()}>Leave training</button> : <button type="button" onClick={() => void game.train()}>Training ground</button>}</nav><div className="panel"><Controls /><Settings /></div></div>;

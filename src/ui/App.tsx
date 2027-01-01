@@ -9,7 +9,7 @@ import { setUi, useUi } from '../state/store';
 import { QUALITY } from '../config/quality';
 import { Hud } from './Hud';
 import { ReadOut, Workbench } from './Workbench';
-import { DeadScreen, EndScreen, LoadingScreen, LorePanel, OpeningText, PauseScreen, TitleScreen } from './Screens';
+import { DeadScreen, EndScreen, LoadingScreen, LorePanel, PauseScreen, TitleScreen } from './Screens';
 
 function Loop() {
   const { scene, gl, camera } = useThree(), get = useThree((s) => s.get);
@@ -50,7 +50,6 @@ export function App() {
       <Hud />
       <ReadOut />
       <Workbench />
-      <OpeningText />
       <LorePanel />
       {screen === 'loading' && <LoadingScreen />}
       {screen === 'title' && <TitleScreen />}

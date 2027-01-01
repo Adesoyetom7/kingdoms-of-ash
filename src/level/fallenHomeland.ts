@@ -1,3 +1,4 @@
+import { OATHKEEPER, OPENING } from './scenes';
 import { terrainHeight } from './terrain';
 import type { LevelDef, Structure, StructureOf } from './types';
 
@@ -185,10 +186,7 @@ export const FALLEN_HOMELAND: LevelDef = {
     { id: 't-court', minX: -8, maxX: 8, minZ: -172, maxZ: -166.5, actions: [{ type: 'cutscene', id: 'guardian-intro' }, { type: 'objective', text: 'Face the Exiled Guardian' }] },
   ],
   cutscenes: [
-    { id: 'opening', shots: [
-      { from: at(3.5, -30, 13), to: at(2.5, -6, 4.4), look: at(0, -170, 14), lookTo: at(1, -60, 6), duration: 6.5 },
-    ] },
-    { id: 'oathkeeper', shots: [{ from: { x: -2.6, y: 6.1, z: -79.6 }, to: { x: -4.2, y: 6.6, z: -80.2 }, look: { x: -5, y: 6.1, z: -83.6 }, lookTo: { x: -5, y: 6.6, z: -84 }, duration: 5 }], lines: 'oathkeeper' },
+    OPENING, OATHKEEPER,
     { id: 'gate', shots: [{ from: at(-3.4, -135.5, 1.5), to: at(-2.6, -134.6, 1.9), look: at(0, -146, 3.0), lookTo: at(0, -146, 4.4), duration: 4.2 }], lines: 'gateOpen' },
     { id: 'guardian-intro', wakes: 'guardian', lines: 'guardianIntro', nameCard: 'guardian', shots: [
       { from: { x: 0.2, y: 11.4, z: -172 }, to: { x: 0.2, y: 11, z: -176.5 }, look: { x: 0, y: 11, z: -186.5 }, lookTo: { x: 0, y: 10.7, z: -186.5 }, duration: 5.2 },

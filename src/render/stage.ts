@@ -1,7 +1,7 @@
 import { AmbientLight, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PCFShadowMap, PointLight, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { hitImpact, IMPACT, TRAILS, type Impact, type ImpactId } from '../config/impact';
-import { ATMOSPHERE as A } from '../config/atmosphere';
-import { Weather } from './effects/weather';
+import { ATMOSPHERE as A, SCENE_MOODS } from '../config/atmosphere';
+import { SKY, Weather } from './effects/weather';
 import { CORRUPTION } from '../config/ashbound';
 import { ENEMIES } from '../config/enemies';
 import { engaged } from '../sim/enemy';
@@ -48,7 +48,8 @@ export class Stage {
   private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private thorns?: Mesh; private wardGlow?: ReturnType<typeof createSeal>; private assets!: AssetField; private gateY = 0; private shrineFlame = -1;
   private wind = new Vector3(); private t = 0; private smokeT = 0;
 
-  readonly weather = new Weather(); private fog!: FogExp2; private hemi!: HemisphereLight; private tint = new Color();
+  /** The name of a light from SCENE_MOODS while a cutscene shows another time. */
+  scene = ''; private gold = new PointLight(0xffb44a, 0, 16, 1.5); private goldT = 0; readonly weather = new Weather(); private fog!: FogExp2; private hemi!: HemisphereLight; private tint = new Color();
   private contact = new ContactShadows(); private arrows = new ArrowView(); private pickups = new PickupView();
 
   constructor(private sim: Simulation) {}
@@ -69,7 +70,7 @@ export class Stage {
         root.add(this.sky.mesh, this.vista.mesh);
         this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(A.shadow.size); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = A.shadow.soft; this.sun.shadow.intensity = A.shadow.strength;
         const c = this.sun.shadow.camera, e = A.shadow.extent; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 1; c.far = 110;
-        root.add(this.contact.mesh, this.sun, this.sun.target, this.fill, this.fill.target, (this.hemi = new HemisphereLight(A.skyFill, A.groundFill, A.fillIntensity)), new AmbientLight(0xffffff, A.ambient), this.weather.group);
+        root.add(this.contact.mesh, this.sun, this.sun.target, this.fill, this.fill.target, this.gold, (this.hemi = new HemisphereLight(A.skyFill, A.groundFill, A.fillIntensity)), new AmbientLight(0xffffff, A.ambient), this.weather.group);
       }],
       ['Laying the ash', () => { root.add(createGround(L), this.water.group); }],
       ['Building the homeland', () => {
@@ -165,6 +166,9 @@ export class Stage {
       case 'shock': this.impact('shock', { ...e.at, y: e.at.y + 0.1 }, { x: 0, y: 0.6, z: 0 }); P.burst({ at: { ...e.at, y: e.at.y + 0.15 }, n: 46, color: 0x5d5048, speed: [2.5, 7], size: [0.5, 1.1], life: [0.5, 1.2], glow: 0, gravity: -0.2, spread: 1, dir: { x: 0, y: 0.15, z: 0 }, drag: 3.6, grow: 1.6 });
         P.burst({ at: { ...e.at, y: e.at.y + 0.2 }, n: 40, color: 0xff6a20, intensity: 2.6, speed: [3, 10], size: [0.016, 0.034], life: [0.3, 0.8], glow: 1, gravity: 11, dir: { x: 0, y: 0.8, z: 0 }, streak: 6 }); this.flares.spawn('ring', e.at, e.radius * 2.3, 0.5, e.actor === this.sim.hero.id ? [2.6, 1.5, 0.45] : HOT); break;
       case 'land': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.1, z: h.z }, n: e.hard ? 22 : IMPACT.land.dust, color: 0x5d5249, speed: [0.8, 2.6], size: [0.2, 0.5], life: [0.35, 0.8], glow: 0, gravity: -0.2, dir: { x: 0, y: 0.1, z: 0 }, drag: 3.5, grow: 1.5 }); break; }
+      case 'glow': this.goldT = 9; break;
+      case 'surge': { const h = this.sim.hero.pos; this.goldT = 4.5; this.flares.spawn('ring', h, 14, 1.3, [2.4, 1.5, 0.5]); this.flares.spawn('ring', h, 6, 0.7, [3, 2, 0.8]); P.burst({ at: { x: h.x, y: h.y + 1.6, z: h.z }, n: 320, color: 0xffb040, intensity: 3.2, speed: [1, 8], size: [0.03, 0.085], life: [0.8, 2.6], glow: 1, gravity: -0.9, drag: 1.6, jitter: 0.7 }); break; }
+      case 'ward': { const w = this.sim.level.ward; if (w) for (let k = 0; k < 7; k++) P.burst({ at: { x: w.x + (k / 6 - 0.5) * w.w, y: w.y + 0.6 + (k % 3) * 0.7, z: w.z }, n: 46, color: 0xffb04a, intensity: 2.6, speed: [0.4, 3.2], size: [0.018, 0.05], life: [0.8, 2.4], glow: 1, gravity: -1.3, dir: { x: 0, y: 1, z: 0 }, spread: 0.9, drag: 1.4, jitter: 0.7 }); break; }
       case 'ability': { const h = this.sim.hero.pos; if (e.phase === 'peak') { this.flares.spawn('ring', h, 9, 0.8, [2.4, 1.5, 0.5]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 130, color: 0xffc05a, intensity: 2.6, speed: [1, 7], size: [0.018, 0.045], life: [0.5, 1.6], glow: 1, gravity: -1.5, drag: 2.2, jitter: 0.6 }); } break; }
       case 'phase': P.burst({ at: { ...e.at, y: e.at.y + 1.2 }, n: 240, color: 0xff5a18, intensity: 3.2, speed: [3, 14], size: [0.03, 0.09], life: [0.5, 1.6], glow: 1, gravity: 2 }); this.flares.spawn('ring', e.at, 13, 0.8, RED); { const t = v(e.actor); if (t) { t.uniforms.uCrack.value = 1.5; t.uniforms.uFlash.value = 1.2; } } break;
       case 'perfectDodge': { const h = this.sim.hero.pos; this.flares.spawn('ring', h, e.slowed ? 4.2 : 2.6, 0.5, [0.75, 0.68, 0.56]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 26, color: 0xcfd8ff, intensity: 1.6, speed: [0.5, 3], size: [0.02, 0.05], life: [0.4, 1], glow: 1, gravity: -1, jitter: 0.9 }); break; }
@@ -238,6 +242,11 @@ export class Stage {
     }
 
     const mood = this.weather.update(dt, sim.cutscene ? cam.position.z : h.pos.z); this.fog.density = A.fog.density * mood.fog * (1 + this.weather.rain * 0.3); this.fog.color.setRGB(A.fog.near[0] * mood.tint[0], A.fog.near[1] * mood.tint[1], A.fog.near[2] * mood.tint[2]); this.sun.intensity = A.sunIntensity * mood.light; this.hemi.intensity = A.fillIntensity * (0.5 + 0.5 * mood.light); this.sun.color.set(A.sunColor).multiply(this.tint.setRGB(...mood.tint));
+    const M = SCENE_MOODS[this.scene], env = this.root.parent as Scene | null; this.weather.hold = M ? M.rain : null; this.ash.points.visible = !M || M.ash > 0;
+    if (M) { this.weather.rain = M.rain; this.fog.density = A.fog.density * M.thick; this.fog.color.setRGB(A.fog.near[0] * M.fog[0], A.fog.near[1] * M.fog[1], A.fog.near[2] * M.fog[2]); this.sun.intensity = M.sun; this.sun.color.set(M.sunColor); this.hemi.intensity = A.fillIntensity * M.fill; this.hemi.color.set(M.fillColor); SKY.value.fromArray(M.sky as unknown as number[]); } else { this.hemi.color.set(A.skyFill); SKY.value.setScalar(1); }
+    if (env) env.environmentIntensity = M ? 0.95 * M.fill : 0.95;
+    this.goldT = Math.max(0, this.goldT - dt); this.gold.intensity += ((this.goldT > 0 ? 13 : 0) - this.gold.intensity) * Math.min(1, dt * 2.6); this.gold.position.set(h.pos.x + Math.sin(h.yaw) * 0.6, h.pos.y + 1.7, h.pos.z + Math.cos(h.yaw) * 0.6);
+    if (this.goldT > 0 && Math.random() < dt * 40) this.particles.burst({ at: { x: h.pos.x, y: h.pos.y + 0.1 + Math.random() * 1.6, z: h.pos.z }, n: 2, color: 0xffc05a, intensity: 2.8, speed: [0.2, 1], size: [0.022, 0.055], life: [0.8, 1.9], glow: 1, gravity: -1.1, dir: { x: 0, y: 1, z: 0 }, spread: 0.6, drag: 1, jitter: 0.9 });
 
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.gate.position.y = this.gateY - sim.progress.gate * sim.level.gate.height * 1.02 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);

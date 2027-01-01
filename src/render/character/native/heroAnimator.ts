@@ -67,6 +67,7 @@ export class HeroAnimator extends ClipAnimator {
         return { key: s.variant ? 'executeGreat' : 'execute', fade: F.execute, seg: c, time: t < at ? lerp(c.from, h, (t / at) ** 1.25) : Math.min(c.to, lerp(h, c.to, (t - at) / (s.dur - at))) };
       }
       case 'interact': if (s.variant === 3) return { key: 'pickUp', fade: 0.24, seg: S.pickUp, time: over(S.pickUp, s.dur) }; if (s.variant === 1) { const down = 0.45, up = s.dur - 0.75; return t < up ? { key: 'kneel', fade: F.interact, seg: S.kneel, time: over(S.kneel, down) } : { key: 'rise', fade: 0.2, seg: S.rise, time: lerp(S.rise.from, S.rise.to, (t - up) / 0.75) }; } break;
+      case 'scene': { const c = (S as Record<string, Segment>)[s.scene!]; return { key: `scene-${s.scene}`, fade: 0.35, seg: c, time: Math.min(c.to, c.from + t * s.rate!) }; }
       case 'ability': return { key: 'ability', fade: F.ability, seg: S.shout, time: over(S.shout, s.dur) };
     }
     if (this.airT > 0.22) return { key: 'fall', fade: 0.2, seg: S.jump, air: true, time: 2.05 };

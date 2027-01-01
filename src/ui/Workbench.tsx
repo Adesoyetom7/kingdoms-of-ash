@@ -7,7 +7,7 @@ import { setUi, useUi } from '../state/store';
 
 /** Ade's state, clip, playback time, stamina and combat state. The game writes the text straight into the element. */
 export function ReadOut() {
-  const on = useUi((s) => s.debug && (s.screen === 'playing' || s.screen === 'paused') && s.opening < 0);
+  const on = useUi((s) => s.debug && (s.screen === 'playing' || s.screen === 'paused'));
   return on ? <pre className="readout" aria-label="Read-out" ref={(e) => { game.readout = e; }} /> : null;
 }
 

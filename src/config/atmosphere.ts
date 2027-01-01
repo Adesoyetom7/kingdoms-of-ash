@@ -31,8 +31,8 @@ export const WEATHER = {
 /** How each stretch of the road feels. Values blend from one to the next as Ade walks north. Fog and light are multiples of the region's own. */
 export interface Mood { z: number; fog: number; light: number; mist: number; rain: number; tint: readonly [number, number, number] }
 export const MOODS: readonly Mood[] = [
-  { z: 24, fog: 1.25, light: 0.86, mist: 1, rain: 0.5, tint: [0.95, 1, 1.06] }, // the shelter and the fields: grey morning
-  { z: -28, fog: 1.1, light: 0.95, mist: 0.9, rain: 0.8, tint: [0.97, 1, 1.03] },
+  { z: 24, fog: 0.95, light: 0.9, mist: 0.8, rain: 0.5, tint: [0.95, 1, 1.06] }, // the shelter and the fields: grey morning
+  { z: -28, fog: 1, light: 0.95, mist: 0.9, rain: 0.8, tint: [0.97, 1, 1.03] },
   { z: -48, fog: 1.45, light: 0.84, mist: 1.3, rain: 0.9, tint: [0.97, 1, 1.02] }, // the dead village: close and damp
   { z: -84, fog: 0.9, light: 1.1, mist: 0.6, rain: 0.3, tint: [1.04, 1.01, 0.97] }, // the ancestors' ground: the cloud thins
   { z: -102, fog: 0.95, light: 1.02, mist: 0.4, rain: 0.8, tint: [0.96, 1, 1.05] },
@@ -45,3 +45,14 @@ export function moodAt(z: number): Omit<Mood, 'z'> {
 }
 /** How hard it rains right now, 0 to 1, before the place has its say. */
 export function shower(t: number) { const W = WEATHER; if (!W.on || t < W.first) return 0; const c = (t - W.first) % W.every, len = W.every * W.share; return c > len ? 0 : Math.min(1, c / W.fade, (len - c) / W.fade) * (0.72 + 0.28 * Math.sin(t * 0.13)); }
+
+/** Light for a cutscene that shows another time. Colours multiply the region's own. `rain` and `ash` are amounts, 0 to 1. */
+export interface SceneMood { sky: readonly [number, number, number]; fog: readonly [number, number, number]; thick: number; sun: number; sunColor: number; fill: number; fillColor: number; rain: number; ash: number }
+export const SCENE_MOODS: Record<string, SceneMood> = {
+  /** The kingdom as it was: late sun under high cloud. */
+  before: { sky: [1.75, 1.28, 0.86], fog: [1.9, 1.35, 0.85], thick: 0.55, sun: 4.6, sunColor: 0xffc27a, fill: 1.35, fillColor: 0xffdcb0, rain: 0, ash: 0 },
+  /** The night it fell. */
+  fall: { sky: [0.62, 0.2, 0.15], fog: [0.62, 0.2, 0.15], thick: 1.5, sun: 1.5, sunColor: 0xff6a3c, fill: 0.62, fillColor: 0x8a5a5e, rain: 0, ash: 1 },
+  /** Years after, before it is properly light. */
+  waking: { sky: [0.72, 0.8, 0.92], fog: [0.8, 0.86, 0.95], thick: 1, sun: 1.7, sunColor: 0xbfd0e6, fill: 1.15, fillColor: 0x9fb2cc, rain: 0.55, ash: 0.3 },
+};

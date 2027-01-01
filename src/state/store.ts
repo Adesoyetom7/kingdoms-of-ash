@@ -21,13 +21,13 @@ export interface UiState {
   boss: { name: string; hp: number; posture: number; phase: number; phases: number } | null;
   nameCard: { name: string; line: string } | null;
   letterbox: boolean; toast: string | null; hurt: number; fps: number; showFps: boolean;
-  quality: Quality; shake: number; volume: number; opening: number;
+  quality: Quality; shake: number; volume: number; /** How dark a cutscene has gone, and whether it is waiting for a second press to skip. */ dark: number; skip: boolean;
   /** Practice in the training ground, its panel, and the read-out that can be opened anywhere. */
   training: boolean; bench: boolean; debug: boolean; lines: boolean;
   drills: { kind: EnemyKind; count: number; drill: Drill; endless: boolean; tireless: boolean; weakened: boolean; speed: number };
 }
 export const useUi = create<UiState>(() => ({
-  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: 'high', shake: 1, volume: 0.8, opening: -1,
+  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: 'high', shake: 1, volume: 0.8, dark: 1, skip: false,
   training: false, bench: false, debug: false, lines: false, drills: { kind: 'soldier', count: 1, drill: 'still', endless: true, tireless: false, weakened: false, speed: 1 },
 }));
 const cur = () => useUi.getState();

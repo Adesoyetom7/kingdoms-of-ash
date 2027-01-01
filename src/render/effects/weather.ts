@@ -1,10 +1,10 @@
-import { BufferAttribute, BufferGeometry, CustomBlending, Group, InstancedBufferAttribute, InstancedBufferGeometry, LineSegments, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, CustomBlending, Group, InstancedBufferAttribute, InstancedBufferGeometry, LineSegments, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import { ATMOSPHERE, moodAt, shower, WEATHER } from '../../config/atmosphere';
 import { centreX, pathHalfWidth, RAVINE, terrainHeight } from '../../level/terrain';
 import { rng } from '../../sim/math';
 
 /** Shared by every surface that gets wet, and by the sky when it lightens. */
-export const WET = { value: WEATHER.wet as number }, FLASH = { value: 0 };
+export const WET = { value: WEATHER.wet as number }, FLASH = { value: 0 }, /** Colour laid over the whole sky. */ SKY = { value: new Vector3(1, 1, 1) };
 const blend = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 
 /** Rain falls in a box that wraps around the camera. Each drop is one short line; the graphics card does all of the moving. */

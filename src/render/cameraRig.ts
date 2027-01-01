@@ -39,6 +39,8 @@ export class CameraRig {
     this.cam.position.set(x, terrainHeight(x, z) + 2.3, z); this.cam.lookAt(1.5, 18, -330); this.setFov(46);
     this.fromPos.copy(this.cam.position); this.mode = 'title';
   }
+  /** What the running shot asks of the light, and how far the picture has gone to black. */
+  scene = { mood: '', dark: 0 };
   private setFov(f: number) { if (Math.abs(this.cam.fov - f) > 0.01) { this.cam.fov = f; this.cam.updateProjectionMatrix(); } }
 
   update(dt: number, alpha: number, sim: Simulation, input: Input) {
@@ -51,14 +53,15 @@ export class CameraRig {
     if (cs) {
       let t = cs.t, i = 0; const shots = cs.def.shots;
       while (i < shots.length - 1 && t > shots[i].duration) t -= shots[i++].duration;
-      const s = shots[i], k = smoothstep(0, 1, t / s.duration);
+      const s = shots[i], u = Math.min(1, t / s.duration), k = s.even ? u : smoothstep(0, 1, u); this.scene = { mood: s.mood ?? '', dark: Math.max(s.in ? 1 - t / s.in : 0, s.out ? 1 - (s.duration - t) / s.out : 0) };
       a.set(s.from.x, s.from.y, s.from.z); if (s.to) a.lerp(b.set(s.to.x, s.to.y, s.to.z), k);
       look.set(s.look.x, s.look.y, s.look.z); if (s.lookTo) look.lerp(b.set(s.lookTo.x, s.lookTo.y, s.lookTo.z), k);
-      this.cam.position.copy(a); this.cam.lookAt(look); this.setFov(42); this.lookAt.copy(look); this.mode = `cut-${cs.def.id}`;
+      this.cam.position.copy(a); this.cam.lookAt(look); this.setFov(s.fov ?? 42); this.lookAt.copy(look); this.mode = `cut-${cs.def.id}`;
       input.yaw = h.yaw; input.pitch = 0.1; this.applyShake(dt);
       return;
     }
 
+    this.scene.mood = ''; this.scene.dark = Math.max(0, this.scene.dark - dt * 2.5);
     const dead = h.state.name === 'dead', target = h.state.name === 'aim' ? null : lockTarget(sim);
     if (target && !dead) {
       const y = Math.atan2(target.pos.x - this.follow.x, target.pos.z - this.follow.z), d = Math.hypot(target.pos.x - this.follow.x, target.pos.z - this.follow.z);

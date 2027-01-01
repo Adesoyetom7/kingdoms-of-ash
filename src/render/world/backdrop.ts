@@ -5,7 +5,7 @@ import { buildTerrainMesh, centreX, noise2, terrainHeight, VALLEY } from '../../
 import { edgeOf, type Placed } from '../../level/placement';
 import type { LevelDef, StructureOf } from '../../level/types';
 import { rng } from '../../sim/math';
-import { FLASH } from '../effects/weather';
+import { FLASH, SKY } from '../effects/weather';
 import { worldMaterial } from './materials';
 
 export const SUN = new Vector3(...ATMOSPHERE.sunDir).normalize();
@@ -14,7 +14,7 @@ const SKY_FN = /* glsl */ `
 float sh(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*43758.5453); }
 float sn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+vec2(1,1)),f.x),f.y); }
 float sf(vec2 p){ float a=0.0,m=0.5; for(int i=0;i<5;i++){ a+=sn(p)*m; p=p*2.03+17.0; m*=0.5; } return a; }
-uniform float uFlash;
+uniform float uFlash; uniform vec3 uSky;
 vec3 koaSky(vec3 d, vec3 sun, float t){
   // A closed lid of cloud. Light leaks through where it is thin, and a colder band of distance lies along the horizon.
   float h = max(d.y, 0.0), g = max(dot(d, sun), 0.0);
@@ -27,12 +27,12 @@ vec3 koaSky(vec3 d, vec3 sun, float t){
   vec3 low = mix(vec3(0.40,0.445,0.49), vec3(0.53,0.50,0.46), pow(g, 2.0)); // the faintest warmth, low and far away
   c = mix(low, c, smoothstep(0.0, 0.26, h + (w - 0.5)*0.10));
   c += vec3(0.55,0.62,0.75) * uFlash * smoothstep(0.35, 0.75, b) * (0.35 + thick);
-  return c;
+  return c * uSky;
 }`;
 
 export function createSky() {
   const mat = new ShaderMaterial({
-    side: BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN }, uTime: { value: 0 }, uFlash: FLASH },
+    side: BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN }, uTime: { value: 0 }, uFlash: FLASH, uSky: SKY },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 vDir; uniform vec3 uSun; uniform float uTime; ${SKY_FN}\nvoid main(){ gl_FragColor = vec4(koaSky(normalize(vDir), uSun, uTime), 1.0); }`,
   });
@@ -80,7 +80,7 @@ export function createGround(level: LevelDef) {
 /** The river in the gorge and the falls that feed it. */
 export function createWater() {
   const time = { value: 0 }, group = new Group(), noise = SKY_FN.slice(0, SKY_FN.indexOf('uniform float uFlash'));
-  const river = new ShaderMaterial({ transparent: true, fog: false, uniforms: { uTime: time, uSun: { value: SUN }, uFlash: FLASH }, vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+  const river = new ShaderMaterial({ transparent: true, fog: false, uniforms: { uTime: time, uSun: { value: SUN }, uFlash: FLASH, uSky: SKY }, vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec3 vW; uniform float uTime; uniform vec3 uSun; ${SKY_FN}
       void main(){ vec2 p=vW.xz*0.16; float a=sf(p+vec2(uTime*0.05,uTime*0.09)), b=sf(p*2.7-vec2(uTime*0.12,0.0)); vec3 v=normalize(cameraPosition-vW), n=normalize(vec3((a-0.5)*0.5,1.0,(b-0.5)*0.5));
         float f=0.06+0.94*pow(1.0-max(dot(n,v),0.0),4.0); vec3 r=reflect(-v,n); r.y=abs(r.y)+0.02; vec3 c=mix(vec3(0.02,0.04,0.045),koaSky(normalize(r),uSun,uTime),f*0.7); c+=vec3(0.44,0.47,0.5)*smoothstep(0.62,0.74,b*0.6+a*0.5)*0.35;
@@ -132,7 +132,7 @@ export function createVista() {
   for (let i = 0; i < 34; i++) { const a = (i / 34) * 6.283, d = 430 + r() * 130, x = Math.sin(a) * d, z = -100 + Math.cos(a) * d; if (z > 60) continue; add(new ConeGeometry(80 + r() * 80, 50 + r() * 70, 7, 1), x, 6, z, 0.86 + r() * 0.1); }
   const g = mergeGeometries(parts)!;
   const mat = new ShaderMaterial({
-    fog: false, uniforms: { uSun: { value: SUN }, uTime: { value: 0 }, uFlash: FLASH },
+    fog: false, uniforms: { uSun: { value: SUN }, uTime: { value: 0 }, uFlash: FLASH, uSky: SKY },
     vertexShader: 'attribute vec3 aD; varying vec3 vD, vW, vN; void main(){ vD=aD; vN=normal; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec3 vD, vW, vN; uniform vec3 uSun; uniform float uTime; ${SKY_FN}
       void main(){ vec3 d=normalize(vW-cameraPosition), n=normalize(vN); vec3 haze=koaSky(normalize(vec3(d.x,0.04,d.z)),uSun,uTime)*vec3(0.86,0.88,0.90);

@@ -77,7 +77,9 @@ export type TriggerAction =
   | { type: 'place'; title: string; subtitle: string }
   | { type: 'checkpoint'; id: string }
   | { type: 'cutscene'; id: string }
-  | { type: 'hint'; text: string };
+  | { type: 'hint'; text: string }
+  /** The gold waking in the Oathkeeper, then breaking out of it; and the corruption across the way burning off. */
+  | { type: 'glow' } | { type: 'surge' } | { type: 'ward' };
 
 export interface Trigger {
   id: string;
@@ -87,8 +89,18 @@ export interface Trigger {
 
 export interface Checkpoint { id: string; x: number; z: number; yaw: number }
 
-export interface CameraShot { from: Vec3; to?: Vec3; look: Vec3; lookTo?: Vec3; duration: number }
-export interface Cutscene { id: string; shots: CameraShot[]; lines?: string; wakes?: string; nameCard?: string }
+/** `mood`: a light of its own, from SCENE_MOODS. `in` and `out`: seconds of coming up from black and going down to it. `even`: the camera moves at one speed instead of easing. */
+export interface CameraShot { from: Vec3; to?: Vec3; look: Vec3; lookTo?: Vec3; duration: number; fov?: number; mood?: string; in?: number; out?: number; even?: boolean }
+/** What Ade does at a moment of a cutscene: stands somewhere, plays one of his own clips, or walks the way he faces. */
+export interface SceneAct { at: number; x?: number; z?: number; yaw?: number; clip?: string; rate?: number; walk?: number }
+export interface Cutscene {
+  id: string; shots: CameraShot[]; lines?: string; wakes?: string; nameCard?: string;
+  acts?: SceneAct[];
+  /** Words and cards, by the second. */
+  cues?: (TriggerAction & { at: number })[];
+  /** Where Ade is when it is over, watched or skipped. */
+  leave?: { x: number; z: number; yaw: number };
+}
 
 export interface LevelDef {
   id: string;

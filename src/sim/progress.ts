@@ -43,10 +43,11 @@ export class Progress {
   }
 
   private run(t: Trigger) { for (const a of t.actions) this.act(a); }
-  private act(a: TriggerAction) {
+  act(a: TriggerAction) {
     const { sim } = this;
     if (a.type === 'checkpoint') return this.setCheckpoint(a.id, false);
     if (a.type === 'cutscene') return this.playCutscene(a.id);
+    if (a.type === 'ward') return this.breakWard();
     if (a.type === 'objective') this.objective = a.text;
     sim.emit(a);
   }
@@ -135,8 +136,8 @@ export class Progress {
     }
     if (i.kind === 'pickup' || i.kind === 'altar') {
       this.taken.add(i.id); if (i.gives) sim.give(i.gives); if (i.kind === 'altar') { sim.abilities.unlocked.add('ancestralAwakening'); sim.hero.hp = sim.hero.maxHp; sim.player.heals = PLAYER.heal.charges; this.shrineLit = true; }
-      if (sim.level.ward?.opens === i.id) this.breakWard();
       for (const a of i.then ?? []) this.act(a);
+      if (sim.level.ward?.opens === i.id && !sim.cutscene) this.breakWard();
     }
     if (i.kind === 'winch') {
       this.gateMoving = true; this.objective = 'Enter the palace';

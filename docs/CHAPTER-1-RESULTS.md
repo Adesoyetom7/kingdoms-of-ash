@@ -25,10 +25,10 @@ Levels live in `src/level/acts/`, objectives in `src/sim/quest.ts`, story text i
 | Three-cut fury | Weapon_Combo | 20, 20, 30 | III |
 
 900 health, 250 posture, changes at 70 % and 30 % with Sword_Shout. Crownslayer is kept at 2.1 m: it clears the floor and his body in the poses looked at, so the 1.9 m cut was not needed. It sits on the right hand bone; the left hand closes on the grip by IK at 26 cm below the right, and lets go when a clip's arm cannot reach. Grip, offsets and second hand: `src/config/weapons.ts`. Trims per move: `src/config/ashbound.ts`.
-Brute: 480 health, 210 posture, hits of 22 to 40. Commander: 540 health, 190 posture, hits of 16 to 34.
+Brute: 480 health, 210 posture, hits of 22 to 40. Commander: 280 health, 100 posture, see below.
 
 ## Tests
-136 automatic checks. They include a play-through from a new game at high and low skill, resuming from every checkpoint a run reaches and meeting the next objective, and losing to the Commander and the General and fighting them again.
+149 automatic checks. They include a play-through from a new game at high and low skill, resuming from every checkpoint a run reaches and meeting the next objective, and losing to the Commander and the General and fighting them again.
 A scripted player that never explores and never reads finishes in 8 to 9 minutes of game time. It takes 110 to 880 damage depending on how often it reacts. How long a person takes has not been measured.
 
 ## Performance
@@ -47,3 +47,35 @@ Savings: shadows are cast by simplified outlines, distant bodies use one too (`s
 - Narration. The Nigerian voice model was used as approved, but many of its takes of the new lines could not be understood, so none are in the game. Lines switch on by adding an mp3 and its length to `src/config/voice.ts`.
 - Trees, houses in the distance and the earthen towers are made in code. Models that would improve them: acacia (two or three forms), baobab, dead thorn tree, thorn bush, low dry grass clump, earthen tower house, market stall, palisade section, throne, carved door.
 - Animation wanted: a Commander shield bash, a General two-handed idle and walk with the sword held, a kneeling death for the General, a shield block for soldiers.
+
+## Commander hotfix (2027-01-01)
+
+Health lost is after Ade's armour. Times are seconds.
+
+| | Before | Now |
+|---|---|---|
+| Health / posture | 540 / 190 | 280 / 100 |
+| Posture regained a second | 11 | 7 |
+| Cut | 14.4, wind-up 0.54 | 12, wind-up 0.62 |
+| Three-blow string | 12.8 + 12.8 + 18.4 = 44 | 8 + 8 + 8 = 24 |
+| Gap to the second blow of it | 0.50 | 0.72 |
+| Kick, and answer from the shield | 12.8 | 10 |
+| Leaping overhead | 27.2, wind-up 1.12, recovery 1.35 | 22, 0.90, 1.8 |
+| Rising cut | 20.8, wind-up 0.84, recovery 1.0 | 22, 0.86, 1.6 |
+| Rest between attacks, first and second half | 0.45 to 1.0, 0.3 to 0.75 | 0.6 to 1.2, 0.5 to 1.0 |
+| Taken off that rest by each blow he takes | 0.3 | 0.2 |
+| Can be interrupted | never | by a heavy blow in a wind-up, a light one early in it, at most every 4 s, never a red attack |
+| A parry ends his string | no | yes |
+| Health and draughts at the War Gate | at least 150 of 250, 3 | 250, 5, and again after every defeat |
+
+Found: no swing ever struck Ade twice. He and his guards could bring blows down together, and his shield answer ignored the spacing between attackers. Ade could not raise his guard until a stagger had fully ended. Unchanged: his armour (30%), firmness, shield and two guards.
+
+Scripted players, 12 fights each from 250 health, no draughts needed: `npx vitest run tests/commander.test.ts` holds the rules.
+
+| Player | Before: won, hits, health lost | Now |
+|---|---|---|
+| Hesitant, never defends | 0 of 12, 17, 278 | 4 of 12, 16, 234 |
+| Hesitant, defends about a third of the time | 0 of 12, 17, 281 | 8 of 12, 13, 196 |
+| Average, defends half the time | 5 of 12, 17, 264 | 12 of 12, 8, 121 |
+| Only attacks, without pause | 3 of 12, 16, 246 | 12 of 12, 7, 88 |
+| Defends almost perfectly | 12 of 12, 4, 72 | 12 of 12, 2, 37 |

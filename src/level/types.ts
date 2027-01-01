@@ -145,7 +145,7 @@ export interface Trigger {
   actions: TriggerAction[];
 }
 
-export interface Checkpoint { id: string; x: number; z: number; yaw: number; /** What the title screen calls it. */ name?: string }
+export interface Checkpoint { id: string; x: number; z: number; yaw: number; /** Before a captain: whole again, with every draught he can carry, each time he sets out from here. */ stocked?: boolean; /** What the title screen calls it. */ name?: string }
 
 /** `mood`: a light of its own, from SCENE_MOODS. `in` and `out`: seconds of coming up from black and going down to it. `even`: the camera moves at one speed instead of easing. */
 export interface CameraShot { from: Vec3; to?: Vec3; look: Vec3; lookTo?: Vec3; duration: number; fov?: number; mood?: string; in?: number; out?: number; even?: boolean }

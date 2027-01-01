@@ -40,6 +40,8 @@ export interface EnemyDef {
   temper?: number;
   /** Attacks that cannot be interrupted once started. */
   armored: boolean;
+  /** An armoured one whose blows can still be stopped: a heavy blow while he winds up, a light one early in it. Never a red one, and not again for this many seconds. */
+  yields?: number;
   /** Chance to turn aside a hit when not attacking or staggered. Two hits in a row always meet a guard. */
   guard?: { chance: number; postureTaken: number; counter: string };
   /** A shield that can be seen going up. It rises when Ade swings, lasts a moment, and cannot rise again for `rest` seconds. */
@@ -93,7 +95,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   /** The first of the king's officers. Reads a careless swing, kicks a raised guard open, and calls for help when he is losing. */
   commander: {
     kind: 'commander', name: 'The Ashbound Commander', radius: 0.4, height: 2.0, scale: 1,
-    hp: 540, posture: 190, postureRegen: 11,
+    hp: 280, posture: 100, postureRegen: 7,
     walkSpeed: 1.3, chaseSpeed: 4.0, strafeSpeed: 1.5, turnRate: 6, attackTurn: 3.1,
     sight: 40, sightHalfAngle: Math.PI, hearing: 40, leash: 60, holdRange: 3.3,
     attacks: [
@@ -102,10 +104,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { id: 'cmdKick', min: 0, max: 2.6, weight: 2 },
       { id: 'cmdJudgment', min: 2.2, max: 5.6, weight: 3 },
     ],
-    cooldown: [0.45, 1.0], armored: true, brokenTime: 3.6, knockbackTaken: 0.5, blade: 'ashboundBlade', parried: 30, executeDamage: 95, poise: 0.55, plate: 0.3, temper: 0.3,
-    shield: { raise: 0.55, hold: [0.7, 1.2], rest: 3.4, blocks: 2, postureTaken: 0.55, counter: 'cmdAnswer', counterChance: 0.75 },
+    cooldown: [0.6, 1.2], armored: true, yields: 4, brokenTime: 3.6, knockbackTaken: 0.5, blade: 'ashboundBlade', parried: 30, executeDamage: 60, poise: 0.55, plate: 0.3, temper: 0.2,
+    shield: { raise: 0.45, hold: [0.7, 1.2], rest: 4, blocks: 2, postureTaken: 0.6, counter: 'cmdAnswer', counterChance: 0.5 },
     phases: [],
-    stages: [{ at: 0.5, shout: 2.6, speed: 1.15, cooldown: [0.3, 0.75], says: 'commanderCalls', attacks: [
+    stages: [{ at: 0.5, shout: 2.6, speed: 1.1, cooldown: [0.5, 1.0], says: 'commanderCalls', attacks: [
       { id: 'cmdCut', min: 0, max: 3.0, weight: 2 }, { id: 'cmdString', min: 0, max: 3.0, weight: 4 }, { id: 'cmdKick', min: 0, max: 2.6, weight: 2 }, { id: 'cmdRise', min: 0, max: 3.2, weight: 3 }, { id: 'cmdJudgment', min: 2.2, max: 5.8, weight: 4 },
     ] }],
   },

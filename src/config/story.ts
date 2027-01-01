@@ -107,7 +107,7 @@ export const HINTS: Record<string, { title: string; body: string }> = {
   stone: { title: 'A thrown stone', body: '[X] throws a stone where you look. Guards go to see what fell\nWhile they look, walk past, or take them from behind' },
   ways: { title: 'Three ways', body: 'The raised walk on the left, the thickets on the right, or the road itself\nNobody must be killed to pass' },
   fight: { title: 'Ashbound Blade', body: '[Left mouse] light chain, [R] heavy, hold to charge\nYour bow stays with you: [2] bow, [3] blade\n[Q] holds one enemy in view' },
-  commander: { title: 'The Commander', body: 'He guards against a pattern he has seen. Vary your blows\nAfter his long overhead he is open. Parry it if you dare' },
+  commander: { title: 'The Commander', body: 'Strike as he winds up to stop a blow. A heavy one [R] does it best\nRed blows cannot be stopped or blocked: dodge, then strike while he recovers' },
   brute: { title: 'Too heavy to block', body: 'The hammer goes through a guard. [Space] to the side of it\nAfter a slam he needs a moment to lift it again' },
   awakening: { title: 'Ancestral Awakening', body: 'Blows and parries wake the gold in the blade\nWhen it is full, [G] lets the ancestors through. Use it now' },
   training: { title: 'Training ground', body: '[T] drills, speed and sword fitting\n[F3] read-out\n[G] Ancestral Awakening\n[Esc] pause or leave' },

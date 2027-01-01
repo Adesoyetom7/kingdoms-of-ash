@@ -24,7 +24,7 @@ export const ROAD: Act = {
   ],
   checkpoints: [
     { id: 'road', name: 'The King\'s Road', x: 0.6, z: -163, yaw: Math.PI },
-    { id: 'wargate', name: 'The War Gate', x: 0, z: -231.6, yaw: Math.PI },
+    { id: 'wargate', name: 'The War Gate', stocked: true, x: 0, z: -231.6, yaw: Math.PI },
   ],
   cover: [{ x: 9.4, z: -174.4, r: 1.8 }, { x: 10.2, z: -182.6, r: 1.9 }, { x: 10.4, z: -191.6, r: 1.9 }, { x: 13.6, z: -208.4, r: 1.8 }, { x: 13.4, z: -216, r: 1.9 }, { x: -3.6, z: -199.6, r: 1.7 }, { x: -9.6, z: -210.6, r: 1.8 }, { x: -7.4, z: -214.4, r: 1.6 }, { x: -9.6, z: -177.6, r: 1.6 }, { x: 2, z: -219, r: 1.7 }],
   spawns: [

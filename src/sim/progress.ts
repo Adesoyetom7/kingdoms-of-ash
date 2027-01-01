@@ -95,7 +95,7 @@ export class Progress {
     sim.emit({ type: 'checkpoint', id, rest });
   }
   /** Every place of safety fills the gourds and makes the quiver up to a fair number. */
-  resupply() { const pc = this.sim.player, h = this.sim.hero; pc.heals = PLAYER.heal.charges; if (pc.owned.has('bow')) pc.arrows = Math.max(pc.arrows, BOW.rest); h.hp = Math.max(h.hp, h.maxHp * 0.6); }
+  resupply() { const pc = this.sim.player, h = this.sim.hero; pc.heals = Math.max(pc.heals, this.checkpoint.stocked ? PLAYER.heal.most : PLAYER.heal.charges); if (pc.owned.has('bow')) pc.arrows = Math.max(pc.arrows, BOW.rest); h.hp = Math.max(h.hp, h.maxHp * (this.checkpoint.stocked ? 1 : 0.6)); }
 
   /** Where a thing is now. A fallen guard's blade lies where he fell. */
   placeOf(i: Interactable): { x: number; z: number; y?: number } { const e = i.from ? this.sim.foe(i.from) : null; return e ? e.pos : i; }
@@ -170,7 +170,7 @@ export class Progress {
     for (const a of i.then ?? []) this.act(a);
   }
 
-  onRespawn() { this.seal(null); for (const a of this.sim.level.arenas) if (!this.sim.fallen.has(a.boss)) this.fired.delete(`t-${a.id}`); }
+  onRespawn() { if (this.checkpoint.stocked) this.resupply(); this.seal(null); for (const a of this.sim.level.arenas) if (!this.sim.fallen.has(a.boss)) this.fired.delete(`t-${a.id}`); }
 
   save(): Save {
     const pc = this.sim.player; return { v: 2, checkpoint: this.checkpoint.id, quest: this.quest.index, taken: [...this.taken], shot: [...this.shot], fired: [...this.fired], scenes: [...this.seenCutscenes], opened: [...this.opened], fallen: [...this.sim.fallen], lore: [...this.readLore], owned: [...pc.owned], weapon: pc.weapon, arrows: pc.arrows, gate: this.gate > 0 };

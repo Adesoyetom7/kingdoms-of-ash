@@ -237,6 +237,7 @@ function fight(sim: Simulation, e: Actor, dt: number) {
 
   if (b.hasToken) {
     setMode(e, 'preparing');
+    if (sim.crossing(e)) { e.vx *= 0.85; e.vz *= 0.85; b.modeT = 0; return; }
     if (b.nextAttack && dist < 3.4) return begin(sim, e, b.nextAttack);
     const reachable = cur.attacks.filter((a) => dist >= a.min && dist <= a.max);
     if (reachable.length && !sim.mayAttack) { e.vx *= 0.85; e.vz *= 0.85; b.modeT = 0; return; } // in reach, but a comrade has only just swung

@@ -208,9 +208,10 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
   if (atk.topples && b.def.topples) { sim.releaseToken(t); t.yaw = yawTo(t.pos, a.pos); setState(t, 'knockdown', 1.45); sim.emit({ type: 'toppled', actor: t.id }); return; }
 
   // Past the middle of its wind-up a light blow no longer stops anyone: the choice is a heavy one, a parry, or getting out of the way.
-  const committed = t.state.name === 'attack' && (b.def.armored || (!heavy && t.state.t > t.state.attack!.windup * 0.45 && t.state.t < t.state.attack!.windup + t.state.attack!.active));
+  const wind = t.state.name === 'attack' ? t.state.attack! : null, stopped = !!b.def.yields && !!wind?.blockable && t.state.t < wind.windup * (heavy ? 1 : 0.5);
+  const committed = !!wind && !stopped && (b.def.armored || (!heavy && t.state.t > t.state.attack!.windup * 0.45 && t.state.t < t.state.attack!.windup + t.state.attack!.active));
   if (committed || b.hardened > 0) return;
-  if (b.def.armored && !heavy && t.state.name !== 'recoil' && t.state.name !== 'hit') return;
+  if (b.def.armored && !heavy && !stopped && t.state.name !== 'recoil' && t.state.name !== 'hit') return;
   b.stunHits++;
   if (b.stunHits > (b.def.answer?.after ?? ENEMY_AI.maxStunHits)) {
     b.stunHits = 0; b.hardened = ENEMY_AI.hardenedTime; b.cooldown = 0;
@@ -218,7 +219,7 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
     return;
   }
   // The body goes the way the blade was going: a cut from the left turns the target to its right.
-  if (b.def.armored) { b.hardened = ENEMY_AI.firm; b.cooldown = Math.min(b.cooldown, 0.2); } // the great ones are rocked once, and then not again for a while
+  if (b.def.armored) { b.hardened = b.def.yields ?? ENEMY_AI.firm; b.cooldown = b.def.yields ? Math.max(b.cooldown, 0.5) : Math.min(b.cooldown, 0.2); } // the great ones are rocked once, and then not again for a while
   const from = yawTo(t.pos, a.pos), c = touch.cut, side = c ? clamp(c.x * Math.cos(from) - c.z * Math.sin(from), -1, 1) * 0.8 : 0, rel = wrap(from - side - t.yaw);
   sim.releaseToken(t);
   setState(t, 'hit', atk.reaction === 'knockdown' ? 1.1 : heavy ? 0.82 : 0.5, { dirX: Math.sin(rel), dirZ: Math.cos(rel), variant: heavy ? 1 : 0 });

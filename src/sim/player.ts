@@ -194,6 +194,8 @@ export function updatePlayer(sim: Simulation, input: InputFrame, dt: number) {
     case 'hit':
       brake(p, dt);
       if (s.t > s.dur * 0.62 && tryDodge(sim, input, mag)) return;
+      // The guard comes up as soon as the feet do, so the second blow of a string can be stopped.
+      if (s.t > s.dur * 0.62 && pc.weapon !== 'bow' && !pc.exhausted && (input.blockHeld || pc.parryTimer > 0)) { setState(p, 'block'); return; }
       if (s.t >= s.dur) setState(p, 'move');
       break;
     case 'knockdown':

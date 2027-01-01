@@ -6,7 +6,7 @@ import { setState } from '../src/sim/state';
 import { emptyInput, type Actor, type InputFrame, type SimEvent } from '../src/sim/types';
 
 /** One enemy facing Ade on open ground, with its AI quiet unless a test starts an attack. */
-export async function duel(kind: 'soldier' | 'brute' | 'guardian', gap = 1.8, arm: Arm = 'oathkeeper') {
+export async function duel(kind: 'soldier' | 'brute' | 'guardian' | 'commander', gap = 1.8, arm: Arm = 'oathkeeper') {
   const spawn = { id: 'dummy', kind, x: 0, z: 0, yaw: 0, behaviour: 'idle' as const };
   const sim = await Simulation.create({ ...FALLEN_HOMELAND, loadout: [arm], spawns: [spawn], triggers: [], structures: [] });
   const foe = sim.actors.find((a) => a.brain)!;

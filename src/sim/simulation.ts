@@ -243,6 +243,8 @@ export class Simulation {
   attackBegan() { this.sinceAttack = 0; }
   /** Has the last attack been readable for long enough that another may start? */
   get mayAttack() { return this.sinceAttack >= GROUP.stagger; }
+  /** A captain and his guards take turns: no one may start while a blow that could land with theirs is still coming. */
+  crossing(e: Actor) { return this.actors.some((o) => o !== e && o.brain && (o.brain.def.phases || e.brain!.def.phases) && o.state.name === 'attack' && (o.state.attack!.chain || o.state.t < o.state.attack!.windup + o.state.attack!.active + 0.2)); }
   private sinceAttack = 9;
   releaseToken(a: Actor) {
     if (!a.brain?.hasToken) return;

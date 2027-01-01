@@ -91,15 +91,16 @@ const list: AttackDef[] = [
   def({ id: 'stragglerRush2', windup: 0.44, active: 0.1, recovery: 1.0, damage: 13, posture: 0, lunge: 1.0, range: 1.65, arc: 0.75, guardDamage: 18, hitstop: 0.06 }),
   def({ id: 'stragglerKick', windup: 0.82, active: 0.12, recovery: 1.1, damage: 18, posture: 0, lunge: 1.7, range: 1.85, arc: 0.6, guardDamage: 34, hitstop: 0.09, knockback: 4, reaction: 'heavy', track: 0.7 }),
 
-  // ---- Ashbound Commander: quicker than his men, and every string ends in a choice. The kick and the falling cut glint red: step out of them. ----
-  def({ id: 'cmdCut', windup: 0.54, active: 0.12, recovery: 0.62, damage: 18, posture: 0, lunge: 1.7, range: 2.3, guardDamage: 22 }),
-  def({ id: 'cmdString', windup: 0.56, active: 0.12, recovery: 0.14, damage: 16, posture: 0, lunge: 1.5, range: 2.3, chain: 'cmdString2', parryRecoil: false }),
-  def({ id: 'cmdString2', windup: 0.36, active: 0.12, recovery: 0.14, damage: 16, posture: 0, lunge: 1.1, range: 2.3, chain: 'cmdString3', parryRecoil: false }),
-  def({ id: 'cmdString3', windup: 0.66, active: 0.13, recovery: 1.1, damage: 23, posture: 0, lunge: 1.5, range: 2.4, guardDamage: 34, knockback: 3.4, reaction: 'heavy', hitstop: 0.09 }),
-  def({ id: 'cmdKick', windup: 0.62, active: 0.12, recovery: 0.95, damage: 16, posture: 0, lunge: 1.5, range: 2.05, arc: 0.6, blockable: false, guardDamage: 0, knockback: 7, reaction: 'heavy', hitstop: 0.1, track: 0.8 }),
-  def({ id: 'cmdJudgment', windup: 1.12, active: 0.12, recovery: 1.35, damage: 34, posture: 0, lunge: 3.6, range: 2.7, arc: 0.8, blockable: false, knockback: 5, reaction: 'knockdown', hitstop: 0.13, track: 0.72, shock: true }),
-  def({ id: 'cmdRise', windup: 0.84, active: 0.14, recovery: 1.0, damage: 26, posture: 0, lunge: 1.9, range: 2.5, guardDamage: 44, knockback: 4.4, reaction: 'heavy', hitstop: 0.1, track: 0.8 }),
-  def({ id: 'cmdAnswer', windup: 0.44, active: 0.11, recovery: 0.7, damage: 16, posture: 0, lunge: 1.4, range: 2.3 }),
+  // ---- Ashbound Commander: the first real duel. Ade's armour takes a fifth, so he loses 12 to a cut, 8 to each blow of the string, 22 to a heavy one.
+  // The kick and the falling cut glint red: step out of them. A long way back from every heavy blow is where he is beaten. ----
+  def({ id: 'cmdCut', windup: 0.62, active: 0.12, recovery: 0.85, damage: 15, posture: 0, lunge: 1.7, range: 2.3, guardDamage: 18 }),
+  def({ id: 'cmdString', windup: 0.64, active: 0.12, recovery: 0.16, damage: 10, posture: 0, lunge: 1.5, range: 2.3, guardDamage: 14, chain: 'cmdString2' }),
+  def({ id: 'cmdString2', windup: 0.56, active: 0.12, recovery: 0.16, damage: 10, posture: 0, lunge: 1.1, range: 2.3, guardDamage: 14, chain: 'cmdString3' }),
+  def({ id: 'cmdString3', windup: 0.72, active: 0.13, recovery: 1.5, damage: 10, posture: 0, lunge: 1.5, range: 2.4, guardDamage: 22, knockback: 3.4, reaction: 'heavy', hitstop: 0.09 }),
+  def({ id: 'cmdKick', windup: 0.7, active: 0.12, recovery: 1.2, damage: 12.5, posture: 0, lunge: 1.5, range: 2.05, arc: 0.6, blockable: false, guardDamage: 0, knockback: 7, reaction: 'heavy', hitstop: 0.1, track: 0.8 }),
+  def({ id: 'cmdJudgment', windup: 0.9, active: 0.12, recovery: 1.8, damage: 27.5, posture: 0, lunge: 3.6, range: 2.7, arc: 0.8, blockable: false, knockback: 5, reaction: 'knockdown', hitstop: 0.13, track: 0.72, shock: true }),
+  def({ id: 'cmdRise', windup: 0.86, active: 0.14, recovery: 1.6, damage: 27.5, posture: 0, lunge: 1.9, range: 2.5, guardDamage: 34, knockback: 4.4, reaction: 'heavy', hitstop: 0.1, track: 0.8 }),
+  def({ id: 'cmdAnswer', windup: 0.6, active: 0.11, recovery: 0.85, damage: 12.5, posture: 0, lunge: 1.4, range: 2.3, guardDamage: 16 }),
 
   // ---- Corrupted Brute: long tells and a long reach. The hammer cannot be stopped by a guard; the sweeps can be parried by someone very sure of himself. ----
   def({ id: 'bruteSweep', windup: 0.86, active: 0.15, recovery: 0.2, damage: 22, posture: 0, lunge: 1.2, range: 3.0, knockback: 5, reaction: 'heavy', guardDamage: 46, hitstop: 0.1, track: 0.7, chain: 'bruteSweep2', parryRecoil: true }),

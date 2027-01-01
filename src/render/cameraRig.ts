@@ -35,8 +35,8 @@ export class CameraRig {
 
   title(dt: number) {
     this.t += dt; this.orbit += dt * 0.03;
-    const x = 2.2 + Math.sin(this.orbit) * 1.4, z = -29.5 + Math.cos(this.orbit * 0.7) * 1.2;
-    this.cam.position.set(x, terrainHeight(x, z) + 2.3, z); this.cam.lookAt(1.5, 18, -330); this.setFov(46);
+    const x = 3.6 + Math.sin(this.orbit) * 0.8, z = -30.6 + Math.cos(this.orbit * 0.7) * 0.8;
+    this.cam.position.set(x, terrainHeight(x, z) + 1.9, z); this.cam.lookAt(x - 17, this.cam.position.y + 6.5, z - 60); this.setFov(46);
     this.fromPos.copy(this.cam.position); this.mode = 'title';
   }
   /** What the running shot asks of the light, and how far the picture has gone to black. */

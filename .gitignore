@@ -12,3 +12,4 @@ public/models/private/
 reference-audio/
 *.env
 .env*
+__pycache__/

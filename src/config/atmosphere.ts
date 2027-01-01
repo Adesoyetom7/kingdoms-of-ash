@@ -2,17 +2,17 @@
 export const ATMOSPHERE = {
   /** Where the light leaks through the cloud: high and a little ahead, so shadows are short, soft and never fall back over the path. */
   sunDir: [0.52, 0.74, 0.42] as const,
-  sunColor: 0xd6dde6, sunIntensity: 2.5,
-  skyFill: 0xa9b8c8, groundFill: 0x5d564e, fillIntensity: 1.5, ambient: 0.14,
+  sunColor: 0xd6dde6, sunIntensity: 2.7,
+  skyFill: 0x93a7c0, groundFill: 0x4a3f36, fillIntensity: 0.92, ambient: 0.05,
   /** Soft light from behind the camera so Ade and whoever he faces always read against the grey. */
-  cameraFill: 0xc9ced6, cameraFillIntensity: 0.62,
-  fog: { near: [0.255, 0.285, 0.315] as const, sun: [0.12, 0.115, 0.1] as const, density: 0.0064, heightFalloff: 0.075, base: 2 },
+  cameraFill: 0xc9ced6, cameraFillIntensity: 0.55,
+  fog: { near: [0.098, 0.118, 0.145] as const, sun: [0.15, 0.115, 0.075] as const, density: 0.0062, heightFalloff: 0.075, base: 2 },
   wind: [1.9, 0.7] as const,
-  shadow: { size: 2048, extent: 24, /** Width of the soft edge, and how much of the light it takes away: cloud light reaches everywhere. */ soft: 4.5, strength: 0.62 },
+  shadow: { size: 2048, extent: 24, /** Width of the soft edge, and how much of the light it takes away: cloud light reaches everywhere. */ soft: 4.5, strength: 0.8 },
   /** Ground fog lying in the low places. */
-  mist: { count: 112, alpha: 0.2 },
+  mist: { count: 112, alpha: 0.13 },
   /** Warm light of the fires: strength and reach in metres. The cool air around them is what makes them welcome. */
-  fire: { color: 0xff8a3c, strength: 15, reach: 13 },
+  fire: { color: 0xff8a3c, strength: 30, reach: 15 },
 } as const;
 
 /**

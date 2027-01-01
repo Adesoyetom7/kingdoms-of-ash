@@ -1,3 +1,4 @@
+import { distantCopy, lighten, lightenReady } from './lighten';
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Frustum, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Sphere, Vector3, type Camera, type WebGLRenderer } from 'three';
 import { ATMOSPHERE } from '../../config/atmosphere';
 import { ASSETS, LYING, type AssetId } from '../../config/environment';
@@ -28,14 +29,15 @@ function mirrored(g: BufferGeometry) {
 
 /** Fetches every asset in the list once. A missing file is normal in a public copy: the older kit then builds a stand-in. */
 export function loadEnvironment(gl: WebGLRenderer | null): Promise<void> {
-  return (pending ??= Promise.all((Object.keys(ASSETS) as AssetId[]).map(async (id) => {
+  return (pending ??= Promise.all([lightenReady(), ...(Object.keys(ASSETS) as AssetId[]).map(async (id) => {
     const d = await fetchGlb(ASSETS[id].url); if (!d) return;
     const { scene } = await gltf().parseAsync(d, ''), shapes = new Map<string, BufferGeometry[]>(); let material: MeshStandardMaterial | null = null;
     scene.updateMatrixWorld(true);
     for (const o of scene.children) { const m = (o as Mesh).isMesh ? (o as Mesh) : (o.children[0] as Mesh), [name, level] = (o.name || m.name).split('_'); material ??= m.material as MeshStandardMaterial; let s = shapes.get(name); if (!s) shapes.set(name, (s = [])); s[+level] = plain(m); }
+    for (const s of shapes.values()) { const last = s[s.length - 1]; if (last.index!.count > 9000) { const f = distantCopy(last, 0.3); if (f) s.push(f); } }
     sharpen(gl, scene); for (const t of [material!.map, material!.normalMap, material!.roughnessMap]) if (t) { t.repeat.set(1, 1); t.offset.set(0, 0); t.updateMatrix(); }
     loaded.set(id, { material: weathered(material!), shapes });
-  })).then(() => undefined).catch((e) => console.error('Could not load the official environment; using the older kit.', e)));
+  })]).then(() => undefined).catch((e) => console.error('Could not load the official environment; using the older kit.', e)));
 }
 
 /** The asset's own textures, with dust gathering at the foot and on top so it belongs to the ground it stands on. */
@@ -88,10 +90,10 @@ export class AssetField {
     for (const [k, list] of kinds) {
       const [id, variant, flip] = k.split('/') as [AssetId, string, string], a = loaded.get(id)!, D = ASSETS[id], geos = a.shapes.get(variant)!.map((g) => (flip === '1' ? mirrored(g) : g));
       const meshes = geos.map((g) => { const im = new InstancedMesh(g, a.material, list.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.setColorAt(0, new Color(1, 1, 1)); this.group.add(im); return im; });
-      const copies = list.map((s): Copy => { const matrix = matrixOf(s), S = shapeOf(s), t = s.tone ?? 1; return { matrix, color: new Color(t, t * (0.985 + 0.015 * t), t), ball: new Sphere(new Vector3(0, S.centre, 0).applyMatrix4(matrix), S.radius * s.scale), lod: D.lod.map((d) => d * s.scale), at: 0 }; });
+      const copies = list.map((s): Copy => { const matrix = matrixOf(s), S = shapeOf(s), t = s.tone ?? 1; return { matrix, color: new Color(t, t * (0.985 + 0.015 * t), t), ball: new Sphere(new Vector3(0, S.centre, 0).applyMatrix4(matrix), S.radius * s.scale), lod: [...D.lod, ...(geos.length > D.lod.length + 1 ? [D.lod[D.lod.length - 1] + 20] : [])].map((d) => d * s.scale), at: 0 }; });
       // The sun's shadow only covers the ground near the player: copies beyond it sit at the end of the list and are left out of that pass.
       const all = meshes.map(() => 0), cast = meshes.map(() => 0);
-      meshes.forEach((im, i) => { im.onBeforeShadow = () => { im.count = cast[i]; }; im.onBeforeRender = () => { im.count = all[i]; }; });
+      meshes.forEach((im, i) => { const parts = lighten(im.geometry, false); im.onBeforeShadow = () => { im.count = cast[i]; if (parts) im.geometry.setDrawRange(...parts.shade); }; im.onBeforeRender = () => { im.count = all[i]; if (parts) im.geometry.setDrawRange(...parts.full); }; });
       this.sets.push({ copies, meshes, all, cast });
     }
   }

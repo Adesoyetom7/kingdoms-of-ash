@@ -1,6 +1,7 @@
 import { HalfFloatType, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { GameAudio } from './audio/audio';
 import { skyEnvironment } from './render/world/backdrop';
+import { still } from './render/effects/cleanFrame';
 import { HINTS, LINES, LORE, NAME_CARDS, STORY_TEXTS, type Line } from './config/story';
 import { ENEMIES } from './config/enemies';
 import { PLAYER } from './config/tuning';
@@ -169,7 +170,7 @@ export class Game {
   // ---- Frame ----
   update(dt: number, cam: PerspectiveCamera, viewportH: number) {
     if (!this.ready) return;
-    dt = Math.min(dt, 0.1);
+    const real = Math.min(dt, 0.6); dt = Math.min(dt, 0.1);
     const { sim, rig, stage } = this, s = ui();
     this.fpsT += dt; this.fpsN++; if (this.fpsT > 0.5) {
       const fps = this.fpsN / this.fpsT; setUi({ fps: Math.round(fps) });
@@ -179,7 +180,8 @@ export class Game {
       this.fpsT = 0; this.fpsN = 0; }
     this.audio.setScore(this.mood()); this.audio.setRain(stage.weather.rain); this.audio.update(dt); this.audio.setFire(this.ready && s.screen !== 'title' ? stage.fireAt(sim.hero.pos) : 0);
 
-    if (s.screen === 'story') { this.read1(dt); stage.update(dt, 1, cam, viewportH, 0); this.audio.setRain(0.35); return; }
+    still.on = s.screen === 'story'; if (!still.on) still.drawn = 0;
+    if (s.screen === 'story') { this.read1(real); if (still.drawn < 4) stage.update(dt, 1, cam, viewportH, 0); this.audio.setRain(0.35); return; }
     if (s.screen === 'title') { rig.title(dt); stage.update(dt, 1, cam, viewportH, dt); return; }
     const live = s.screen === 'playing' || s.screen === 'dead' || s.screen === 'ended';
     this.frameMs += (dt * 1000 - this.frameMs) * 0.05;

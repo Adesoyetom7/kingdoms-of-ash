@@ -4,30 +4,16 @@ import { centreX, dropAt, noise2, pathHalfWidth, inRavine, terrainHeight } from 
 import type { LevelDef } from '../../level/types';
 import { rng } from '../../sim/math';
 import { edgeOf, type Placed } from '../../level/placement';
-import { acaciaPads } from './architecture';
 import { groundMix } from './backdrop';
 
 const time = { value: 0 };
 const flat = (x: number, z: number) => Math.hypot(terrainHeight(x + 0.4, z) - terrainHeight(x - 0.4, z), terrainHeight(x, z + 0.4) - terrainHeight(x, z - 0.4)) / 0.8;
 
-let wild: { x: number; z: number; h: number; r: number }[] | null = null;
-/** Acacias scattered over the banks and the far plateau, out of the way of play. */
-export function wildTrees() {
-  if (wild) return wild;
-  const r = rng(303); wild = [];
-  for (let i = 0; i < 3200 && wild.length < 130; i++) {
-    const z = 18 - r() * 452, side = r() < 0.55 ? -1 : 1, off = pathHalfWidth(z) + 4 + r() * (side < 0 ? 26 : 60), x = centreX(z) + side * off;
-    if (Math.abs(x) > 108 || terrainHeight(x, z) < 1 || flat(x, z) > 0.75 || inRavine(z, 4) || wild.some((t) => Math.hypot(t.x - x, t.z - z) < 7)) continue;
-    wild.push({ x, z, h: 5 + r() * 4.5, r: 0.45 + r() * 0.3 });
-  }
-  return wild;
-}
-
 /** Savannah grass, kept low: ankle high by the paths and never above the knee, so legs, blades and enemies stay in view. Each strip draws fewer tufts the farther it is from the camera. */
 export function createGrass(density: number, level: LevelDef) {
   const group = new Group(), r = rng(77), blades: BufferGeometry[] = [], strips: { mesh: InstancedMesh; z: number; full: number }[] = [];
-  for (let i = 0; i < 11; i++) {
-    const h = 0.13 + r() * 0.2, a = r() * 6.28, l = 0.04 + r() * 0.13, x = (r() - 0.5) * 0.34, z = (r() - 0.5) * 0.34, dx = Math.cos(a), dz = Math.sin(a), w = 0.0085, g = new BufferGeometry();
+  for (let i = 0; i < 10; i++) {
+    const h = 0.07 + r() ** 1.6 * 0.2, a = r() * 6.28, l = 0.05 + r() * 0.15, x = (r() - 0.5) * 0.4, z = (r() - 0.5) * 0.4, dx = Math.cos(a), dz = Math.sin(a), w = 0.0095, g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array([x - dx * w, 0, z - dz * w, x + dx * w, 0, z + dz * w, x - dz * l * 0.35 - dx * w * 0.7, h * 0.6, z + dx * l * 0.35 - dz * w * 0.7, x + dx * w * 0.7 - dz * l * 0.35, h * 0.6, z + dx * l * 0.35 + dz * w * 0.7, x - dz * l, h, z + dx * l]), 3));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(Array.from({ length: 5 }, () => [-dz * 0.35, 0.93, dx * 0.35]).flat()), 3)); g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]); blades.push(g);
   }
@@ -38,9 +24,9 @@ export function createGrass(density: number, level: LevelDef) {
       vec3 iw = instanceMatrix[3].xyz; float gust = sin(uTime*1.1 + iw.x*0.22 + iw.z*0.17) * 0.5 + 0.5, sway = (sin(uTime*2.1 + iw.x*0.7 + iw.z*0.5) * 0.35 + 0.65) * gust + sin(uTime*5.3 + iw.x*2.1) * 0.08;
       vTip = clamp(position.y * 3.4, 0.0, 1.0); transformed.x += sway * position.y * position.y * 1.5; transformed.z += sway * position.y * position.y * 0.5;`);
     // Dark at the root, bright at the tip, and lit through from behind when the sun is ahead.
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTip;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.42, 1.18, vTip);').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = diffuseColor.rgb * vec3(0.07, 0.07, 0.06) * vTip * vTip;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTip;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.66, 1.1, vTip);').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = diffuseColor.rgb * vec3(0.07, 0.07, 0.06) * vTip * vTip;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
-  const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), c = new Color(), gold = new Color(0x6f6b54), straw = new Color(0x5c5747), green = new Color(0x454d38), burnt = new Color(0x33302b), rot = level.structures.filter((s) => s.kind === 'corruption');
+  const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), c = new Color(), gold = new Color(0x7a7048), straw = new Color(0x655c40), green = new Color(0x4b5232), burnt = new Color(0x38332a), rot = level.structures.filter((s) => s.kind === 'corruption');
   const built = level.structures.filter((s): s is Placed => s.kind === 'asset');
   const blocked = level.structures.flatMap((s) => (s.kind === 'house' ? [[s.x, s.z, s.r + 0.3]] : s.kind === 'tower' || s.kind === 'pillar' ? [[s.x, s.z, s.r]] : []));
   for (let z0 = 22; z0 > -434; z0 -= 12) {
@@ -57,51 +43,17 @@ export function createGrass(density: number, level: LevelDef) {
     const im = new InstancedMesh(geo, mat, list.length); list.forEach((x, i) => { im.setMatrixAt(i, x); im.setColorAt(i, cols[i]); });
     im.receiveShadow = true; im.computeBoundingSphere(); group.add(im); strips.push({ mesh: im, z: z0 - 6, full: list.length });
   }
-  const sm = new MeshStandardMaterial({ color: 0x66645f, roughness: 1, flatShading: true }), stones = new InstancedMesh(new IcosahedronGeometry(0.12, 1), sm, 2400);
-  for (let i = 0; i < 2400; i++) {
-    let z = 12 - r() * 520; if (inRavine(z, 4)) z -= 34;
-    const x = centreX(z) + (r() - 0.5) * 2 * (pathHalfWidth(z) + 2), s = 0.22 + r() ** 4 * 1.7;
-    stones.setMatrixAt(i, m.compose(new Vector3(x, terrainHeight(x, z) + 0.01, z), q.setFromAxisAngle(new Vector3(r(), r(), r()).normalize(), r() * 6), new Vector3(s, s * 0.6, s * (0.7 + r() * 0.5))));
+  const sm = new MeshStandardMaterial({ color: 0x5f5a53, roughness: 1, flatShading: true }), pebble = new IcosahedronGeometry(0.12, 1), PER = 200, beds: { mesh: InstancedMesh; z: number }[] = [];
+  for (let z0 = 12; z0 > -500; z0 -= 40) {
+    const mesh = new InstancedMesh(pebble, sm, PER);
+    for (let i = 0; i < PER; i++) {
+      let z = z0 - r() * 40; if (inRavine(z, 4)) z += z0 < -250 ? 34 : 26;
+      const x = centreX(z) + (r() - 0.5) * 2 * (pathHalfWidth(z) + 2), s = 0.22 + r() ** 4 * 1.7;
+      mesh.setMatrixAt(i, m.compose(new Vector3(x, terrainHeight(x, z) + 0.01, z), q.setFromAxisAngle(new Vector3(r(), r(), r()).normalize(), r() * 6), new Vector3(s, s * 0.6, s * (0.7 + r() * 0.5))));
+    }
+    mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh); beds.push({ mesh, z: z0 - 20 });
   }
-  stones.receiveShadow = true; stones.frustumCulled = false; group.add(stones);
-  return { group, update: (t: number, camZ: number) => { time.value = t; for (const s of strips) { const d = Math.abs(s.z - camZ); s.mesh.count = Math.ceil(s.full * (d < 16 ? 1 : d < 34 ? 0.62 : d < 60 ? 0.34 : 0.16)); } } };
-}
-
-/** One spray of small leaflets, drawn once. */
-function leafTexture() {
-  const cv = document.createElement('canvas'), S = 256; cv.width = cv.height = S; const g = cv.getContext('2d')!, r = rng(12);
-  g.fillStyle = 'rgb(50,54,22)'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'destination-in'; g.fillStyle = 'rgba(0,0,0,0.004)'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'source-over';
-  for (let i = 0; i < 26; i++) {
-    const a = r() * 6.28, d = Math.sqrt(r()) * S * 0.36, x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d, dir = r() * 6.28, L = 26 + r() * 26;
-    g.strokeStyle = 'rgb(60,46,30)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - Math.cos(dir) * L, y - Math.sin(dir) * L); g.lineTo(x + Math.cos(dir) * L, y + Math.sin(dir) * L); g.stroke();
-    for (let k = -1; k <= 1; k += 0.16) for (const s of [-1, 1]) { const px = x + Math.cos(dir) * L * k, py = y + Math.sin(dir) * L * k, v = 0.6 + r() * 0.7; g.fillStyle = `rgb(${(74 * v) | 0},${(82 * v) | 0},${(30 * v) | 0})`; g.save(); g.translate(px, py); g.rotate(dir + s * 1.15); g.beginPath(); g.ellipse(6.5, 0, 7.5, 2.7, 0, 0, 6.3); g.fill(); g.restore(); }
-  }
-  const t = new CanvasTexture(cv); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
-}
-
-/** Leaves for every acacia, and low thorn bushes along the banks. */
-export function createCanopies(level: LevelDef) {
-  const r = rng(55), group = new Group(), geo = new PlaneGeometry(1, 1), mat = new MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.4, side: DoubleSide, roughness: 0.9 });
-  geo.setAttribute('normal', new BufferAttribute(new Float32Array([0, 0.3, 1, 0, 0.3, 1, 0, 0.3, 1, 0, 0.3, 1]), 3));
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.uTime = time;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 iw = instanceMatrix[3].xyz; transformed.xy += 0.035 * vec2(sin(uTime*1.7 + iw.x + position.y*3.0), sin(uTime*2.3 + iw.z + position.x*3.0));').replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * normalize(vec3(0.0, 1.0, 0.0) + 0.45 * (mat3(instanceMatrix) * normal));');
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (length(vViewPosition) < 1.5 + 1.6 * fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(0.0671, 0.00584))))) discard; // never a leaf across the lens\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.8), diffuseColor.rgb, 0.5) * 0.72;').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = diffuseColor.rgb * vec3(0.05, 0.06, 0.04);');
-  };
-  const near: [Matrix4, Color][] = [], far: [Matrix4, Color][] = [], q = new Quaternion(), q2 = new Quaternion(), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
-  const card = (out: [Matrix4, Color][], x: number, y: number, z: number, s: number, lie: number, tone: number, red = 0) => { q.setFromAxisAngle(Y, r() * 6.28).multiply(q2.setFromAxisAngle(X, -Math.PI / 2 * lie + (r() - 0.5) * 0.7)); out.push([new Matrix4().compose(new Vector3(x, y, z), q, new Vector3(s, s, s)), red ? new Color(1.7 + tone, 0.3 + tone * 0.35, 0.55) : new Color(0.66 + tone * 0.7, 0.66 + tone * 0.7, 0.6 + tone * 0.6)]); };
-  const crown = (t: { x: number; z: number; h: number; r: number }, out: [Matrix4, Color][], n: number, k: number, red = 0) => { for (const p of acaciaPads(t).pads) for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * p.r, up = (1 - (d / p.r) ** 2) * p.r * 0.3; card(out, p.x + Math.sin(a) * d, p.y + 0.15 + up * r(), p.z + Math.cos(a) * d, (0.9 + r() * 0.7) * k, 0.8, (r() - 0.35) * 0.5 + up * 0.12, red); } };
-  for (const s of level.structures) if (s.kind === 'tree') crown(s, near, 44, 1);
-  for (const [i, t] of wildTrees().entries()) crown(t, far, 13, 1.75, i % 9 === 4 ? 1 : 0); // here and there one of the red trees from the sheet
-  for (let i = 0, n = 0; i < 5000 && n < 420; i++) {
-    const z = 18 - r() * 452, side = r() < 0.6 ? -1 : 1, x = centreX(z) + side * (pathHalfWidth(z) * (0.8 + r() * 0.3) + r() * 6), y = terrainHeight(x, z);
-    if (inRavine(z, 3) || y < -1 || flat(x, z) > 1.1 || level.structures.some((s) => 'x' in s && Math.hypot(s.x - x, s.z - z) < 3.4)) continue;
-    const R = 0.4 + r() * 0.6, red = noise2(x * 0.11 + 40, z * 0.11) > 0.66 ? 1 : 0; n++; for (let k = 0; k < 11; k++) { const a = r() * 6.28, d = r() * R; card(far, x + Math.sin(a) * d, y + R * (0.2 + r() * 0.75), z + Math.cos(a) * d, 0.7 + r() * 0.6, 0.3 + r() * 0.4, red ? -0.3 + r() * 0.5 : -0.42 + (r() - 0.5) * 0.4, red); }
-  }
-  // Cover: dense thorn and reed, chest high, so it reads at a glance as somewhere to hide.
-  for (const c of level.cover ?? []) for (let k = 0; k < 74; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * c.r * 0.95, x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d, up = 0.15 + r() * (1.1 - 0.45 * (d / c.r)); card(near, x, terrainHeight(x, z) + up, z, 0.6 + r() * 0.5, 0.1 + r() * 0.35, -0.16 + (r() - 0.5) * 0.3); }
-  for (const [list, cast] of [[near, true], [far, false]] as const) { if (!list.length) continue; const im = new InstancedMesh(geo, mat, list.length); list.forEach(([mm, cc], i) => { im.setMatrixAt(i, mm); im.setColorAt(i, cc); }); im.castShadow = cast; im.receiveShadow = cast; im.frustumCulled = false; group.add(im); }
-  return group;
+  return { group, update: (t: number, camZ: number) => { time.value = t; for (const b of beds) b.mesh.visible = Math.abs(b.z - camZ) < 62; for (const s of strips) { const d = Math.abs(s.z - camZ); s.mesh.visible = d < 64; s.mesh.count = Math.ceil(s.full * (d < 15 ? 1 : d < 28 ? 0.55 : d < 44 ? 0.28 : d < 64 ? 0.1 : 0)); } } };
 }
 
 /** Royal banner from the sheet: maroon cloth, gold border, the kingdom's rayed sun, a torn swallow tail. */

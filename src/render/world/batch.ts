@@ -22,7 +22,7 @@ export type At = { x?: number; y?: number; z?: number; yaw?: number; rx?: number
 /** Collects painted geometry and merges it into a few chunks along the path, so the whole level is ~10 draw calls. */
 export class Batch {
   private bins = new Map<number, BufferGeometry[]>();
-  constructor(private chunk = 34) {}
+  constructor(private chunk = 22) {}
 
   add(geo: BufferGeometry, look: Look, at: At = {}, wobble = 0, base?: number) {
     const g = geo.index ? geo.toNonIndexed() : geo;

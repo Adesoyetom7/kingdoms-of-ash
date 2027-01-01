@@ -7,6 +7,7 @@ import type { Vec3 } from '../../../level/types';
 import type { Actor } from '../../../sim/types';
 import { meshesOf } from '../glb/model';
 import { adoptMaterial, createUniforms } from '../material';
+import { lightly } from '../../world/lighten';
 import type { ActorView } from '../view';
 import type { ClipAnimator } from './clipAnimator';
 import { Pose, type ClipBank } from './clipBank';
@@ -63,7 +64,7 @@ export abstract class NativeView implements ActorView {
 
   protected adopt(o: Object3D, glow: { value: number }) {
     const swap = new Map<Material, MeshStandardMaterial>();
-    for (const m of meshesOf(o)) { let n = swap.get(m.material as Material); if (!n) { n = adoptMaterial(m.material as MeshStandardMaterial, this.uniforms, glow, 0.35); swap.set(m.material as Material, n); this.own.push(n); } m.material = n; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
+    for (const m of meshesOf(o)) { let n = swap.get(m.material as Material); if (!n) { n = adoptMaterial(m.material as MeshStandardMaterial, this.uniforms, glow, 0.35); swap.set(m.material as Material, n); this.own.push(n); } m.material = n; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; lightly(m); }
   }
 
   /** Darker or paler cloth and plate, so that no two of one body look like twins. */

@@ -20,10 +20,10 @@ vec3 koaSky(vec3 d, vec3 sun, float t){
   vec2 uv = d.xz / (h + 0.22);
   float a = sf(uv*0.55 + vec2(t*0.006, t*0.003)), b = sf(uv*1.5 - vec2(t*0.010, 0.0) + a*1.9), w = sf(uv*vec2(0.45,2.2) + 4.0 + a);
   float thick = smoothstep(0.30, 0.72, a*0.62 + b*0.46);
-  vec3 thin = vec3(0.47,0.515,0.56), deep = vec3(0.135,0.155,0.185), c = mix(thin, deep, thick);
+  vec3 thin = vec3(0.265,0.305,0.355), deep = vec3(0.045,0.056,0.074), c = mix(thin, deep, thick);
   c *= mix(0.92, 0.66, smoothstep(0.1, 0.9, h));
-  c += vec3(0.52,0.52,0.49) * pow(g, 5.0) * (1.0 - thick*0.75) + vec3(0.14,0.14,0.13) * g * g;
-  vec3 low = mix(vec3(0.40,0.445,0.49), vec3(0.53,0.50,0.46), pow(g, 2.0)); // the faintest warmth, low and far away
+  c += vec3(0.50,0.47,0.41) * pow(g, 6.0) * (1.0 - thick*0.75) + vec3(0.06,0.06,0.055) * g * g;
+  vec3 low = mix(vec3(0.150,0.180,0.215), vec3(0.42,0.31,0.20), pow(g, 2.5)); // the faintest warmth, low and far away
   c = mix(low, c, smoothstep(0.0, 0.26, h + (w - 0.5)*0.10));
   c += vec3(0.55,0.62,0.75) * uFlash * smoothstep(0.35, 0.75, b) * (0.35 + thick);
   return c * uSky;
@@ -64,9 +64,18 @@ export function groundMix(x: number, z: number, rot: readonly StructureOf<'corru
   return [Math.max(0, grass), Math.min(1, paved), burnt, Math.max(0, hot)];
 }
 
+/** The ground as it is seen: a metre apart where anyone walks, three metres apart on the hills. What feet stand on keeps every metre. */
+function thin(g: ReturnType<typeof buildTerrainMesh>) {
+  const cols: number[] = []; for (let c = 0; c < g.nx; c++) { const x = Math.abs(g.positions[c * 3]); if (x <= 27 || c === g.nx - 1 || c % 3 === 0) cols.push(c); }
+  const nx = cols.length, positions = new Float32Array(nx * g.nz * 3), indices = new Uint32Array((nx - 1) * (g.nz - 1) * 6);
+  for (let j = 0; j < g.nz; j++) cols.forEach((c, i) => positions.set(g.positions.subarray((j * g.nx + c) * 3, (j * g.nx + c) * 3 + 3), (j * nx + i) * 3));
+  let k = 0; for (let j = 0; j < g.nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const p = j * nx + i, q = p + nx; indices.set([p, q, p + 1, p + 1, q, q + 1], k); k += 6; }
+  return { positions, indices, nx, nz: g.nz };
+}
+
 /** The ground, in lengths along the road so that what is behind the camera is never drawn. */
 export function createGround(level: LevelDef) {
-  const { positions, indices, nx, nz } = buildTerrainMesh(), n = nx * nz, color = new Float32Array(n * 3), surf = new Float32Array(n * 4);
+  const { positions, nx, nz, indices } = thin(buildTerrainMesh()), n = nx * nz, color = new Float32Array(n * 3), surf = new Float32Array(n * 4);
   const stones = level.structures.filter((s): s is Placed => s.kind === 'asset'), rot = level.structures.filter((s) => s.kind === 'corruption');
   const still = level.structures.flatMap((s): [number, number, number][] => (s.kind === 'house' || s.kind === 'tower' || s.kind === 'pillar' ? [[s.x, s.z, s.r]] : s.kind === 'earthTower' ? [[s.x, s.z, s.w * 0.6]] : s.kind === 'granary' ? [[s.x, s.z, s.h * 0.34]] : s.kind === 'tree' ? [[s.x, s.z, s.r]] : s.kind === 'curve' ? curveSegments(s).map((p): [number, number, number] => [p.x, p.z, 0.7]) : []));
   const row = <T extends { z: number } | number[]>(l: T[], z: number, r: number) => l.filter((s) => Math.abs((Array.isArray(s) ? s[1] : s.z) - z) < r); let sNear: Placed[] = [], tNear: [number, number, number][] = [], rNear: typeof rot = [];

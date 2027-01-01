@@ -18,7 +18,7 @@ export type Structure =
   | { kind: 'pillar'; x: number; z: number; r: number; h: number; broken: boolean }
   | { kind: 'stele'; x: number; z: number; yaw: number; h: number; lean: number }
   | { kind: 'rubble'; x: number; z: number; r: number }
-  | { kind: 'tree'; x: number; z: number; h: number; r: number }
+  | { kind: 'tree'; x: number; z: number; h: number; r: number; /** A thorn tree unless it says otherwise. */ form?: 'acacia' | 'baobab' | 'bare' }
   | { kind: 'cart'; x: number; z: number; yaw: number }
   | { kind: 'pots'; x: number; z: number; n: number }
   | { kind: 'spears'; x: number; z: number; n: number }

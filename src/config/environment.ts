@@ -29,7 +29,7 @@ const pylon = (s: 1 | -1): Proxy[] => [
 ];
 export const ASSETS: Record<AssetId, AssetDef> = {
   royalGate: {
-    url: 'models/private/royal-gate.glb', lod: [20], foot: { hx: 5.6, hz: 1.7 }, standIn: 'arch',
+    url: 'models/private/royal-gate.glb', lod: [14], foot: { hx: 5.6, hz: 1.7 }, standIn: 'arch',
     // Nothing solid between the jambs: the way through is 3.3 m wide and 5 m high, times the scale it is placed at.
     variants: { whole: { solid: [...pylon(-1), ...pylon(1), { x: 0, z: -0.2, from: 5, to: 7.6, hx: 2.3, hz: 0.9 }], radius: 7.5, centre: 4 } },
   },
@@ -59,7 +59,7 @@ export const ASSETS: Record<AssetId, AssetDef> = {
   },
   // Half roofed, half open to the sky. The doorway is 0.85 m wide before `scale`: place it at 1.3 or more where Ade should go in.
   villageHouse: {
-    url: 'models/private/village-house.glb', lod: [16, 40], foot: { hx: 2.1, hz: 1.7 }, standIn: 'house',
+    url: 'models/private/village-house.glb', lod: [9, 26], foot: { hx: 2.1, hz: 1.7 }, standIn: 'house',
     variants: { whole: { radius: 3.3, centre: 1.8, solid: [
       { x: 0, z: -0.05, from: 0, to: 0.19, hx: 1.9, hz: 1.45 }, { x: 0.2, z: 1.66, from: 0, to: 0, hx: 0.5, hz: 0.28, rise: 0.19 }, // floor, and the sill
       { x: -1.66, z: -0.1, from: 0, to: 2.6, hx: 0.17, hz: 1.45 }, { x: 1.72, z: -0.1, from: 0, to: 2.2, hx: 0.1, hz: 1.45 }, { x: 0, z: -1.5, from: 0, to: 2.4, hx: 1.8, hz: 0.16 },

@@ -7,7 +7,7 @@ export const WOOD: Act = {
   structures: [
     { kind: 'tree', x: -8.6, z: -79.4, h: 10, r: 1 }, { kind: 'tree', x: 5.4, z: -84.6, h: 9, r: 0.85 }, { kind: 'tree', x: -13.4, z: -88.6, h: 11, r: 1.2 }, statue(3.8, -79.6, -0.5, 0.9, { lean: -0.1, sunk: 0.5, tone: 0.85 }), debris(2.9, -81.6, 1.2), ash(-4.4, -84.8, 2.9, 'reach'),
     // The camp, in a clearing under the biggest trees.
-    { kind: 'tree', x: -18.4, z: -96, h: 12.5, r: 1.5 }, { kind: 'tree', x: 7.6, z: -94.4, h: 11, r: 1.2 }, { kind: 'tree', x: 6.8, z: -108.6, h: 10, r: 1 }, { kind: 'tree', x: -17.6, z: -109.8, h: 11, r: 1.1 },
+    { kind: 'tree', x: -18.8, z: -96, h: 14, r: 1.7, form: 'baobab' }, { kind: 'tree', x: 7.6, z: -94.4, h: 11, r: 1.2 }, { kind: 'tree', x: 6.8, z: -108.6, h: 10, r: 1 }, { kind: 'tree', x: -17.6, z: -109.8, h: 11, r: 1.1, form: 'bare' },
     { kind: 'tent', x: -11.6, z: -95.4, yaw: 0.9, s: 1.15 }, { kind: 'tent', x: -2, z: -93.4, yaw: -0.5, s: 1 }, { kind: 'tent', x: -13.6, z: -102.8, yaw: 1.5, s: 1.05 }, home(4.4, -101.4, -1.35, 1.3, { mirror: true, tone: 0.9, sunk: 0.1 }),
     { kind: 'fire', x: -6.4, z: -98.8, size: 0.85 }, { kind: 'rack', x: -8.6, z: -93.2, yaw: 0.2, w: 2.2, h: 1.9 }, { kind: 'pots', x: -9.8, z: -97.2, n: 5 }, { kind: 'pots', x: 1.6, z: -96.6, n: 4 }, { kind: 'spears', x: -3.6, z: -96, n: 3 },
     ash(-7.7, -99.9, 0.7, 'kneel'), // the hunter, still beside his bow
@@ -20,7 +20,7 @@ export const WOOD: Act = {
     { kind: 'arch', x: -14, z: -130, yaw: 1.5708, span: 6, pier: 1.4, h: 15, thick: 1.8, ruin: 0.35, y: -5 }, { kind: 'arch', x: 19, z: -130, yaw: 1.5708, span: 6, pier: 1.4, h: 14, thick: 1.8, ruin: 0.6, y: -5 },
     // The old lookout on the far side, and the way out of the trees.
     ...deck(lookout.x, lookout.z, 5.4, 7, ['s']), pillar(lookout.x + 1.9, lookout.z - 2.6, 0.75, { y: top - 0.05, variant: 'stump' }), { kind: 'banner', x: lookout.x - 1.9, z: lookout.z - 2.8, yaw: 0.2, h: 4.6, y: top },
-    { kind: 'tree', x: -7.6, z: -147.4, h: 10.5, r: 1.1 }, { kind: 'tree', x: 16.8, z: -142.8, h: 9.5, r: 1 }, { kind: 'tree', x: -3.8, z: -156, h: 9, r: 0.9 }, ...broken(-5, -152, 1.05, -2.6, -153.6, 1.1), wall(9.8, -157.6, -0.6, 1.1, halfTurned), { kind: 'corruption', x: -6.4, z: -143.6, r: 1.8 }, debris(1.6, -149.6, 1.2),
+    { kind: 'tree', x: -7.6, z: -147.4, h: 10.5, r: 1.1 }, { kind: 'tree', x: 16.8, z: -142.8, h: 9.5, r: 1 }, { kind: 'tree', x: -3.8, z: -156, h: 9, r: 0.9, form: 'bare' }, ...broken(-5, -152, 1.05, -2.6, -153.6, 1.1), wall(9.8, -157.6, -0.6, 1.1, halfTurned), { kind: 'corruption', x: -6.4, z: -143.6, r: 1.8 }, debris(1.6, -149.6, 1.2),
   ],
   checkpoints: [
     { id: 'wood', name: 'The Hunter\'s Wood', x: -1.4, z: -78, yaw: Math.PI },

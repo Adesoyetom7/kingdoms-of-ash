@@ -15,6 +15,9 @@ bool koaBroken(vec4 c){ uvec4 b = floatBitsToUint(c) & uvec4(0x7f800000u); retur
 /** The brightest value the picture may hold before bloom. */
 export const BRIGHTEST = 40;
 
+/** A page of story covers the whole view. After a few frames, enough to get the next place ready, nothing behind it is drawn. */
+export const still = { on: false, drawn: 0 };
+
 /**
  * Runs once on the finished 3D picture, before bloom. Bloom averages each pixel with everything around it, so one
  * broken pixel turns the whole screen black. Here a broken pixel is filled in from its healthy neighbours instead.
@@ -45,6 +48,7 @@ export class CleanFramePass extends Pass {
     if (!input) return;
     this.probe?.(renderer, input);
     this.material.uniforms.inputBuffer.value = input.texture; this.material.uniforms.uTexel.value.set(1 / input.width, 1 / input.height);
+    if (still.on && still.drawn++ > 3) return;
     renderer.setRenderTarget(this.renderToScreen ? null : output); renderer.render(this.scene, this.camera);
   }
 }

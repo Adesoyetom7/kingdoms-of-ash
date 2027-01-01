@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path, Shape, TorusGeometry, Vector2, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path, Shape, TorusGeometry, Vector2 } from 'three';
 import { houseSegments, stairTreads } from '../../level/colliders';
 import { terrainHeight } from '../../level/terrain';
 import type { StructureOf } from '../../level/types';
@@ -175,24 +175,6 @@ export function drape(b: Batch, s: StructureOf<'drape'>) {
 }
 
 export interface Pad { x: number; y: number; z: number; r: number }
-/** Where an acacia carries its flat leaf pads. Branches grow to them here; foliage.ts fills them with leaves. */
-export function acaciaPads(t: { x: number; z: number; h: number; r: number }): { y: number; fork: number; pads: Pad[] } {
-  const r = rng(Math.floor(Math.abs(t.x * 131 + t.z * 77)) + 5), y = terrainHeight(t.x, t.z), n = 5 + Math.floor(t.h / 2.4), pads: Pad[] = [];
-  for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + r() * 0.7, d = i === 0 ? 0.3 : t.h * (0.2 + r() * 0.3); pads.push({ x: t.x + Math.sin(a) * d, y: y + t.h * (0.8 + r() * 0.2 - d / t.h * 0.2), z: t.z + Math.cos(a) * d, r: t.h * (0.17 + r() * 0.09) }); }
-  return { y, fork: t.h * 0.34, pads };
-}
-export function acacia(b: Batch, t: { x: number; z: number; h: number; r: number }, detail = true) {
-  const { y, fork, pads } = acaciaPads(t), R = t.r * 0.62, r = rng(Math.floor(Math.abs(t.x * 17 + t.z))), lean = (r() - 0.5) * 0.8;
-  const top = new Vector3(t.x + lean, y + fork, t.z + (r() - 0.5) * 0.6), sides = detail ? 9 : 5;
-  if (detail) for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283 + r(); b.beam([t.x + Math.sin(a) * R * 2.1, y - 0.25, t.z + Math.cos(a) * R * 2.1], [t.x + Math.sin(a) * R * 0.3, y + fork * 0.45, t.z + Math.cos(a) * R * 0.3], R * 0.42, L.bark, R * 0.3, 6); }
-  b.beam([t.x, y - 0.4, t.z], [top.x, top.y, top.z], R, L.bark, R * 0.72, sides);
-  for (const p of pads) {
-    const mid = new Vector3(top.x + (p.x - top.x) * 0.45, top.y + (p.y - top.y) * 0.62, top.z + (p.z - top.z) * 0.45); if (detail) mid.add(new Vector3((r() - 0.5) * 0.7, 0, (r() - 0.5) * 0.7));
-    b.beam([top.x, top.y - 0.1, top.z], [mid.x, mid.y, mid.z], R * 0.46, L.bark, R * 0.28, detail ? 7 : 4); b.beam([mid.x, mid.y, mid.z], [p.x, p.y, p.z], R * 0.28, L.bark, R * 0.1, detail ? 6 : 3);
-    if (detail) for (let i = 0; i < 5; i++) { const a = r() * 6.28; b.beam([mid.x + (p.x - mid.x) * 0.6, mid.y + (p.y - mid.y) * 0.6, mid.z + (p.z - mid.z) * 0.6], [p.x + Math.sin(a) * p.r * 0.8, p.y + 0.1, p.z + Math.cos(a) * p.r * 0.8], R * 0.12, L.bark, 0.012, 4); }
-  }
-}
-
 /** Shallow steps laid over the ramp to the Throne Court. */
 export function stairs(b: Batch, s: StructureOf<'stairs'>) {
   stairTreads(s).forEach((t, i) => b.add(new BoxGeometry(s.w, 0.5, s.run + 0.1, 10, 1, 1), i % 6 === 5 ? L.carved : L.stone, { x: s.x, y: t.y - 0.25, z: t.z }));

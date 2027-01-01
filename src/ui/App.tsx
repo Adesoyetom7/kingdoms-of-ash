@@ -36,8 +36,8 @@ const View = memo(function View() {
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <Vignette offset={0.22} darkness={0.5} />
 
-        <HueSaturation saturation={-0.06} />
-        <BrightnessContrast brightness={0.025} contrast={0.13} />
+        <HueSaturation saturation={0.1} />
+        <BrightnessContrast brightness={0.0} contrast={0.17} />
         <Noise premultiply opacity={0.1} />
       </EffectComposer>
     </Canvas>

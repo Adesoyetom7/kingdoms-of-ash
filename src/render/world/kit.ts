@@ -6,10 +6,10 @@ import { rng } from '../../sim/math';
 import { buildBody } from '../character/bodyMesh';
 import { pose, type PoseSpec } from '../character/pose';
 import { BIND_RIG, BONES, newRig, solve } from '../character/skeleton';
-import { acacia, arch, brick, drape, house, pillar, stairs, stall, tower, wall } from './architecture';
+import { arch, brick, drape, house, pillar, stairs, stall, tower, wall } from './architecture';
 import { Batch, block, L, rock } from './batch';
 import { hasAsset, standIns } from './assets';
-import { wildTrees } from './foliage';
+import { timber, wildTrees } from './trees';
 import { curve, earthTower, granary, palisade, rack, tent } from './village';
 
 const ASHFOLK: Record<StructureOf<'ashfolk'>['pose'], PoseSpec> = {
@@ -30,7 +30,7 @@ function ashfolk(b: Batch, s: StructureOf<'ashfolk'>, r: () => number) {
       { bone: `arm${k}` as const, a: [0, 0, 0] as [number, number, number], b: [0, -0.28, 0] as [number, number, number], ra: 0.065, rb: 0.042, color: 0 }, { bone: `fore${k}` as const, a: [0, 0, 0] as [number, number, number], b: [0, -0.33, 0] as [number, number, number], ra: 0.044, rb: 0.034, color: 0 },
       { bone: `leg${k}` as const, a: [0, 0, 0] as [number, number, number], b: [0, -0.42, 0] as [number, number, number], ra: 0.1, rb: 0.065, color: 0 }, { bone: `shin${k}` as const, a: [0, 0, 0] as [number, number, number], b: [0, -0.42, 0] as [number, number, number], ra: 0.064, rb: 0.045, color: 0 }, { bone: `foot${k}` as const, a: [0, -0.03, -0.02] as [number, number, number], b: [0, -0.04, 0.13] as [number, number, number], ra: 0.045, rb: 0.035, color: 0 },
     ]),
-  ], 0.034);
+  ], 0.048);
   const rig = solve(newRig(), pose(null, ASHFOLK[s.pose])), one = new Vector3(1, 1, 1);
   const mats = BONES.map((_, i) => new Matrix4().compose(rig.pos[i], rig.quat[i], one).multiply(new Matrix4().compose(BIND_RIG.pos[i], BIND_RIG.quat[i], one).invert()));
   const g = folkGeo.clone(), p = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new Vector3(), o = new Vector3(), t = new Vector3();
@@ -76,7 +76,7 @@ function throne(b: Batch, s: StructureOf<'throne'>) {
   b.add(new BoxGeometry(0.1, 3.3, 0.36), L.gold, { x: s.x, y: t + 2.6, z: z - 0.56, rz: 0.05 });
 }
 
-function structure(b: Batch, s: Structure, r: () => number) {
+export function structure(b: Batch, s: Structure, r: () => number) {
   const y = 'x' in s ? terrainHeight(s.x, s.z) : 0;
   switch (s.kind) {
     case 'asset': if (!hasAsset(s.id)) for (const o of standIns(s)) structure(b, o, r); return; // the official ones are drawn by AssetField
@@ -86,7 +86,7 @@ function structure(b: Batch, s: Structure, r: () => number) {
     case 'house': return house(b, s, r);
     case 'tower': return tower(b, s, r);
     case 'pillar': return pillar(b, s, r);
-    case 'tree': return acacia(b, s);
+    case 'tree': return timber(b, s);
     case 'curve': return curve(b, s, r);
     case 'earthTower': return earthTower(b, s, r);
     case 'granary': return granary(b, s, r);
@@ -164,7 +164,7 @@ function landmarks(b: Batch, level: LevelDef) {
 
 export function buildStatics(level: LevelDef) {
   const b = new Batch(), r = rng(41);
-  for (const t of wildTrees()) acacia(b, t, false);
+  for (const t of wildTrees()) timber(b, t, false);
   for (const s of level.structures) structure(b, s, r);
   landmarks(b, level);
   return b.build();

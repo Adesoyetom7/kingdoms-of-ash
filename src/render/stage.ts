@@ -26,7 +26,8 @@ import { ArrowView, PickupView } from './effects/arrows';
 import { ARSENAL } from '../config/arsenal';
 import { AssetField } from './world/assets';
 import { createGround, groundMix, createSky, createWater, skyEnvironment, SUN } from './world/backdrop';
-import { createBanners, createCanopies, createGrass } from './world/foliage';
+import { createBanners, createGrass } from './world/foliage';
+import { createLeaves } from './world/trees';
 import { createVista } from './world/vista';
 import { Ways } from './world/ways';
 import { QUALITY, type Quality } from '../config/quality';
@@ -47,7 +48,7 @@ export class Stage {
   private glinted = new WeakSet<object>();
   private sun = new DirectionalLight(A.sunColor, A.sunIntensity); private fill = new DirectionalLight(A.cameraFill, A.cameraFillIntensity);
   private lamps: PointLight[] = []; private flameList: Flame[] = []; private flames!: ReturnType<typeof createFlames>;
-  private sky = createSky(); private vista = createVista(); private grass!: ReturnType<typeof createGrass>; private water = createWater();
+  private sky = createSky(); private vista = createVista(); private grass!: ReturnType<typeof createGrass>; private leaves!: ReturnType<typeof createLeaves>; private water = createWater();
   private ash = createAshfall(1100); private ways!: Ways; private statics: Mesh[] = []; private gate!: Mesh; private assets!: AssetField; private gateY = 0; private shrineFlame = -1;
   private wind = new Vector3(); private t = 0; private smokeT = 0;
 
@@ -94,7 +95,7 @@ export class Stage {
         this.flameList.push({ x: sh.x, y: (sh.y ?? terrainHeight(sh.x, sh.z)) + 1.52, z: sh.z - 1.7, size: 0.4 });
         this.flames = createFlames(this.flameList); root.add(this.flames.mesh);
         for (let i = 0; i < 4; i++) { const p = new PointLight(A.fire.color, 0, A.fire.reach, 1.6); this.lamps.push(p); root.add(p); }
-        this.grass = createGrass(1, L); root.add(this.grass.group, createCanopies(L), createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, ...this.flares.meshes); this.pickups.sync(this.sim);
+        this.grass = createGrass(1, L); root.add(this.grass.group, (this.leaves = createLeaves(L)).group, createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, ...this.flares.meshes); this.pickups.sync(this.sim);
       }],
       ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), ...(['soldier', 'brute', 'general'] as const).filter((k) => !foeModel(k))] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
     ];
@@ -255,7 +256,7 @@ export class Stage {
 
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.gate.position.y = this.gateY - sim.progress.gate * sim.level.gate.height * 1.02 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);
-    this.ways.update(sim, t, gameDt); for (const m of this.statics) { const q = m.geometry.boundingSphere!; m.visible = Math.hypot(q.center.x - cam.position.x, q.center.z - cam.position.z) - q.radius < 170; } this.sky.update(t); this.vista.update(t, cam.position.z); this.grass.update(t, cam.position.z); this.assets.update(cam, dt); this.water.update(t); this.flames.update(t);
+    this.ways.update(sim, t, gameDt); for (const m of this.statics) { const q = m.geometry.boundingSphere!; m.visible = Math.hypot(q.center.x - cam.position.x, q.center.z - cam.position.z) - q.radius < 170; } this.sky.update(t); this.vista.update(t, cam.position.z); this.leaves.update(t); this.grass.update(t, cam.position.z); this.assets.update(cam, dt); this.water.update(t); this.flames.update(t);
     this.ash.update(t, px); const slow = gameDt * sim.clock.world; this.particles.update(slow, px); this.flares.update(gameDt, cam);
   }
 }

@@ -53,7 +53,7 @@ export function levelColliders(level: LevelDef): ColliderDef[] {
       case 'pillar': cyl(s.x, s.z, s.r * 1.15, s.broken ? s.h * 0.45 : s.h); break;
       case 'stele': box(s.x, terrainHeight(s.x, s.z) + s.h / 2, s.z, 1.0, s.h, 0.5, s.yaw); break;
       case 'rubble': cyl(s.x, s.z, s.r * 0.62, s.r * 0.7); break;
-      case 'tree': cyl(s.x, s.z, s.r * 0.95, s.h * 0.5); break;
+      case 'tree': cyl(s.x, s.z, s.r * (s.form === 'baobab' ? 1.4 : 0.74), s.h * 0.5); break;
       case 'cart': box(s.x, terrainHeight(s.x, s.z) + 0.6, s.z, 1.5, 1.3, 2.5, s.yaw); break;
       case 'ashfolk': cyl(s.x, s.z, 0.32, 1.2); break;
       case 'brazier': cyl(s.x, s.z, 0.42, 1.2); break;

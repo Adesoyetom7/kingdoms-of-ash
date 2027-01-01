@@ -18,7 +18,7 @@ export const ROAD: Act = {
     { kind: 'fire', x: 1.6, z: -211.6, size: 0.8 }, { kind: 'tent', x: 6.6, z: -213.6, yaw: -1.2, s: 1 }, { kind: 'pots', x: 4.2, z: -209.8, n: 4 }, { kind: 'palisade', x: -3, z: -207.4, yaw: -0.15, len: 5, h: 1.5 }, { kind: 'spears', x: -1.8, z: -213, n: 5 },
     // The alcove where the last guard keeps to himself, before one of the old kings.
     { kind: 'curve', x: -12.6, z: -223, r: 5.4, a: 2.9, b: 6.1, h: 3.6, thick: 1.1, ruin: 0.25 }, statue(-15.6, -224.4, 1.35, 1.25), fire(-13.6, -227), fallen(-10.4, -228.4, 0.7, 1),
-    { kind: 'tree', x: -16.6, z: -206.6, h: 9.5, r: 1 }, { kind: 'tree', x: -15.2, z: -174.6, h: 8.5, r: 0.85 }, { kind: 'corruption', x: 10.6, z: -221.6, r: 1.9 }, debris(6, -225.4, 1.5), wall(-5.8, -217.6, 0.3, 0.8, { ...half, sunk: 0.3 }),
+    { kind: 'tree', x: -16.8, z: -206.6, h: 11, r: 1.3, form: 'baobab' }, { kind: 'tree', x: -15.2, z: -174.6, h: 8.5, r: 0.85 }, { kind: 'corruption', x: 10.6, z: -221.6, r: 1.9 }, debris(6, -225.4, 1.5), wall(-5.8, -217.6, 0.3, 0.8, { ...half, sunk: 0.3 }),
     // The War Gate.
     gate(0, -237.6, 1.45), wall(-11.4, -236.6, 0.2, 1.5, turned), wall(11.4, -236.8, -0.2, 1.5, halfTurned), pillar(9.7, -237.5, 1.15), { kind: 'earthTower', x: -17.4, z: -235.6, yaw: 0.2, w: 4.6, h: 12, ruin: 0.1 }, fire(-4.4, -232.6, 1.05), fire(4.4, -232.6, 1.05), { kind: 'spears', x: 6.4, z: -230.6, n: 6 },
   ],

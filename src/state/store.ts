@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Arm } from '../config/arsenal';
 import type { EnemyKind } from '../config/enemies';
 import { QUALITY, type Quality } from '../config/quality';
 import type { Drill } from '../sim/training';
@@ -16,6 +17,7 @@ export interface UiState {
   place: { title: string; subtitle: string } | null;
   hint: { title: string; body: string } | null;
   lore: { title: string; body: string[] } | null;
+  weapon: Arm; owned: string; arrows: number; stance: '' | 'low' | 'hidden'; fighting: boolean;
   boss: { name: string; hp: number; posture: number; phase: number; phases: number } | null;
   nameCard: { name: string; line: string } | null;
   letterbox: boolean; toast: string | null; hurt: number; fps: number; showFps: boolean;
@@ -25,7 +27,7 @@ export interface UiState {
   drills: { kind: EnemyKind; count: number; drill: Drill; endless: boolean; tireless: boolean; weakened: boolean; speed: number };
 }
 export const useUi = create<UiState>(() => ({
-  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, hurt: 0, fps: 0, showFps: false, quality: 'high', shake: 1, volume: 0.8, opening: -1,
+  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: 'high', shake: 1, volume: 0.8, opening: -1,
   training: false, bench: false, debug: false, lines: false, drills: { kind: 'soldier', count: 1, drill: 'still', endless: true, tireless: false, weakened: false, speed: 1 },
 }));
 const cur = () => useUi.getState();

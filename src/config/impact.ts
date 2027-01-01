@@ -23,6 +23,13 @@ export const IMPACT = {
   heavy:        { shake: 0.42, push: 0.1, zoom: 1.6, sparks: 30, speed: 10, dust: 12, debris: 8, flare: 0.55, flash: 0.32, rattle: 0.07, jolt: 1.15 },
   answer:       { shake: 0.5, push: 0.12, zoom: 2.6, sparks: 44, speed: 12, dust: 14, debris: 8, flare: 0.7, flash: 0.42, rattle: 0.08, jolt: 1.3 },
   judgment:     { shake: 0.75, push: 0.16, zoom: 3.4, sparks: 70, speed: 14, dust: 22, debris: 26, flare: 0.9, flash: 0.55, rattle: 0.1, jolt: 1.6 },
+  /** A fist or a foot: no steel, so no sparks. Weight, dust and a shudder instead. */
+  fist:         { shake: 0.13, push: 0.03, dust: 9, flash: 0.08, rattle: 0.035, jolt: 0.75 },
+  fistHard:     { shake: 0.34, push: 0.09, zoom: 1.4, dust: 18, debris: 3, flash: 0.14, rattle: 0.07, jolt: 1.25 },
+  arrow:        { shake: 0.06, sparks: 5, speed: 5, dust: 7, flash: 0.1, rattle: 0.025, jolt: 0.8 },
+  arrowHead:    { shake: 0.14, zoom: 1.2, sparks: 12, speed: 7, dust: 10, flash: 0.2, rattle: 0.05, jolt: 1.2 },
+  /** Taken from behind: close, quick and quiet. */
+  takedown:     { shake: 0.24, push: 0.05, zoom: 2.2, dust: 10, flash: 0.1, jolt: 0.9 },
   hurt:         { shake: 0.42, push: 0.1, sparks: 8, speed: 5, dust: 6, flash: 0.26, rattle: 0.035, jolt: 0.7 },
   hurtHeavy:    { shake: 0.8, push: 0.16, zoom: -2, sparks: 14, speed: 7, dust: 12, debris: 10, flash: 0.5, rattle: 0.07, jolt: 1.1 },
   block:        { shake: 0.28, push: 0.05, sparks: 18, speed: 7, flare: 0.6, jolt: 0.5 },
@@ -41,7 +48,7 @@ export type ImpactId = keyof typeof IMPACT;
 const ANSWERS = ['riposte', 'counter'];
 /** Which entry an ordinary hit belongs to. */
 export const hitImpact = (e: Extract<SimEvent, { type: 'hit' }>, onPlayer: boolean): ImpactId =>
-  onPlayer ? (e.heavy ? 'hurtHeavy' : 'hurt') : e.attack === 'judgment' ? 'judgment' : ANSWERS.includes(e.attack) ? 'answer' : e.heavy ? 'heavy' : 'light';
+  onPlayer ? (e.heavy ? 'hurtHeavy' : 'hurt') : e.attack === 'arrow' ? (e.heavy ? 'arrowHead' : 'arrow') : /^(punch|kick)/.test(e.attack) ? (e.heavy ? 'fistHard' : 'fist') : e.attack === 'judgment' ? 'judgment' : ANSWERS.includes(e.attack) ? 'answer' : e.heavy ? 'heavy' : 'light';
 
 /** What the player notices while a perfect dodge bends time, beyond the enemies slowing. */
 export const BEND_LOOK = {

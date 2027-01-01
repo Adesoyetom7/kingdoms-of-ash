@@ -84,6 +84,7 @@ export class Simulation {
     return { x, y: y + 0.03, z };
   }
 
+  groundY(x: number, z: number) { return terrainHeight(x, z); }
   /** Adding an ally later (Amara) means calling this with faction 'ally' and giving it its own update. */
   addActor(o: Pick<Actor, 'faction' | 'kind' | 'name' | 'pos' | 'yaw' | 'radius' | 'height' | 'maxHp' | 'maxPosture' | 'id'> & Partial<Actor>): Actor {
     const a: Actor = {

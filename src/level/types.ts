@@ -53,6 +53,8 @@ export interface Interactable {
   x: number; z: number; radius: number;
   prompt: string;
   loreId?: string;
+  /** Height, when it does not lie on the ground, and which way it lies. */
+  y?: number; yaw?: number;
   /** What a pickup or the altar puts in his hands. */
   gives?: Arm;
   /** A spawn whose body this lies beside. It cannot be taken while that one stands. */

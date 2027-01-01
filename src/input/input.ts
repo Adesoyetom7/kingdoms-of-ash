@@ -1,4 +1,4 @@
-import { CAMERA } from '../config/tuning';
+import { AIM_VIEW, CAMERA } from '../config/tuning';
 import { emptyInput, type ActionName, type InputFrame } from '../sim/types';
 
 const KEYS: Record<string, ActionName> = { KeyR: 'heavy', Space: 'dodge', KeyQ: 'lock', Tab: 'lock', KeyE: 'interact', KeyF: 'heal', KeyJ: 'light', KeyK: 'heavy', KeyL: 'block', KeyV: 'jump', KeyG: 'ability', KeyC: 'crouch', Digit1: 'arm1', Digit2: 'arm2', Digit3: 'arm3', Digit4: 'arm4' };
@@ -16,6 +16,8 @@ export class Input {
   free = false;
   /** True while a hard lock is held: only then does a flick of the mouse ask for the next foe. Otherwise looking is just looking. */
   locked = false;
+  /** While the bow is drawn the view turns more slowly, for a steady hand. */
+  aiming = false;
   /** Seconds since the player last turned the view. Camera help waits for this. */
   idle = 9;
   private held = new Set<string>();
@@ -66,6 +68,7 @@ export class Input {
   release() { this.lockedOnce = false; this.held.clear(); this.pressed = {}; if (document.pointerLockElement) document.exitPointerLock(); }
 
   look(dx: number, dy: number) {
+    if (this.aiming) { dx *= AIM_VIEW.sensitivity; dy *= AIM_VIEW.sensitivity; }
     dx = Math.max(-0.35, Math.min(0.35, dx)); dy = Math.max(-0.35, Math.min(0.35, dy));
     this.yaw -= dx; this.pitch = Math.max(CAMERA.minPitch, Math.min(CAMERA.maxPitch, this.pitch + dy));
     if (Math.abs(dx) + Math.abs(dy) > 0.0015) this.idle = 0;

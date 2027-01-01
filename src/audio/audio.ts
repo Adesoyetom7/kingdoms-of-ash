@@ -77,6 +77,14 @@ export class GameAudio {
   shield() { this.play('shield', { vary: 0.08, wet: 0.2 }); }
   armour(power: 0 | 1 | 2) { this.play('armour', { vary: 0.1, gain: 0.8 + power * 0.3, wet: 0.12 }); }
   mail() { this.play('mail', { vary: 0.12, delay: Math.random() * 0.03, wet: 0 }); }
+  fist(hard: boolean, kick: boolean) { this.play(hard ? 'hitHeavy' : 'hitLight', { vary: 0.08, rate: kick ? 0.8 : 0.92, lowpass: 1800, wet: 0.08 }); }
+  loose() { this.play('swing', { rate: 1.4, gain: 1.2 }); }
+  drawBow() { this.play('dodge', { rate: 1.3, gain: 0.5 }); }
+  /** An arrow striking home, or striking stone. */
+  arrowIn(body: boolean) { this.play(body ? 'hitLight' : 'armour', { vary: 0.08, rate: 1.1 }); }
+  taken(great: boolean) { this.play('mail', { gain: great ? 2 : 1.4 }); }
+  cloth() { this.play('dodge', { gain: 0.5, rate: 0.8 }); }
+  takedown(blade: boolean) { this.play(blade ? 'hitHeavy' : 'hitLight', { lowpass: 2600, gain: 0.8 }); }
   fallen() { this.play('bodyfall', { vary: 0.08 }); }
   wonder() { this.play('wonder', { vary: 0.08 }); }
   /** The one sound a player must always know. Its pitch hardly moves. */

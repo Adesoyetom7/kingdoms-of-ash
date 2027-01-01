@@ -171,6 +171,11 @@ export const TIME = {
   bend: { world: 0.2, time: 1.0, easeIn: 0.06, easeOut: 0.35, rest: 3.5 },
 } as const;
 
+/** Over the shoulder while a bow is drawn. */
+export const AIM_VIEW = { distance: 1.72, shoulder: 0.56, height: 1.58, fov: 43, sensitivity: 0.62, near: 1.1, far: 90 } as const;
+/** How far the camera comes down with him when he crouches. */
+export const LOW_VIEW = { drop: 0.42, distance: 2.75 } as const;
+
 export const CAMERA = {
   fov: 52,
   sprintFov: 56,

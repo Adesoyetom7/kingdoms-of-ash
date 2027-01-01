@@ -1,10 +1,28 @@
 import { type CSSProperties, type ReactNode } from 'react';
+import { ARMS, ARSENAL, type Arm } from '../config/arsenal';
 import { PLAYER } from '../config/tuning';
 import { useUi } from '../state/store';
 
 const v = (n: number) => ({ '--v': Math.max(0, Math.min(1, n)) }) as CSSProperties;
 /** Turns "[E] Execute" style text into key caps. */
 export const Keys = ({ text }: { text: string }): ReactNode => text.split(/(\[[^\]]+\])/).map((p, i) => (p.startsWith('[') ? <kbd key={i}>{p.slice(1, -1)}</kbd> : p));
+
+/** Plain silhouettes, drawn to sit quietly in the corner. */
+const ICON: Record<Arm, string> = {
+  fists: 'M7 10V7.5a1.5 1.5 0 0 1 3 0V6.2a1.5 1.5 0 0 1 3 0v.6a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0V14c0 4-2.6 6-6 6-4 0-5.4-1.8-6.4-4.4L5.2 12A1.5 1.5 0 0 1 7.6 10.400Z',
+  bow: 'M7 2.500C14.500 5 17.500 8.400 17.500 12S14.500 19 7 21.500M7 2.500V21.500M2.500 12H21M18.600 9.800 21.300 12 18.600 14.200',
+  ashboundBlade: 'M20.500 3.500 10 14M20.500 3.500 18.300 9 11.700 15.600 8.400 12.300 15 5.700ZM7 11l6 6M9.500 14.500 4 20',
+  oathkeeper: 'M21 3 9.400 12.200 11.800 14.600ZM21 3C19 9 16 13.200 11.800 14.600M7.200 10.800C8 13.600 10.400 16 13.200 16.800M9.800 14.200 4.600 19.400M3.400 18.200 5.800 20.600',
+};
+function Arms() {
+  const weapon = useUi((s) => s.weapon), owned = useUi((s) => s.owned).split(',') as Arm[], arrows = useUi((s) => s.arrows), stance = useUi((s) => s.stance);
+  return (
+    <section className="arms" aria-label="Weapons">
+      <p key={weapon}>{stance && <em>{stance === 'hidden' ? 'Hidden' : 'Low'}</em>}{ARSENAL[weapon].name}{weapon === 'bow' && <b className={arrows ? '' : 'none'}>{arrows}</b>}</p>
+      {owned.length > 1 && <ul>{ARMS.map((a, i) => owned.includes(a) && <li key={a} className={a === weapon ? 'on' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[a]} /></svg><small>{i + 1}</small></li>)}</ul>}
+    </section>
+  );
+}
 
 export function Hud() {
   const s = useUi();
@@ -20,6 +38,7 @@ export function Hud() {
         <div className={`gauge st ${s.exhausted ? 'spent' : ''}`} style={v(s.stamina)} role="meter" aria-label="Stamina" aria-valuenow={Math.round(s.stamina * 100)}><b /></div>
         <div className="gourds" aria-label={`${s.heals} draughts left`}>{Array.from({ length: PLAYER.heal.charges }, (_, i) => <span key={i} className={i < s.heals ? 'full' : ''} />)}<kbd>F</kbd></div>
       </section>
+      {!quiet && <Arms />}
       <p className={`objective ${quiet ? 'off' : ''}`} key={s.objective}>{s.objective}</p>
       {s.boss && !s.letterbox && s.screen === 'playing' && (
         <section className="boss" aria-label={s.boss.name}>

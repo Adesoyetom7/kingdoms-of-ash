@@ -19,7 +19,8 @@ import { WEAPONS, type SocketSpec } from './config/weapons';
 import { HeroView } from './render/character/native/HeroView';
 import { hitImpact } from './config/impact';
 import { alive } from './sim/combat';
-import { engaged } from './sim/enemy';
+import { engaged, inCover } from './sim/enemy';
+import { ARMS, ARSENAL } from './config/arsenal';
 import { dist2D } from './sim/math';
 import { aimTarget, lockTarget } from './sim/targeting';
 import { Simulation } from './sim/simulation';
@@ -43,6 +44,7 @@ export class Game {
   private timers: { t: number; f: () => void }[] = [];
   private bars: HTMLDivElement[] = []; private dot: HTMLDivElement | null = null;
   private slowT = 0; private advised = false; private fpsT = 0; private fpsN = 0; private openT = 0; private ready = false; private wantRespawn = false;
+  private onFoe = false; private hurtFrom: { x: number; z: number } | null = null; private hurtT = 0; private marks!: { reticle: HTMLDivElement; hurt: HTMLDivElement; eyes: HTMLDivElement[] };
   private hintsSeen = new Set<string>();
 
   async load(scene: Scene, gl: WebGLRenderer, cam: PerspectiveCamera) {
@@ -88,7 +90,7 @@ export class Game {
     if (this.training) { if (trial) this.trial(); return; } this.audio.start(); this.audio.setVolume(ui().volume); this.audio.ui();
     const sim = await Simulation.create(trainingLevel(FALLEN_HOMELAND), 7); this.story = this.sim; this.storyObjective = ui().objective; this.quiet();
     this.sim = sim; this.training = new Training(sim); this.stage.show(sim); this.applyDrills();
-    setUi({ screen: 'playing', training: true, opening: -1, objective: '', debug: true, bench: false }); this.take();
+    setUi({ screen: 'playing', training: true, opening: -1, objective: '', debug: false, bench: false }); this.take();
     if (!trial) setUi({ hint: HINTS.training }); this.after(12, () => { if (ui().hint === HINTS.training) setUi({ hint: null }); }); if (trial) this.trial();
   }
   leaveTraining() {
@@ -157,6 +159,7 @@ export class Game {
 
     const slow = (sim.hero.state.name === 'dead' ? 0.6 : 1) * (this.training ? s.drills.speed : 1);
     const input = this.input.read(dt); let alpha = 1;
+    if (sim.player.weapon === 'bow') { const r = rig.aimPoint(sim); input.aim = r.at; this.onFoe = r.foe; }
     if (this.bot) { let left = Math.min(dt, 0.083); while (left > 0) { alpha = sim.advance(1 / 60, this.bot.next()); left -= 1 / 60; } if (!lockTarget(sim)) this.input.yaw += Math.atan2(Math.sin(sim.hero.yaw - this.input.yaw), Math.cos(sim.hero.yaw - this.input.yaw)) * Math.min(1, dt * 2); }
     else alpha = sim.advance(dt * slow, input);
     for (const e of sim.drain()) { this.onEvent(e); stage.onEvent(e); }
@@ -186,29 +189,47 @@ export class Game {
     const cur = ui();
     const prompt = pr ? (cur.prompt?.text === pr.text && cur.prompt.blocked === !!pr.blocked ? cur.prompt : { text: pr.text, blocked: !!pr.blocked }) : null;
     setUi({
-      hp: h.hp / h.maxHp, stamina: p.stamina / PLAYER.maxStamina, heals: p.heals, focus: p.focus > 0, exhausted: p.exhausted, prompt, letterbox: !!sim.cutscene || h.state.name === 'execute', hurt: Math.max(0, cur.hurt - dt * 1.6),
+      hp: h.hp / h.maxHp, stamina: p.stamina / PLAYER.maxStamina, heals: p.heals, focus: p.focus > 0, exhausted: p.exhausted, prompt, weapon: p.weapon, owned: ARMS.filter((x) => p.owned.has(x)).join(), arrows: p.arrows, stance: p.crouching ? (inCover(sim) ? 'hidden' : 'low') : '', fighting: sim.inCombat, letterbox: !!sim.cutscene || h.state.name === 'execute', hurt: Math.max(0, cur.hurt - dt * 1.6),
       boss: boss && !sim.cutscene ? { name: boss.name, hp: boss.hp / boss.maxHp, posture: boss.posture / boss.maxPosture, phase: boss.brain!.phase, phases: boss.brain!.def.phases!.length } : null,
     });
     this.audio.setIntensity(sim.inCombat && h.state.name !== 'dead' ? (boss ? 1 : 0.7) : 0, !!boss);
-    this.markers(cam);
+    this.markers(cam, dt);
   }
 
   /** Floating enemy bars and the lock-on mark are moved directly; React never sees them. */
-  private markers(cam: PerspectiveCamera) {
+  private markers(cam: PerspectiveCamera, dt: number) {
     const o = this.overlay; if (!o) return;
     if (!this.dot) {
       this.dot = document.createElement('div'); this.dot.className = 'lock'; o.append(this.dot);
       for (let i = 0; i < 6; i++) { const b = document.createElement('div'); b.className = 'bar'; b.innerHTML = '<i></i><u></u>'; o.append(b); this.bars.push(b); }
+      const el = (c: string, html = '') => { const d = document.createElement('div'); d.className = c; d.innerHTML = html; o.append(d); return d; };
+      this.marks = { reticle: el('reticle', '<i></i><i></i><i></i><b></b>'), hurt: el('hurtdir'), eyes: Array.from({ length: 5 }, () => el('eye', '<svg viewBox="-12 -8 24 16"><path class="o" d="M-10 0Q0-9 10 0Q0 9-10 0Z"/><path class="f" pathLength="1" d="M-10 0Q0-9 10 0Q0 9-10 0Z"/><circle r="2.6"/></svg>')) };
     }
     const w = o.clientWidth, h = o.clientHeight, { sim } = this;
     const place = (el: HTMLElement, x: number, y: number, z: number) => { v.set(x, y, z).project(cam); if (v.z > 1) return false; el.style.transform = `translate(${((v.x * 0.5 + 0.5) * w).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * h).toFixed(1)}px)`; return true; };
     const hard = lockTarget(sim), t = sim.cutscene ? null : aimTarget(sim); this.dot.classList.toggle('soft', !hard);
     this.dot.style.opacity = t && sim.hero.state.name !== 'execute' && place(this.dot, t.pos.x, t.pos.y + t.height * 0.62, t.pos.z) ? '1' : '0';
+    this.sight(cam, w, h, dt);
     const foes = sim.actors.filter((a) => a.brain && !a.brain.def.phases && alive(a) && engaged(a) && dist2D(a.pos, sim.hero.pos) < 18).slice(0, 6) as Actor[];
     this.bars.forEach((b, i) => {
       const e = foes[i]; if (!e || sim.cutscene || !place(b, e.pos.x, e.pos.y + e.height + 0.32, e.pos.z)) { b.style.opacity = '0'; return; }
       b.style.opacity = e.state.name === 'executed' ? '0' : '1'; b.classList.toggle('broken', e.state.name === 'broken');
       (b.children[0] as HTMLElement).style.setProperty('--v', String(Math.max(0, e.hp / e.maxHp))); (b.children[1] as HTMLElement).style.setProperty('--v', String(e.posture / e.maxPosture));
+    });
+  }
+
+  /** The reticle, where the last blow came from, and who is starting to notice. */
+  private sight(cam: PerspectiveCamera, w: number, h: number, dt: number) {
+    const { sim } = this, { reticle, hurt, eyes } = this.marks, s = sim.hero.state, on = s.name === 'aim' && !sim.cutscene;
+    reticle.style.opacity = on ? '1' : '0'; if (on) { const c = s.fired ? 0 : s.charge ?? 0; reticle.style.setProperty('--gap', `${(20 - 14 * c).toFixed(1)}px`); reticle.classList.toggle('full', c >= 1); reticle.classList.toggle('foe', this.onFoe); }
+    this.hurtT = Math.max(0, this.hurtT - dt); hurt.style.opacity = String(Math.min(1, this.hurtT * 1.6)); const way = (x: number, z: number) => { const a = Math.atan2(x - sim.hero.pos.x, z - sim.hero.pos.z) - this.input.yaw; return Math.atan2(Math.sin(a), Math.cos(a)); };
+    if (this.hurtT > 0 && this.hurtFrom) hurt.style.transform = `translate(${w / 2}px,${h / 2}px) rotate(${(-way(this.hurtFrom.x, this.hurtFrom.z)).toFixed(3)}rad)`;
+    const wary = sim.cutscene ? [] : sim.actors.filter((a) => a.brain && alive(a) && !engaged(a) && a.brain.awareness > 0.04 && dist2D(a.pos, sim.hero.pos) < 26).sort((a, b) => b.brain!.awareness - a.brain!.awareness);
+    eyes.forEach((el, i) => {
+      const e = wary[i]; if (!e) { el.style.opacity = '0'; return; } const b = e.brain!; v.set(e.pos.x, e.pos.y + e.height + 0.3, e.pos.z).project(cam); let x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+      // Out of the picture, it waits on a ring around the middle, on the side he is on.
+      if (v.z > 1 || x < 40 || x > w - 40 || y < 40 || y > h - 40) { const k = way(e.pos.x, e.pos.z), r = Math.min(w, h) * 0.36; x = w / 2 - Math.sin(k) * r; y = h / 2 - Math.cos(k) * r; }
+      el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; el.style.opacity = '1'; el.style.setProperty('--v', String(Math.min(1, b.awareness))); el.classList.toggle('sure', b.mode === 'alerted'); el.classList.toggle('wary', b.mode === 'suspicious');
     });
   }
 
@@ -232,7 +253,7 @@ export class Game {
       case 'swing': this.hear(at(e.actor), e.actor === me, () => audio.swing(e.heavy, e.actor === me)); break;
       case 'hit': {
         const id = hitImpact(e, e.target === me); rig.impact(id, e.dirX, e.dirZ, K);
-        if (e.target === me) { this.hear(at(e.attacker), true, () => audio.hurt()); setUi({ hurt: 1 }); } else this.hear(e.at, true, () => { const p = id === 'light' ? 0 : id === 'heavy' ? 1 : 2; audio.hit(p); const foe = sim.actor(e.target); if (foe?.kind === 'soldier') audio.armour(p); if (foe?.state.name === 'hit' && p) audio.stagger(); });
+        if (e.target === me) { this.hear(at(e.attacker), true, () => audio.hurt()); setUi({ hurt: 1 }); this.hurtFrom = { ...at(e.attacker) }; this.hurtT = 1; } else this.hear(e.at, true, () => { const soft = id === 'fist' || id === 'fistHard', shot = id === 'arrow' || id === 'arrowHead', p = id === 'light' || id === 'fist' || id === 'arrow' ? 0 : id === 'heavy' || soft || shot ? 1 : 2; if (soft) audio.fist(p > 0, e.attack.startsWith('kick')); else if (shot) audio.arrowIn(true); else audio.hit(p); const foe = sim.actor(e.target); if (foe?.kind === 'soldier') audio.armour(p); if (foe?.state.name === 'hit' && p) audio.stagger(); });
         break;
       }
       case 'blocked': this.hear(at(e.attacker), true, () => (e.shield ? audio.shield() : audio.block())); { const f = at(e.attacker), h = at(e.target), n = dist2D(f, h) || 1; rig.impact(e.shield ? 'shield' : 'block', (h.x - f.x) / n, (h.z - f.z) / n, K); } break;
@@ -245,6 +266,10 @@ export class Game {
       case 'ability': if (e.phase !== 'end') audio.awaken(e.phase === 'peak'); if (e.phase === 'peak') rig.impact('execute', 0, 0, K * 0.7); break;
       case 'shock': this.hear(e.at, true, () => audio.shock()); rig.impact('shock', 0, 0, K / (1 + dist2D(e.at, sim.hero.pos) * 0.06)); break;
       case 'executeImpact': audio.execute(e.final); rig.impact(e.final ? 'finalBlow' : 'execute', 0, 0, K); break;
+      case 'loose': audio.loose(); break; case 'draw': audio.drawBow(); break; case 'dry': this.toast('No arrows left'); audio.ui(); break;
+      case 'arrowStuck': this.hear(e.at, true, () => audio.arrowIn(false)); break; case 'arrowTaken': audio.taken(false); break;
+      case 'crouch': audio.cloth(); break; case 'takedown': audio.cloth(); break; case 'takedownImpact': audio.takedown(e.blade); rig.impact('takedown', 0, 0, K); break;
+      case 'armed': audio.taken(true); if (!this.training) this.toast(ARSENAL[e.arm].name); break;
       case 'death': this.hear(e.at, false, () => audio.death()); break;
       case 'alerted': audio.growl(sim.actor(e.actor)?.kind === 'guardian'); break;
       case 'suspicious': this.hear(at(e.actor), false, () => audio.wonder()); break;

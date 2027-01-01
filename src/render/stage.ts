@@ -18,6 +18,8 @@ import type { ActorView } from './character/view';
 import { CONTACT, ContactShadows } from './effects/contact';
 import { createAshfall, createFlames, createSeal, Particles, type Flame } from './effects/particles';
 import { Flares, SlashTrail } from './effects/slash';
+import { ArrowView, PickupView } from './effects/arrows';
+import { ARSENAL } from '../config/arsenal';
 import { AssetField } from './world/assets';
 import { createGround, groundMix, createSky, createVista, createWater, skyEnvironment, SUN } from './world/backdrop';
 import { createBanners, createCanopies, createGrass } from './world/foliage';
@@ -43,12 +45,12 @@ export class Stage {
   private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private assets!: AssetField; private gateY = 0; private shrineFlame = -1;
   private wind = new Vector3(); private t = 0; private smokeT = 0;
 
-  private contact = new ContactShadows();
+  private contact = new ContactShadows(); private arrows = new ArrowView(); private pickups = new PickupView();
 
   constructor(private sim: Simulation) {}
 
   /** Shows another run of the game in the same place: the training ground, or the story again. */
-  show(sim: Simulation) { this.sim = sim; this.sync(); for (const v of this.views.values()) v.resetCloth(); }
+  show(sim: Simulation) { this.sim = sim; this.arrows.clear(); this.pickups.group.visible = !sim.level.loadout; this.sync(); for (const v of this.views.values()) v.resetCloth(); }
   hero() { return this.views.get(this.sim.hero.id); }
   setQuality(q: Quality) { this.assets?.setDetail(QUALITY[q].detail); const n = QUALITY[q].shadow, s = this.sun.shadow; if (s.mapSize.x === n) return; s.mapSize.setScalar(n); s.map?.dispose(); s.map = null as never; }
 
@@ -83,7 +85,7 @@ export class Stage {
         this.flameList.push({ x: sh.x, y: terrainHeight(sh.x, sh.z) + 1.2, z: sh.z, size: 0.4 });
         this.flames = createFlames(this.flameList); root.add(this.flames.mesh);
         for (let i = 0; i < 4; i++) { const p = new PointLight(0xff7a2c, 0, 13, 1.7); this.lamps.push(p); root.add(p); }
-        this.grass = createGrass(1, L); root.add(this.grass.group, createCanopies(L), createBanners(L), this.ash.points, this.particles.points, ...this.flares.meshes);
+        this.grass = createGrass(1, L); root.add(this.grass.group, createCanopies(L), createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, ...this.flares.meshes); this.pickups.sync(this.sim);
       }],
       ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), ...(ashboundModel() ? [] : ['soldier' as const]), 'brute', 'guardian'] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
     ];
@@ -111,6 +113,7 @@ export class Stage {
     if (s.name === 'knockdown' || s.name === 'dead') once(s.name === 'dead' ? CORRUPTION.death.down[s.variant ?? 0] : 0.55, () => { this.puff(a.pos, 18, 1.1); this.onFall?.(a); });
     if (s.name === 'broken') once(0.55, () => { this.puff(a.pos, 7, 0.7); });
   }
+  private glimmer = 0;
   private landed = new WeakSet<object>(); onFall?: (a: Actor) => void;
 
   /** Sparks, dust, stone chips and light for one contact. `along` is the way the steel or the blow was going. */
@@ -159,11 +162,14 @@ export class Stage {
       case 'ability': { const h = this.sim.hero.pos; if (e.phase === 'peak') { this.flares.spawn('ring', h, 9, 0.8, [2.4, 1.5, 0.5]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 130, color: 0xffc05a, intensity: 2.6, speed: [1, 7], size: [0.018, 0.045], life: [0.5, 1.6], glow: 1, gravity: -1.5, drag: 2.2, jitter: 0.6 }); } break; }
       case 'phase': P.burst({ at: { ...e.at, y: e.at.y + 1.2 }, n: 240, color: 0xff5a18, intensity: 3.2, speed: [3, 14], size: [0.03, 0.09], life: [0.5, 1.6], glow: 1, gravity: 2 }); this.flares.spawn('ring', e.at, 13, 0.8, RED); { const t = v(e.actor); if (t) { t.uniforms.uCrack.value = 1.5; t.uniforms.uFlash.value = 1.2; } } break;
       case 'perfectDodge': { const h = this.sim.hero.pos; this.flares.spawn('ring', h, e.slowed ? 4.2 : 2.6, 0.5, [0.75, 0.68, 0.56]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 26, color: 0xcfd8ff, intensity: 1.6, speed: [0.5, 3], size: [0.02, 0.05], life: [0.4, 1], glow: 1, gravity: -1, jitter: 0.9 }); break; }
+      case 'takedownImpact': this.impact('takedown', e.at, { x: 0, y: 0.3, z: 0 }, v(e.target)); break;
+      case 'arrowStuck': P.burst({ at: e.at, n: 9, color: 0x6b6058, speed: [0.4, 2], size: [0.05, 0.16], life: [0.3, 0.8], glow: 0, gravity: 1.5, drag: 3, grow: 1.2 }); break;
+      case 'armed': { for (const i of this.sim.level.interactables) if (i.from && i.gives === e.arm && !this.sim.progress.open(i)) { const a = this.sim.actors.find((x) => x.brain?.spawn.id === i.from), w = a && v(a.id); if (w instanceof AshboundView) w.weapon.show(false); } this.pickups.sync(this.sim); break; }
       case 'dodge': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.12, z: h.z }, n: 10, color: 0x5d5249, speed: [0.5, 1.8], size: [0.25, 0.5], life: [0.35, 0.8], glow: 0, gravity: -0.2, jitter: 0.5, grow: 1.5 }); break; }
       case 'heal': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.9, z: h.z }, n: 46, color: 0xffb257, intensity: 2, speed: [0.2, 1.1], size: [0.02, 0.05], life: [0.7, 1.6], glow: 1, gravity: -1.6, jitter: 1.1 }); break; }
       case 'checkpoint': if (e.rest) { const f = this.flameList[this.shrineFlame]; this.flames.setSize(this.shrineFlame, 1.0); f.size = 1.0; P.burst({ at: f, n: 110, color: 0xffa040, intensity: 2.6, speed: [0.5, 4], size: [0.02, 0.06], life: [0.8, 2.2], glow: 1, gravity: -1.2, dir: { x: 0, y: 0.8, z: 0 } }); } break;
       case 'gate': { const g = this.sim.level.gate; if (e.phase === 'start') for (let i = -2; i <= 2; i++) P.burst({ at: { x: g.x + i, y: this.gateY - g.height / 2 + 0.2, z: g.z + 0.9 }, n: 14, color: 0x6a594c, speed: [0.2, 1], size: [0.4, 0.9], life: [1.2, 2.8], glow: 0, gravity: 1.4, jitter: 0.6, grow: 1.2 }); break; }
-      case 'respawn': this.sync(); for (const c of this.views.values()) c.resetCloth(); break;
+      case 'respawn': this.sync(); this.pickups.sync(this.sim); for (const c of this.views.values()) c.resetCloth(); break;
     }
   }
 
@@ -187,12 +193,12 @@ export class Stage {
       if (v instanceof AshboundView) this.ashbound(a, v, own);
       const s = a.state, atk = s.name === 'attack' ? s.attack! : null;
       const on = atk ? s.t > atk.windup * 0.72 && s.t < atk.windup + atk.active + 0.05 : s.name === 'execute' && s.t > 0.72 && s.t < 0.95;
-      const tr = this.trails.get(a.id)!;
+      const tr = this.trails.get(a.id)!, steel = a !== h || ARSENAL[sim.player.weapon].blade;
       if (a === h) { const might = (atk && atk.reaction !== 'light') || s.name === 'execute' || sim.player.focus > 0; if (on) { tr.color.setRGB(...((sim.abilities.active('ancestralAwakening') ? TRAILS.awake : might ? TRAILS.gold : TRAILS.steel) as RGB)); tr.fade = might ? TRAILS.fade.gold : TRAILS.fade.steel; } }
       else tr.color.setRGB(...((atk && !atk.blockable ? TRAILS.perilous : TRAILS.enemy) as RGB));
-      if (a === h && on && atk && atk.reaction !== 'light' && !sim.frozen) this.particles.burst({ at: v.tip, n: 1, color: 0xffc05a, intensity: 2, speed: [0.1, 0.8], size: [0.012, 0.026], life: [0.3, 0.8], glow: 1, gravity: -0.4, jitter: 0.16 });
+      if (a === h && on && steel && atk && atk.reaction !== 'light' && !sim.frozen) this.particles.burst({ at: v.tip, n: 1, color: 0xffc05a, intensity: 2, speed: [0.1, 0.8], size: [0.012, 0.026], life: [0.3, 0.8], glow: 1, gravity: -0.4, jitter: 0.16 });
       if (a === h && sim.abilities.active('ancestralAwakening') && Math.random() < gameDt * 30) { const u = Math.random(); this.particles.burst({ at: { x: v.base.x + (v.tip.x - v.base.x) * u, y: v.base.y + (v.tip.y - v.base.y) * u, z: v.base.z + (v.tip.z - v.base.z) * u }, n: 1, color: 0xffb84a, intensity: 2.2, speed: [0.05, 0.4], size: [0.012, 0.028], life: [0.5, 1.2], glow: 1, gravity: -1, jitter: 0.05 }); }
-      tr.update(sim.frozen ? 0 : own, v.base, v.tip, on);
+      tr.update(sim.frozen ? 0 : own, v.base, v.tip, on && steel);
       if (a.brain && atk) {
         // Tells: perilous attacks burn red for the whole windup; the rest flash steel just before they land.
         const left = atk.windup - s.t, u = v.uniforms;
@@ -204,6 +210,8 @@ export class Stage {
     }
 
     this.contact.end();
+    this.arrows.update(sim, this.views, alpha, (at, dir) => { if (!sim.frozen) this.particles.burst({ at, n: 1, color: 0xb9b2a6, intensity: 0.7, speed: [0, 0.05], size: [0.012, 0.02], life: [0.08, 0.16], glow: 0.6, dir, streak: 0 }); });
+    if ((this.glimmer -= dt) < 0 && !sim.cutscene) { this.glimmer = 0.32; for (const p of this.pickups.waiting(sim)) if (dist2D(p, h.pos) < 22) this.particles.burst({ at: p, n: p.great ? 3 : 1, color: 0xffcf86, intensity: p.great ? 2 : 1.5, speed: [0.05, 0.3], size: [0.012, 0.026], life: [0.8, 1.7], glow: 1, gravity: -0.35, jitter: p.great ? 0.9 : 0.5 }); }
 
     // Shadows cover the ground around Ade, snapped to texels so edges do not crawl.
     const e = A.shadow.extent, texel = (e * 2) / A.shadow.size, f = this.sun.target.position, fx = cam.position.x * 0.35 + h.pos.x * 0.65, fz = cam.position.z * 0.35 + h.pos.z * 0.65;

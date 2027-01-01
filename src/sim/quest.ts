@@ -48,8 +48,10 @@ export class Quest {
     if ('shot' in c && c.shot.length > 1) return { n: c.shot.filter((t) => this.sim.progress.shot.has(t)).length, of: c.n ?? c.shot.length };
     return null;
   }
+  /** Out of arrows with something still to shoot: where more are to be had. */
+  get refill(): string | null { const r = this.current?.refill; return r && this.sim.player.owned.has('bow') && this.sim.player.arrows <= 0 && !this.sim.archery.arrows.some((a) => !a.stuck) ? r : null; }
   /** Where the objective is now, or null when there is nowhere in particular. */
-  mark(m: Mark | undefined = this.current?.at): { x: number; y: number; z: number } | null {
+  mark(m: Mark | undefined = this.refill ? { item: this.refill } : this.current?.at): { x: number; y: number; z: number } | null {
     const { sim } = this, h = sim.hero.pos; if (!m) return null;
     const nearest = <T extends { x: number; z: number }>(l: T[]) => l.sort((a, b) => dist2D(a, h) - dist2D(b, h))[0] ?? null;
     if ('who' in m) { const e = nearest(sim.actors.filter((a) => a.brain && alive(a) && m.who.includes(a.brain.spawn.id)).map((a) => ({ x: a.pos.x, y: a.pos.y + a.height + 0.5, z: a.pos.z }))); return e; }

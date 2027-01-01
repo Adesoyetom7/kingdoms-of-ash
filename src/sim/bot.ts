@@ -58,9 +58,9 @@ export class Bot {
     if (h.hp < h.maxHp * 0.5 && pc.heals > 0 && h.state.name === 'move') { i.pressed.heal = true; return i; }
     if (sim.takedownTarget()) { i.pressed.interact = true; return i; }
     const m = o.at, to = q.mark(); if (!to) return i;
-    if (m && 'targets' in m) return this.shoot(i, to);
+    if (m && 'targets' in m && !q.refill) return this.shoot(i, to);
     const spare = sim.level.interactables.find((s) => s.kind === 'supply' && !sim.progress.taken.has(s.id) && (this.skip.get(s.id) ?? 0) < 600 && (!s.when || q.holds(s.when)) && dist2D(s, h.pos) < 9 && s.y === undefined);
-    const item = spare ?? (m && 'item' in m ? sim.level.interactables.find((x) => x.id === m.item) : undefined);
+    const item = spare ?? (q.refill ? sim.level.interactables.find((x) => x.id === q.refill) : undefined) ?? (m && 'item' in m ? sim.level.interactables.find((x) => x.id === m.item) : undefined);
     if (item) {
       const at = sim.progress.placeOf(item); if (spare) this.skip.set(item.id, (this.skip.get(item.id) ?? 0) + 1); this.crouch(i, false);
       if (dist2D(at, h.pos) < item.radius * 0.85 && Math.abs((at.y ?? h.pos.y) - h.pos.y) < 1.6) { if (this.tick % 12 === 0) i.pressed.interact = true; return i; }

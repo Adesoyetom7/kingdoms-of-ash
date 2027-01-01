@@ -82,6 +82,8 @@ export interface Objective {
   id: string; text: string; done: Cond; at?: Mark;
   /** What happens as it begins and when it is done. */
   begin?: TriggerAction[]; then?: TriggerAction[];
+  /** Where more arrows are, when it takes arrows to do it. */
+  refill?: string;
 }
 
 /** A way that is shut until something is done. `look` decides what it is made of; `yaw` turns it. */
@@ -105,6 +107,8 @@ export interface Interactable {
   from?: string;
   /** Said and set when it is taken. */
   then?: TriggerAction[];
+  /** Its arrows never run out. For places where the way on needs a shot. */
+  restocks?: boolean;
   /** A cache: draughts and arrows. */
   heals?: number; arrows?: number;
   /** Cannot be used before this. */

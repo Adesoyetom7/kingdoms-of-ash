@@ -289,8 +289,10 @@ function updateBow(sim: Simulation, input: InputFrame, mag: number, dt: number) 
   locomote(sim, { ...input, sprint: false }, mag, null, dt);
   const ready = pc.nock <= 0 && pc.arrows > 0;
   if (ready) { if (!s.fired) s.charge = Math.min(1, s.charge! + dt / BOW.draw); else { s.fired = false; s.charge = 0; sim.emit({ type: 'draw', actor: p.id }); } } else if (s.fired) pc.nock = Math.max(0, pc.nock - dt);
-  const loose = s.variant ? s.charge! >= 1 : s.charge! >= BOW.least && pc.take('light');
-  if (loose && !s.fired) { sim.looseArrow(p, s.charge!); pc.arrows--; pc.nock = BOW.again; s.fired = true; s.charge = 0; s.held = s.t; if (s.variant) s.variant = 2; }
+  // A click before the string is far enough back is not lost: he shoots as soon as it is.
+  if (!s.variant && ready && !s.fired && pc.take('light')) s.wanted = true;
+  const loose = s.variant ? s.charge! >= 1 : s.charge! >= BOW.least && !!s.wanted;
+  if (loose && !s.fired) { sim.looseArrow(p, s.charge!); pc.arrows--; pc.nock = BOW.again; s.fired = true; s.wanted = false; s.charge = 0; s.held = s.t; if (pc.arrows === 0) sim.emit({ type: 'dry' }); if (s.variant) s.variant = 2; }
   if (pc.take('heavy')) return startAttack(sim, movesOf(pc).heavy, input, mag);
   const done = s.fired && s.t - (s.held ?? 0) > 0.3;
   if (input.blockHeld) { if (s.variant === 2) s.variant = 0; if (s.fired && pc.arrows <= 0 && done) setState(p, 'move'); return; }

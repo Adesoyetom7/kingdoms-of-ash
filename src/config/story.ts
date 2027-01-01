@@ -99,7 +99,7 @@ export const HINTS: Record<string, { title: string; body: string }> = {
   dodge: { title: 'Dodge', body: '[Space] with a direction. Go around a blow, then answer it\nA red glint cannot be blocked' },
   stealth: { title: 'Unseen', body: '[C] crouch. Walk softly, and keep to the thickets\nThe eye fills as a guard notices you\nFrom behind, [E] brings him down' },
   parry: { title: 'Parry', body: 'Tap [Right mouse] as a blow lands, then strike at once. Break a man\'s posture, then [E] to finish him' },
-  bow: { title: 'Hunter\'s Bow', body: '[2] takes the bow in hand\nHold [Right mouse] to aim. Hold [Left mouse] to draw, let go to loose\nStrike the three gourds' },
+  bow: { title: 'Hunter\'s Bow', body: '[2] takes the bow in hand\nHold [Right mouse] or [L] to aim, then click [Left mouse] to shoot\nRest the cross on a gourd until its centre turns red. The hunter\'s store has more arrows' },
   bowFight: { title: 'Choosing a weapon', body: '[1] hands, [2] bow, or roll the [Wheel]\nAn arrow to the head does the most. Most arrows can be picked up again' },
   shield: { title: 'Shield bearer', body: 'His shield stops arrows and light blows from the front\nA heavy kick [R] opens it. So does a shot while he swings' },
   rope: { title: 'The raised bridge', body: 'Aim the bow at the knot of rope above the far post' },

@@ -31,7 +31,7 @@ export const ARSENAL: Record<Arm, ArmDef> = {
 
 export const BOW = {
   /** Most arrows the quiver holds, how many come with it, and how many a place of rest makes it up to. */
-  most: 12, first: 8, rest: 8,
+  most: 20, first: 12, rest: 12,
   /** Seconds to reach the full draw, and seconds before the next arrow is on the string. */
   draw: 0.6, again: 0.62,
   /** An arrow let go before this share of the draw is not shot at all. Between it and a full draw, speed and damage rise together. */
@@ -39,6 +39,8 @@ export const BOW = {
   speed: 46, gravity: 6, life: 3,
   /** Where it strikes hardest, as a share of the target's height, and by how much. */
   head: 0.86, headDamage: 1.6,
+  /** How far beside a hanging mark the reticle may rest and still mean it, in metres, and how near the arrow itself must pass. */
+  markAim: 0.3, markHit: 0.12,
   /** Against someone who has not noticed him. */
   unaware: 2.8,
   /** How near Ade must pass to take a spent arrow back, and how far its strike on stone is heard. */

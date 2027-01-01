@@ -30,8 +30,8 @@ export const WOOD: Act = {
   cover: [{ x: -7.4, z: -82.6, r: 1.6 }, { x: -2.4, z: -140.4, r: 1.6 }, { x: 0.8, z: -146.6, r: 1.8 }, { x: 6.8, z: -145, r: 1.6 }, { x: 5.6, z: -153.4, r: 1.7 }],
   interactables: [
     { id: 'bow', kind: 'pickup', gives: 'bow', x: -6.9, z: -101.2, yaw: 0.6, radius: 2, prompt: 'Take the Hunter\'s Bow', then: [{ type: 'say', lines: 'bow' }] },
-    { id: 'arrows-camp', kind: 'supply', arrows: 8, heals: 1, x: 4.6, z: -100.6, radius: 2.2, prompt: 'Search the hunter\'s store', when: { taken: 'bow' } },
-    { id: 'arrows-gully', kind: 'supply', arrows: 6, x: 6.2, z: -120.6, radius: 2, prompt: 'Take the arrows from the cart', when: { taken: 'bow' } },
+    { id: 'arrows-camp', kind: 'supply', restocks: true, arrows: 12, heals: 1, x: -3.6, z: -101.6, radius: 2.2, prompt: 'Search the hunter\'s store', when: { taken: 'bow' } },
+    { id: 'arrows-gully', kind: 'supply', restocks: true, arrows: 12, x: 6.2, z: -120.6, radius: 2, prompt: 'Take the arrows from the cart', when: { taken: 'bow' } },
     { id: 'lore-hunter', kind: 'lore', x: -11, z: -96.4, radius: 1.8, prompt: 'Read the hunter\'s tally', loreId: 'hunter' },
     { id: 'gourd-2', kind: 'supply', heals: 1, arrows: 4, x: lookout.x + 1.4, z: lookout.z - 1.6, y: top, radius: 1.8, prompt: 'Take the lookout\'s supplies' },
   ],
@@ -63,9 +63,9 @@ export const WOOD: Act = {
   objectives: [
     { id: 'camp', text: 'Locate the hunting camp', at: { x: -5.4, z: -96 }, done: { any: [{ past: -94 }, { taken: 'bow' }] } },
     { id: 'bow', text: 'Acquire the Hunter\'s Bow', at: { item: 'bow' }, done: { taken: 'bow' } },
-    { id: 'gourds', text: 'Strike the hanging gourds', at: { targets: ['gourd-a', 'gourd-b', 'gourd-c'] }, done: { shot: ['gourd-a', 'gourd-b', 'gourd-c'] }, begin: [{ type: 'hint', text: 'bow' }] },
+    { id: 'gourds', text: 'Strike the hanging gourds', at: { targets: ['gourd-a', 'gourd-b', 'gourd-c'] }, done: { shot: ['gourd-a', 'gourd-b', 'gourd-c'] }, refill: 'arrows-camp', begin: [{ type: 'hint', text: 'bow' }] },
     { id: 'hold', text: 'Hold off the Ashbound in the wood', at: { who: ['wood-1', 'wood-2', 'wood-3'] }, done: { slain: ['wood-1', 'wood-2', 'wood-3'] }, begin: [{ type: 'say', lines: 'heard' }, { type: 'hint', text: 'bowFight' }] },
-    { id: 'rope', text: 'Shoot the rope to lower the bridge', at: { targets: ['rope'] }, done: { shot: ['rope'] } },
+    { id: 'rope', text: 'Shoot the rope to lower the bridge', at: { targets: ['rope'] }, refill: 'arrows-gully', done: { shot: ['rope'] } },
     { id: 'out', text: 'Cross, and find the king\'s road', at: { x: 1.2, z: -163.5 }, done: { past: -161 }, then: [{ type: 'text', id: 'silent' }] },
   ],
 };

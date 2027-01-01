@@ -22,6 +22,17 @@ export class Archery {
   arrows: Arrow[] = []; private next = 1;
   constructor(private sim: Simulation) {}
 
+  /** Marks that can be shot now. */
+  marks() { const { progress: p, level } = this.sim; return level.targets.filter((t) => !p.shot.has(t.id) && (!t.when || p.quest.holds(t.when))); }
+
+  /** What a line of sight rests on: the first wall, hanging mark or foe along it. The bow is beside the eye, so an arrow sent at the wall behind a mark would pass the mark by. */
+  sight(from: Vec3, f: Vec3, reach: number): { at: Vec3; on: boolean } {
+    const { sim } = this, wall = sim.physics.cast(from, f, reach) ?? reach; let far = wall, on = false, at: Vec3 | null = null; const end = { x: from.x + f.x * far, y: from.y + f.y * far, z: from.z + f.z * far };
+    for (const e of sim.actors) if (e.brain && alive(e) && segmentToCapsule(from, end, e).d < e.radius + 0.04) { const d = Math.max(0.3, (e.pos.x - from.x) * f.x + (e.pos.y + 1.1 - from.y) * f.y + (e.pos.z - from.z) * f.z); if (d < far) { far = d; on = true; } }
+    for (const t of this.marks()) { const d = (t.x - from.x) * f.x + (t.y - from.y) * f.y + (t.z - from.z) * f.z; if (d > 0.3 && d < far && near(from, end, t) < t.r + BOW.markAim) { far = d; on = true; at = { x: t.x, y: t.y, z: t.z }; } }
+    return { at: at ?? { x: from.x + f.x * far, y: from.y + f.y * far, z: from.z + f.z * far }, on };
+  }
+
   /** Where an arrow leaves the bow. */
   muzzle(p: Actor): Vec3 { const [l, u, f] = BOW.from, s = Math.sin(p.yaw), c = Math.cos(p.yaw), low = this.sim.player.crouching ? 0.4 : 0; return { x: p.pos.x + c * l + s * f, y: p.pos.y + u - low, z: p.pos.z - s * l + c * f }; }
 
@@ -47,7 +58,7 @@ export class Archery {
         if (e === h || !e.brain || !alive(e) || e.state.name === 'executed') continue;
         const c = segmentToCapsule(a.pos, end, e), far = dist2D(c.at, a.pos); if (c.d < e.radius + 0.04 && (!struck || far < struck.far)) struck = { e, at: c.at, far };
       }
-      const mark = sim.level.targets.find((t) => !sim.progress.shot.has(t.id) && (!t.when || sim.progress.quest.holds(t.when)) && near(a.pos, end, t) < t.r);
+      const mark = this.marks().find((t) => near(a.pos, end, t) < t.r + BOW.markHit);
       if (mark && !struck) { sim.progress.shot.add(mark.id); a.taken = mark.look === 'rope'; a.pos = a.prev = { x: mark.x, y: mark.y, z: mark.z }; a.vel.x *= 0.05; a.vel.z *= 0.05; a.vel.y = 0; const c = sim.progress.quest.count; sim.emit({ type: 'targetHit', id: mark.id, at: { ...a.pos }, n: c?.n ?? 1, of: c?.of ?? 1 }); hear(sim, mark, 4); continue; }
       if (struck) { this.hit(a, struck.e, struck.at); continue; }
       a.pos = end;

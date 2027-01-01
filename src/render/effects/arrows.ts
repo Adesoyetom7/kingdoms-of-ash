@@ -53,5 +53,5 @@ export class PickupView {
     o.traverse((n) => { if ((n as Mesh).isMesh) n.castShadow = true; }); return o;
   }
   /** Where to let a little light catch on what is still waiting to be taken. */
-  *waiting(sim: Simulation) { for (const i of sim.level.interactables) if ((i.kind === 'pickup' || i.kind === 'altar') && sim.progress.left(i)) { const at = sim.progress.placeOf(i); yield { x: at.x, y: (this.items.get(i.id)?.position.y ?? at.y ?? sim.groundY(at.x, at.z)) + 0.2, z: at.z, great: i.kind === 'altar' }; } }
+  *waiting(sim: Simulation) { for (const i of sim.level.interactables) if ((i.kind === 'pickup' || i.kind === 'altar' || i.kind === 'supply') && sim.progress.left(i) && (!i.when || sim.progress.quest.holds(i.when))) { const at = sim.progress.placeOf(i); yield { x: at.x, y: (this.items.get(i.id)?.position.y ?? at.y ?? sim.groundY(at.x, at.z)) + 0.2, z: at.z, great: i.kind === 'altar' }; } }
 }

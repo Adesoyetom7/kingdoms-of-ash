@@ -1,8 +1,6 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { BEND_LOOK, IMPACT, type Impact, type ImpactId } from '../config/impact';
 import { AIM, AIM_VIEW, CAMERA, LOW_VIEW } from '../config/tuning';
-import { segmentToCapsule } from '../sim/bladeSweep';
-import { alive } from '../sim/combat';
 import type { Input } from '../input/input';
 import { terrainHeight } from '../level/terrain';
 import { aimTarget, lockTarget } from '../sim/targeting';
@@ -28,9 +26,7 @@ export class CameraRig {
   /** What the middle of the picture rests on: the first wall or foe along the view, looking past Ade himself. */
   aimPoint(sim: Simulation) {
     const o = this.cam.position, f = this.cam.getWorldDirection(a), h = sim.hero.pos, skip = Math.max(0, (h.x - o.x) * f.x + (h.y + 1.4 - o.y) * f.y + (h.z - o.z) * f.z) + AIM_VIEW.near;
-    const from = { x: o.x + f.x * skip, y: o.y + f.y * skip, z: o.z + f.z * skip }; let far = sim.physics.cast(from, f, AIM_VIEW.far) ?? AIM_VIEW.far, foe = false; const end = { x: from.x + f.x * far, y: from.y + f.y * far, z: from.z + f.z * far };
-    for (const e of sim.actors) if (e.brain && alive(e) && segmentToCapsule(from, end, e).d < e.radius + 0.04) { const d = Math.max(0.3, (e.pos.x - from.x) * f.x + (e.pos.y + 1.1 - from.y) * f.y + (e.pos.z - from.z) * f.z); if (d < far) { far = d; foe = true; } }
-    return { at: { x: from.x + f.x * far, y: from.y + f.y * far, z: from.z + f.z * far }, foe };
+    const r = sim.archery.sight({ x: o.x + f.x * skip, y: o.y + f.y * skip, z: o.z + f.z * skip }, f, AIM_VIEW.far); return { at: r.at, foe: r.on };
   }
 
   title(dt: number) {

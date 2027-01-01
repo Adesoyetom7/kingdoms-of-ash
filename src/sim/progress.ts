@@ -103,10 +103,11 @@ export class Progress {
     if (i.when && !this.quest.holds(i.when)) return true;
     if (i.kind === 'winch') return this.gate > 0 || this.gateMoving;
     if (i.kind === 'shrine' || i.kind === 'lore') return false;
+    if (i.restocks && this.taken.has(i.id)) return this.sim.player.arrows >= BOW.rest;
     return this.taken.has(i.id) || (!!i.from && !this.sim.fallen.has(i.from));
   }
   /** Things still lying there to be taken. The picture draws these. */
-  left(i: Interactable) { return !this.used(i); }
+  left(i: Interactable) { return !!i.restocks || !this.used(i); }
 
   nearInteractable(): Interactable | null {
     const p = this.sim.hero.pos;
@@ -155,7 +156,7 @@ export class Progress {
       this.setCheckpoint(i.id, true);
     }
     if (i.kind === 'supply') {
-      const pc = sim.player, heals = Math.min(PLAYER.heal.most - pc.heals, i.heals ?? 0), arrows = pc.owned.has('bow') ? Math.min(BOW.most - pc.arrows, i.arrows ?? 0) : 0;
+      const pc = sim.player, heals = this.taken.has(i.id) ? 0 : Math.min(PLAYER.heal.most - pc.heals, i.heals ?? 0), arrows = pc.owned.has('bow') ? Math.min(BOW.most - pc.arrows, i.arrows ?? 0) : 0;
       if (heals + arrows > 0) this.taken.add(i.id); pc.heals += heals; pc.arrows += arrows; sim.emit({ type: 'supply', heals, arrows, at: { x: i.x, y: terrainHeight(i.x, i.z), z: i.z } });
     }
     if (i.kind === 'pickup' || i.kind === 'altar') {

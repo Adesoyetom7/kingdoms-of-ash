@@ -17,6 +17,8 @@ export interface ActorState {
   attack?: AttackDef;
   /** Seconds a chargeable attack has been held at the top of its windup. */
   charge?: number;
+  /** A shot asked for before the string was far enough back. */
+  wanted?: boolean;
   /** Local-space direction (x right-positive in world yaw frame, z forward) for dodges and hits. */
   dirX?: number; dirZ?: number;
   otherId?: number;

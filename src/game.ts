@@ -267,7 +267,7 @@ export class Game {
   /** The reticle, where the last blow came from, and who is starting to notice. */
   private sight(cam: PerspectiveCamera, w: number, h: number, dt: number) {
     const { sim } = this, { reticle, hurt, eyes } = this.marks, s = sim.hero.state, on = s.name === 'aim' && !sim.cutscene;
-    reticle.style.opacity = on ? '1' : '0'; if (on) { const c = s.fired ? 0 : s.charge ?? 0; reticle.style.setProperty('--gap', `${(20 - 14 * c).toFixed(1)}px`); reticle.classList.toggle('full', c >= 1); reticle.classList.toggle('foe', this.onFoe); }
+    reticle.style.opacity = on ? '1' : sim.player.weapon === 'bow' && !sim.cutscene && sim.hero.state.name !== 'dead' ? '0.5' : '0'; if (!on) { reticle.style.setProperty('--gap', '20px'); reticle.classList.remove('full'); reticle.classList.toggle('foe', this.onFoe); } if (on) { const c = s.fired ? 0 : s.charge ?? 0; reticle.style.setProperty('--gap', `${(20 - 14 * c).toFixed(1)}px`); reticle.classList.toggle('full', c >= 1); reticle.classList.toggle('foe', this.onFoe); }
     this.hurtT = Math.max(0, this.hurtT - dt); hurt.style.opacity = String(Math.min(1, this.hurtT * 1.6)); const way = (x: number, z: number) => { const a = Math.atan2(x - sim.hero.pos.x, z - sim.hero.pos.z) - this.input.yaw; return Math.atan2(Math.sin(a), Math.cos(a)); };
     if (this.hurtT > 0 && this.hurtFrom) hurt.style.transform = `translate(${w / 2}px,${h / 2}px) rotate(${(-way(this.hurtFrom.x, this.hurtFrom.z)).toFixed(3)}rad)`;
     const wary = sim.cutscene ? [] : sim.actors.filter((a) => a.brain && alive(a) && !engaged(a) && a.brain.awareness > 0.04 && dist2D(a.pos, sim.hero.pos) < 26).sort((a, b) => b.brain!.awareness - a.brain!.awareness);
@@ -312,7 +312,7 @@ export class Game {
       case 'ability': if (e.phase !== 'end') audio.awaken(e.phase === 'peak'); if (e.phase === 'peak') rig.impact('execute', 0, 0, K * 0.7); break;
       case 'shock': this.hear(e.at, true, () => audio.shock()); rig.impact('shock', 0, 0, K / (1 + dist2D(e.at, sim.hero.pos) * 0.06)); break;
       case 'executeImpact': audio.execute(e.final); rig.impact(e.final ? 'finalBlow' : 'execute', 0, 0, K); break;
-      case 'loose': audio.loose(); break; case 'draw': audio.drawBow(); break; case 'dry': this.toast('No arrows left'); audio.ui(); break;
+      case 'loose': audio.loose(); break; case 'draw': audio.drawBow(); break; case 'dry': this.toast(this.sim.progress.quest.current?.refill ? 'No arrows left. The marker shows where there are more' : 'No arrows left'); audio.ui(); break;
       case 'arrowStuck': this.hear(e.at, true, () => audio.arrowIn(false)); break; case 'arrowTaken': audio.taken(false); break;
       case 'crouch': audio.cloth(); break; case 'takedown': audio.grab(); break;
       case 'glow': audio.glow(); break; case 'surge': audio.surge(); rig.shake(0.5 * K); break; case 'barrier': { const b = sim.level.barriers.find((x) => x.id === e.id)!; if (b.look === 'bridge') { this.after(0.95, () => { audio.shock(); rig.shake(0.5 * K); }); audio.gate(false); } else this.hear(b, false, () => audio.wardBurns()); break; }

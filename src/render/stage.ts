@@ -238,7 +238,7 @@ export class Stage {
 
     // Four lamps follow the nearest flames. The count never changes, so shaders never recompile mid-fight.
     const fl = this.flameList.map((q, i) => ({ i, d: Math.hypot(q.x - f.x, q.z - f.z) })).sort((p, q) => p.d - q.d);
-    this.lamps.forEach((l, i) => { const q = this.flameList[fl[i].i]; l.position.set(q.x, q.y + q.size * 0.9, q.z); l.intensity = A.fire.strength * q.size * (0.85 + 0.1 * Math.sin(t * 11 + i * 2) + 0.08 * Math.sin(t * 23.7 + i)) * Math.max(0, 1 - fl[i].d / 34); });
+    this.lamps.forEach((l, i) => { const q = this.flameList[fl[i].i]; l.position.set(q.x, q.y + 0.5 + q.size * 0.9, q.z); l.intensity = A.fire.strength * q.size * (0.16 + 0.84 * Math.min(1, fl[i].d / 6) ** 1.3) * (0.85 + 0.1 * Math.sin(t * 11 + i * 2) + 0.08 * Math.sin(t * 23.7 + i)) * Math.max(0, 1 - fl[i].d / 34); });
     if ((this.smokeT -= dt) < 0) {
       this.smokeT = 0.16;
       for (const q of fl.slice(0, 4)) { const s = this.flameList[q.i]; if (q.d > 40) continue;

@@ -132,7 +132,7 @@ export type AshboundKind = 'straggler' | 'soldier' | 'commander' | 'brute' | 'ge
 export const BODIES: Record<AshboundKind, FoeBody> = {
   soldier: { ...ASHBOUND, clips: ASHBOUND_CLIPS, attacks: ASHBOUND_ATTACKS, weapon: 'ashboundBlade', shield: 'fallenSunShield', skirt: SKIRT },
   straggler: {
-    ...ASHBOUND, attacks: STRAGGLER_ATTACKS, skirt: SKIRT, glow: 0.75,
+    ...ASHBOUND, shield: undefined, attacks: STRAGGLER_ATTACKS, skirt: SKIRT, glow: 0.75,
     clips: { ...ASHBOUND_CLIPS, walk: { clip: 'Unsteady_Walk', from: 0, to: 2.9667 }, stance: { clip: 'Punch_Combo', from: 0, to: 0.2 }, guard: { clip: 'Punch_Combo', from: 0, to: 0.16 } },
   },
   commander: { ...ASHBOUND, height: 2.0, clips: { ...ASHBOUND_CLIPS, shout: { clip: 'Sword_Shout', from: 0.5, to: 3.1 } }, attacks: COMMANDER_ATTACKS, weapon: 'ashboundBlade', shield: 'fallenSunShield', skirt: SKIRT, glow: 1.35 },

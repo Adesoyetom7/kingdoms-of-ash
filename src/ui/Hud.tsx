@@ -40,7 +40,7 @@ export function Hud() {
         <div className="gourds" aria-label={`${s.heals} draughts left`}>{Array.from({ length: Math.max(PLAYER.heal.charges, s.heals) }, (_, i) => <span key={i} className={i < s.heals ? 'full' : ''} />)}<kbd>F</kbd></div>
       </section>
       {!quiet && <Arms />}
-      <section className={`goals ${quiet ? 'off' : ''}`} aria-label="Objective">{s.objective && <p className="objective" key={s.objective}>{s.objective}{s.count && <small>{s.count}</small>}</p>}{s.done && <p className="met" key={s.done.id}>{s.done.text}</p>}</section>
+      <section className={`goals ${quiet ? 'off' : ''}`} aria-label="Objective">{s.objective && <p className="objective" key={`o-${s.objective}`}>{s.objective}{s.count && <small>{s.count}</small>}</p>}{s.done && <p className="met" key={`d-${s.done.id}`}>{s.done.text}</p>}</section>
       {s.dark > 0 && <div className="dark" style={{ opacity: s.dark }} />}
       {s.boss && !s.letterbox && s.screen === 'playing' && (
         <section className="boss" aria-label={s.boss.name}>
@@ -50,13 +50,13 @@ export function Hud() {
         </section>
       )}
       {s.prompt && !quiet && <p className={`prompt ${s.prompt.blocked ? 'blocked' : ''}`}>{!s.prompt.blocked && <kbd>E</kbd>}{s.prompt.text}</p>}
-      {s.hint && !quiet && <aside className="hint" key={s.hint.title}><h3>{s.hint.title}</h3><p><Keys text={s.hint.body} /></p></aside>}
+      {s.hint && !quiet && <aside className="hint" key={`h-${s.hint.title}`}><h3>{s.hint.title}</h3><p><Keys text={s.hint.body} /></p></aside>}
       {s.skip && <p className="skip">Press <kbd>Space</kbd> again to skip</p>}
       {s.standIn && <p className="standin">Temporary narration</p>}
-      {s.toast && <p className="toast" key={s.toast}>{s.toast}</p>}
-      {s.place && <header className="place" key={s.place.title}><h1>{s.place.title}</h1><p>{s.place.subtitle}</p></header>}
+      {s.toast && <p className="toast" key={`t-${s.toast}`}>{s.toast}</p>}
+      {s.place && <header className="place" key={`p-${s.place.title}`}><h1>{s.place.title}</h1><p>{s.place.subtitle}</p></header>}
       {s.nameCard && <header className="namecard"><h1>{s.nameCard.name}</h1><p>{s.nameCard.line}</p></header>}
-      {s.subtitle && <p className={`subtitle ${s.subtitle.who === 'THE ASH' ? 'ash' : s.subtitle.who === 'NARRATOR' ? 'tale' : ''}`} key={s.subtitle.id} aria-live="polite">{s.subtitle.who && s.subtitle.who !== 'NARRATOR' && <b>{SPEAKERS[s.subtitle.who as Speaker]}</b>}{s.subtitle.text}</p>}
+      {s.subtitle && <p className={`subtitle ${s.subtitle.who === 'THE ASH' ? 'ash' : s.subtitle.who === 'NARRATOR' ? 'tale' : ''}`} key={`s-${s.subtitle.id}`} aria-live="polite">{s.subtitle.who && s.subtitle.who !== 'NARRATOR' && <b>{SPEAKERS[s.subtitle.who as Speaker]}</b>}{s.subtitle.text}</p>}
       {s.showFps && <p className="fps">{s.fps} fps</p>}
     </div>
   );

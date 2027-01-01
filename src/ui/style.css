@@ -33,7 +33,7 @@ nav{display:flex;flex-wrap:wrap;gap:12px}
 .toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-family:var(--display);font-size:22px;text-shadow:0 2px 12px #000;animation:inout 3.4s both}
 .place,.namecard{position:absolute;left:0;right:0;top:17%;text-align:center;text-shadow:0 2px 24px #000c;animation:inout 4.6s both}.place h1,.namecard h1{font-size:clamp(38px,6vw,76px)}.place p,.namecard p{font-size:20px;color:#e2c9a4;margin-top:8px}
 .namecard{top:auto;bottom:29%;text-align:left;padding-left:8vw;animation:inout 5s both}
-.subtitle{position:absolute;left:50%;bottom:13.5%;transform:translateX(-50%);width:min(760px,84vw);text-align:center;font-size:21px;line-height:1.4;text-shadow:0 0 6px #000,0 1px 3px #000,0 0 18px #000;animation:fade .3s both}.subtitle b{display:block;font:400 16px/1.4 var(--display);color:#e6b06c}.subtitle.ash{font-style:italic;color:#f4b58d}
+.subtitle{position:absolute;left:50%;bottom:max(13.5%,112px);transform:translateX(-50%);width:min(760px,84vw);text-align:center;font-size:21px;line-height:1.4;text-shadow:0 0 6px #000,0 1px 3px #000,0 0 18px #000;animation:fade .3s both}.subtitle b{display:block;font:400 16px/1.4 var(--display);color:#e6b06c}.subtitle.ash{font-style:italic;color:#f4b58d}
 .hud:has(.boss) .goals{display:none}
 .fps{position:absolute;right:12px;bottom:8px;font-size:14px;color:var(--dim)}
 .letterbox::before,.letterbox::after{content:'';position:absolute;left:0;right:0;height:9.5vh;background:#000;transition:transform .6s cubic-bezier(.2,.7,.2,1)}.letterbox::before{top:0;transform:translateY(-101%)}.letterbox::after{bottom:0;transform:translateY(101%)}.letterbox.on::before,.letterbox.on::after{transform:none}
@@ -99,3 +99,4 @@ nav{display:flex;flex-wrap:wrap;gap:12px}
 .ended .over{font-family:var(--display);color:#e6b06c}.ended .whole{font-size:clamp(44px,7vw,100px);color:var(--ink);margin:0}.ended h2{font-size:clamp(28px,3.6vw,52px);color:#d9cfc0}.ended .rule{width:180px;height:1px;background:#c78a4577;margin:2vh 0}.ended>:nth-child(n+4){animation-delay:3s}.ended>nav{animation-delay:4.5s}.ended .credits{animation-delay:6s}
 @keyframes drift{from{transform:scale(1.06)}}@keyframes said{from{opacity:0;translate:0 10px;filter:blur(5px)}}@keyframes mote{0%{opacity:0;transform:none}12%{opacity:.7}70%{opacity:.35}100%{opacity:0;transform:translate(7vw,-88vh)}}
 @media(prefers-reduced-motion:reduce){.art,.motes i{animation:none}}
+@media(max-width:1000px){.hint{max-width:270px;right:20px;padding:12px 16px}.hint h3{font-size:18px}.hint p{font-size:14.5px;line-height:1.6}.subtitle{font-size:18px}}

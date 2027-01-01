@@ -18,7 +18,7 @@ export class Bot {
   quiet = true;
   private reacted = -1;
   private tick = 0;
-  private stuck = 0; private nudge = 0;
+  private stuck = 0; private nudge = 0; private veer = 0.4;
   private way: Vec3[] | null = null; private hop: Vec3 | null = null; private wayFor = ''; private wayT = 0;
   private skip = new Map<string, number>();
   constructor(private sim: Simulation, private skill = 1, private random: () => number = Math.random) {}
@@ -47,8 +47,8 @@ export class Bot {
     }
     const next = this.way?.[0]; if (!next) return false;
     if (dist2D(next, h.pos) < 0.28) { this.way!.shift(); if (!this.way!.length) this.way = null; }
-    this.stuck = Math.hypot(h.pos.x - h.prev.x, h.pos.z - h.prev.z) < 0.004 ? this.stuck + 1 : 0; if (this.stuck > 40) { this.nudge = 25; this.stuck = 0; } this.nudge--;
-    this.go(i, yawTo(h.pos, next) + (this.nudge > 0 ? 1.3 : 0), mag); return true;
+    this.stuck = Math.hypot(h.pos.x - h.prev.x, h.pos.z - h.prev.z) < 0.004 ? this.stuck + 1 : 0; if (this.stuck > 40) { this.nudge = 40; this.stuck = 0; this.veer = ((this.veer * 1.7 + 1.3) % 4.6) - 2.3; } this.nudge--;
+    this.go(i, yawTo(h.pos, next) + (this.nudge > 0 ? Math.PI + this.veer : 0), mag); return true;
   }
   private crouch(i: InputFrame, on: boolean) { if (on !== this.sim.player.crouching && this.tick % 30 === 0) i.pressed.crouch = true; }
 

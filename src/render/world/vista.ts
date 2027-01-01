@@ -5,7 +5,7 @@ import { rng } from '../../sim/math';
 import { FLASH, SKY } from '../effects/weather';
 import { SKY_FN, SUN } from './backdrop';
 
-/** The high citadel on its rock, and the granite hills around it. Seen from everywhere, never reached: it draws back as Ade comes on, at half his pace, as far things seem to. */
+/** The high citadel on its rock, and the granite hills around it. Seen from everywhere, never reached: it draws back as Ade comes on, almost at his pace, as far things seem to, and always stands well behind the last court. */
 export function createVista() {
   const parts: BufferGeometry[] = [], r = rng(9);
   const add = (g: BufferGeometry, x: number, y: number, z: number, depth: number, hot = 0, water = 0) => {
@@ -59,5 +59,5 @@ export function createVista() {
         vec3 c=mix(body,haze,a); if(vD.g>0.0) c=mix(vec3(0.02),vec3(0.62,0.24,0.075)*vD.g*(0.85+0.15*sin(uTime*0.9+vW.x))*(0.35+1.1*smoothstep(0.75,0.2,grain)*(0.55+0.45*crag)),step(0.01,vD.g)); gl_FragColor=vec4(c,1.0); }`,
   });
   const mesh = new Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = -5;
-  return { mesh, update: (t: number, camZ: number) => { mat.uniforms.uTime.value = t; mesh.position.z = Math.min(0, camZ) * 0.5; } };
+  return { mesh, update: (t: number, camZ: number) => { mat.uniforms.uTime.value = t; mesh.position.z = Math.min(0, camZ) * 0.86; } };
 }

@@ -113,8 +113,8 @@ function leafMaterial(fine: boolean) {
       .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * normalize(aCrown.xyz + 0.35 * (mat3(instanceMatrix) * normal));');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSun; varying vec3 vCrown; varying float vDeep;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
-      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (length(vViewPosition) < 1.5 + 1.6 * fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(0.0671, 0.00584))))) discard; // never a leaf across the lens\ndiffuseColor.rgb *= vDeep;')
-      .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 eyeW = normalize((vec4(-vViewPosition, 0.0) * viewMatrix).xyz); vec3 totalEmissiveRadiance = diffuseColor.rgb * vec3(0.9, 1.0, 0.45) * (0.05 + 0.5 * pow(max(dot(eyeW, uSun), 0.0), 3.0));');
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (length(vViewPosition) < 1.5 + 1.6 * fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(0.0671, 0.00584))))) discard; // never a leaf across the lens\ndiffuseColor.rgb *= vDeep * 0.82;')
+      .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 eyeW = normalize((vec4(-vViewPosition, 0.0) * viewMatrix).xyz); vec3 totalEmissiveRadiance = diffuseColor.rgb * vec3(0.9, 1.0, 0.45) * (0.03 + 0.2 * pow(max(dot(eyeW, uSun), 0.0), 3.0));');
   };
   m.customProgramCacheKey = () => 'koa-leaf2'; return m;
 }

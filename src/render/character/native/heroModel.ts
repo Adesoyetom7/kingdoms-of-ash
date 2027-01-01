@@ -24,7 +24,7 @@ export const weaponFor = (m: HeroModel, id: WeaponId): WeaponId => (m.weapons.ha
  */
 export function loadHero(gl: WebGLRenderer | null): Promise<HeroModel | null> {
   return (pending ??= (async () => {
-    const data = await fetchGlb(HERO.url); if (!data) return null;
+    const data = (await fetchGlb(HERO.url)) ?? (await fetchGlb(HERO.backup)); if (!data) return null;
     const loader = gltf(), g = await loader.parseAsync(data, ''), weapons = new Map<WeaponId, Object3D>();
     await Promise.all(HERO_WEAPONS.map(async (id) => { const d = await fetchGlb(WEAPONS[id].url); if (d) weapons.set(id, (await loader.parseAsync(d, '')).scene); }));
     sharpen(gl, g.scene, ...weapons.values());

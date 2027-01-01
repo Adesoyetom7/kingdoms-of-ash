@@ -1,4 +1,6 @@
-// Makes the runtime copy of the official Ade from the untouched master: node scripts/optimize-ade.mjs <master.glb> [out.glb]
+// Makes the runtime copy of the official Ade from the untouched master:
+// node scripts/optimize-ade.mjs <master v2.glb> [out.glb] [master v1.glb]
+// Version 2 left out three clips of version 1 that the game uses. With the older master given, they are copied over: same skeleton, same rest pose.
 // Same mesh, skeleton, clip names and texture sizes. Textures become WebP, constant animation tracks are dropped, geometry is compressed.
 // It then replays every clip in both files and stops if any joint moved.
 import { execFileSync } from 'node:child_process';
@@ -11,12 +13,22 @@ import { dedup, meshopt, prune, resample } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { loadRig } from './rig.mjs';
 
-const [, , src, out = 'public/models/private/ade-exile.glb'] = process.argv;
+const [, , src, out = 'public/models/private/ade-exile-v2.glb', older] = process.argv, BORROW = ['Hit_Reaction_1', 'Jumping_Down', 'Sword_Shout'];
 if (!src) { console.error('usage: node scripts/optimize-ade.mjs <master.glb> [out.glb]'); process.exit(1); }
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(src), root = doc.getRoot(), tmp = mkdtempSync(join(tmpdir(), 'ade-'));
 const count = () => ({ clips: root.listAnimations().length, textures: root.listTextures().length, joints: root.listSkins()[0].listJoints().length });
+const nodes = new Map(root.listNodes().map((n) => [n.getName(), n]));
+if (older) {
+  const O = (await io.read(older)).getRoot(), buf = root.listBuffers()[0];
+  for (const n of O.listNodes()) { const m = nodes.get(n.getName()); if (!m) throw new Error(`the older body has a joint ${n.getName()} this one lacks`); const far = Math.max(...n.getRotation().map((x, i) => Math.abs(x - m.getRotation()[i])), ...n.getTranslation().map((x, i) => Math.abs(x - m.getTranslation()[i]))); if (far > 1e-4) throw new Error(`rest pose differs at ${n.getName()}: ${far}`); }
+  for (const a of O.listAnimations().filter((a) => BORROW.includes(a.getName()) && !root.listAnimations().some((b) => b.getName() === a.getName()))) {
+    const b = doc.createAnimation(a.getName()), copy = (x) => doc.createAccessor().setType(x.getType()).setArray(x.getArray().slice()).setBuffer(buf);
+    for (const c of a.listChannels()) { const s = doc.createAnimationSampler().setInput(copy(c.getSampler().getInput())).setOutput(copy(c.getSampler().getOutput())).setInterpolation(c.getSampler().getInterpolation()); b.addSampler(s).addChannel(doc.createAnimationChannel().setSampler(s).setTargetNode(nodes.get(c.getTargetNode().getName())).setTargetPath(c.getTargetPath())); }
+    console.log('borrowed', a.getName());
+  }
+}
 const before = count();
 
 for (const [i, t] of root.listTextures().entries()) {

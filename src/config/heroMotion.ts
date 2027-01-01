@@ -19,7 +19,7 @@ export interface AttackSegment extends Segment {
 }
 
 /** Centimetre-true height of the model against the height wanted in the game. */
-export const HERO = { height: 1.85, modelHeight: 1.9, url: 'models/private/ade-exile.glb' } as const;
+export const HERO = { height: 1.85, modelHeight: 1.9, url: 'models/private/ade-exile-v2.glb', /** Version 1, kept as a backup. It has no bow, crouch or fist clips. */ backup: 'models/private/ade-exile.glb' } as const;
 
 export const ATTACK_CLIPS: Record<string, AttackSegment> = {
   // Light chain: the single slash flows into the three blows of the combo clip, cut free of its long recovery.

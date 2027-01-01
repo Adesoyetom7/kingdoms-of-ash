@@ -1,15 +1,16 @@
 // Makes the runtime copies of the official environment assets from the untouched masters:
-// node scripts/optimize-environment.mjs <masters folder> [out folder]
-// The full mesh is kept as the nearest level of detail. Two lighter levels are reduced from it. "Damage" variants are the official mesh cut
+// node scripts/optimize-environment.mjs <masters folder> [out folder] [only these, comma separated]
+// The nearest level of detail is the full mesh, or a light reduction of it where the master is very dense (see `lods`). Lighter levels are reduced from it. "Damage" variants are the official mesh cut
 // along a broken line, with the break filled from the asset's own stone texture. Textures become WebP. The masters are only read.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { lighter, toWebp } from './static-mesh.mjs';
 
 const [, , from, to = 'public/models/private'] = process.argv;
 if (!from) { console.error('usage: node scripts/optimize-environment.mjs <masters folder> [out folder]'); process.exit(1); }
@@ -33,7 +34,14 @@ const FILES = [
     stump: { axis: 1, keep: (p) => 2.35 + 0.34 * p[0] + 0.2 * bump(p[0] * 1.6, p[2] * 1.6) - p[1] },
     top: { axis: 1, keep: (p) => p[1] - (2.35 + 0.34 * p[0] + 0.2 * bump(p[0] * 1.6, p[2] * 1.6)) },
   } },
-];
+  { file: 'ancestral_shrine', out: 'ancestral-shrine', map: 2048, lods: [1, 0.5], variants: {} },
+  { file: 'ancestral_warrior_statue', out: 'warrior-statue', map: 2048, lods: [1, 0.36, 0.12], variants: {} },
+  { file: 'ruined_village_house', out: 'village-house', map: 2048, lods: [0.5, 0.2, 0.11], variants: {} },
+  { file: 'royal_stone_staircase', out: 'royal-staircase', map: 2048, lods: [0.7, 0.22], variants: {} },
+  { file: 'royal_brazier', out: 'royal-brazier', map: 1024, lods: [0.7, 0.25], variants: {} },
+  { file: 'fallen_royal_banner', out: 'fallen-banner', map: 1024, lods: [1, 0.35], variants: {} },
+  { file: 'architectural_debris', out: 'debris', map: 1024, lods: [0.6, 0.22, 0.07], variants: {} },
+].filter((f) => !process.argv[4] || process.argv[4].split(',').includes(f.file));
 
 function cut(mesh, { axis, keep }, stone) {
   const { pos, nor, uv, idx } = mesh, P = [], N = [], U = [], I = [], seen = new Map(), edges = new Map(), rim = [];
@@ -60,17 +68,6 @@ function cut(mesh, { axis, keep }, stone) {
   }
   return { pos: new Float32Array(P), nor: new Float32Array(N), uv: new Float32Array(U), idx: new Uint32Array(I), filled: P.length / 3 - first };
 }
-function lighter(m, ratio) {
-  if (ratio === 1) return m; const target = Math.floor((m.idx.length * ratio) / 3) * 3, attrs = new Float32Array((m.pos.length / 3) * 5);
-  for (let i = 0; i < m.pos.length / 3; i++) attrs.set([m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2], m.uv[i * 2], m.uv[i * 2 + 1]], i * 5);
-  // Never across a seam of the texture: a lighter mesh with smeared carvings is worse than a few more triangles. Tried gently first.
-  let idx = m.idx, err = 0;
-  for (const loose of [1, 0.4, 0.12, 0]) { [idx, err] = MeshoptSimplifier.simplifyWithAttributes(m.idx, m.pos, 3, attrs, 5, [0.35, 0.35, 0.35, 0.7, 0.7].map((x) => x * loose), null, target, 0.09, ['Prune']); if (idx.length <= target * 1.15) break; }
-  const map = new Map(), P = [], N = [], U = [], I = new Uint32Array(idx.length);
-  idx.forEach((v, i) => { let k = map.get(v); if (k === undefined) { map.set(v, (k = map.size)); P.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]); N.push(m.nor[v * 3], m.nor[v * 3 + 1], m.nor[v * 3 + 2]); U.push(m.uv[v * 2], m.uv[v * 2 + 1]); } I[i] = k; });
-  return { pos: new Float32Array(P), nor: new Float32Array(N), uv: new Float32Array(U), idx: I, err };
-}
-
 for (const F of FILES) {
   const src = join(from, `${F.file}.glb`), dst = join(to, `${F.out}.glb`), S = await io.read(src), sr = S.getRoot(), sp = sr.listMeshes()[0].listPrimitives()[0], sm = sr.listMaterials()[0], tmp = mkdtempSync(join(tmpdir(), 'env-'));
   const get = (n) => new Float32Array(sp.getAttribute(n).getArray()), whole = { pos: get('POSITION'), nor: get('NORMAL'), uv: get('TEXCOORD_0'), idx: new Uint32Array(sp.getIndices().getArray()) };
@@ -80,9 +77,7 @@ for (const F of FILES) {
   writeFileSync(join(tmp, 'base'), sm.getBaseColorTexture().getImage());
   const spot = JSON.parse(execFileSync('python3', ['-I', '-c', 'import sys,json;from PIL import Image,ImageStat;im=Image.open(sys.argv[1]).convert("RGB").resize((512,512));best=None\nfor y in range(0,480,8):\n  for x in range(0,480,8):\n    s=ImageStat.Stat(im.crop((x,y,x+32,y+32)));m=s.mean;l=sum(m)/3;c=max(s.stddev)+abs(l-105)*.35+abs(m[0]-m[2]-45)*.35+max(0,m[1]-m[0]+8)*3\n    if best is None or c<best[0]: best=(c,(x+16)/512,(y+16)/512)\nprint(json.dumps(best))', join(tmp, 'base')], { encoding: 'utf8' })), stone = { u: spot[1], v: spot[2], span: 0.035 };
   for (const [slot, tex, size, q] of [['BaseColorTexture', sm.getBaseColorTexture(), F.map, 88], ['NormalTexture', sm.getNormalTexture(), F.map, 90], ['MetallicRoughnessTexture', sm.getMetallicRoughnessTexture(), F.map / 2, 86]]) {
-    const a = join(tmp, slot), b = join(tmp, `${slot}.webp`); writeFileSync(a, tex.getImage());
-    execFileSync('python3', ['-I', '-c', 'import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert("RGB");n=int(sys.argv[4]);im=im.resize((n,n),Image.LANCZOS) if im.width>n else im;im.save(sys.argv[2],"WEBP",quality=int(sys.argv[3]),method=6)', a, b, String(q), String(size)]);
-    mat[`set${slot}`](D.createTexture(slot).setImage(readFileSync(b)).setMimeType('image/webp'));
+    mat[`set${slot}`](D.createTexture(slot).setImage(toWebp(tex.getImage(), size, q)).setMimeType('image/webp'));
   }
   const report = [];
   for (const [name, how] of [['whole', null], ...Object.entries(F.variants)]) {

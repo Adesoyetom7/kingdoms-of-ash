@@ -54,14 +54,18 @@ export const ATTACK_CLIPS: Record<string, AttackSegment> = {
 };
 
 export const STATE_CLIPS = {
-  idle: { clip: 'Idle', from: 0, to: 4 },
+  /**
+   * The clip stands turned 40 to 80 degrees away from the way he faces and keeps swaying round, which twisted his hips every time he stopped or
+   * set off. Only its quiet half second is used, breathing to and fro, and `aim` squares it up. The stances and the crouch are turned in the same way.
+   */
+  idle: { clip: 'Idle', from: 0, to: 0.5, aim: 0.62 },
   /** The first quarter second is a still, low guard. The turn that follows is left out: the controller does the turning. */
-  stance: { clip: 'Sword_and_Shield_Alert_Turn_Left', from: 0, to: 0.24 },
+  stance: { clip: 'Sword_and_Shield_Alert_Turn_Left', from: 0, to: 0.24, aim: 0.35 },
   walk: { clip: 'Walking', from: 0, to: 1.0333 },
   run: { clip: 'Running', from: 0, to: 0.6333 },
   wounded: { clip: 'Unsteady_Walk', from: 0, to: 2.9667 },
   /** Sword_Parry is a held guard with no strike in it, so it is the guard. The deflection itself is Sword_Parry_Backward. */
-  guard: { clip: 'Sword_Parry', from: 0, to: 1.8 },
+  guard: { clip: 'Sword_Parry', from: 0, to: 1.8, aim: 0.25 },
   guardHit: { clip: 'Sword_Parry_Backward', from: 0.02, to: 0.2 },
   deflect: { clip: 'Sword_Parry_Backward', from: 0.17, to: 0.5 },
   roll: { clip: 'Roll_Dodge', from: 0.52, to: 1.76 },
@@ -84,8 +88,8 @@ export const STATE_CLIPS = {
   rise: { clip: 'Reaping_Swing', from: 0.35, to: 1.45 },
   shout: { clip: 'Sword_Shout', from: 0.3, to: 3.1 },
   /** Hands up and loose, the way he stands when he has nothing in them. */
-  fistStance: { clip: 'Punch_Combo', from: 0, to: 0.2 }, fistGuard: { clip: 'Punch_Combo', from: 0, to: 0.16 },
-  crouchIdle: { clip: 'CrouchLookAroundBow', from: 0, to: 4 }, crouchWalk: { clip: 'Cautious_Crouch_Walk_Forward', from: 0, to: 1 }, crouchLeft: { clip: 'Cautious_Crouch_Walk_Left', from: 0, to: 1 },
+  fistStance: { clip: 'Punch_Combo', from: 0, to: 0.2, aim: 0.3 }, fistGuard: { clip: 'Punch_Combo', from: 0, to: 0.16, aim: 0.3 },
+  crouchIdle: { clip: 'CrouchLookAroundBow', from: 0, to: 4, aim: 0.5 }, crouchWalk: { clip: 'Cautious_Crouch_Walk_Forward', from: 0, to: 1 }, crouchLeft: { clip: 'Cautious_Crouch_Walk_Left', from: 0, to: 1 },
   /** The bow. He stands side on, so the arrow in these clips points about a right angle to his left and `aim` turns it forward again. */
   bowNock: { clip: 'Archery_Shot_1', from: 0.3, to: 1.0, aim: -1.65 }, bowHold: { clip: 'Archery_Shot_2', from: 0, to: 1, aim: -1.65 }, bowLoose: { clip: 'Archery_Shot_3', from: 0.14, to: 0.5, aim: -1.65 }, bowWalk: { clip: 'Walk_Forward_with_Bow_Aimed', from: 0, to: 1, aim: -0.15 },
   finisherFists: { clip: 'Punch_Combo_4', from: 1.28, to: 2.5 }, takedownFists: { clip: 'Punch_Combo_5', from: 1.16, to: 2.3 }, takedownBlade: { clip: 'Attack', from: 0.55, to: 1.95, aim: -0.62 },
@@ -115,9 +119,18 @@ export const FADES: Record<string, number> = {
   move: 0.22, attack: 0.1, chain: 0.13, dodge: 0.08, block: 0.11, deflect: 0.045, hit: 0.05, knockdown: 0.07, arise: 0.22, guardBreak: 0.07, jump: 0.1, traverse: 0.12, execute: 0.16, dead: 0.12, heal: 0.2, interact: 0.3, ability: 0.25,
 };
 
-/** Measured from the clips: ground covered by one full cycle, and when the left foot is furthest forward. */
+/**
+ * Measured from the clips: ground covered by one full cycle, and where in the clip the left foot is when the shared cycle is at 0. Every
+ * gait then puts the left foot down at the same moment, so any may be mixed with any other. `back` is the same for a walk read backwards.
+ */
 export const GAIT = {
-  walk: { stride: 1.79, lead: 0.18 }, run: { stride: 3.5, lead: 0.22 }, wounded: { stride: 2.65 }, crouch: { stride: 2.17 },
+  walk: { stride: 1.79, lead: 0.18, back: 0.8 }, run: { stride: 3.5, lead: 0.22 }, wounded: { stride: 2.65 }, crouch: { stride: 2.17, lead: 0.28, back: 0.69 }, bow: { lead: 0.28 },
+  /** True sidesteps, from the cautious walk to the left: to his left, and mirrored to his right. Standing, the hips ride `rise` metres higher than in the clip. */
+  side: { stride: 1.74, lead: [0.18, 0.6], rise: 0.07 },
   /** Cycles per second wanted at each gait. The legs' reach is adjusted to fit the real ground speed, which is what stops skating. */
-  cadence: { walk: 0.97, run: 1.42, crouch: 1 },
+  cadence: { walk: 0.97, run: 1.42, crouch: 1, side: 1 },
+  /** Seconds to change between stepping forward, sideways and back, and where the cycle waits while he stands. */
+  change: 0.16, start: 0.31,
 } as const;
+/** Feet. Standing still, a foot that is `far` metres or `twist` radians from where it belongs is lifted and put there, one foot at a time; it never slides. */
+export const FOOTING = { far: 0.1, twist: 0.5, time: 0.2, lift: 0.045, /** Straightest a planted leg may be, as a share of its length, and the most the hips sink to allow it. */ straight: 0.992, sink: 0.07, /** Least room between one foot and the other. */ apart: 0.15 } as const;

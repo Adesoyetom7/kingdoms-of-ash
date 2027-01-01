@@ -48,10 +48,10 @@ export class ClipBank {
         bones.forEach((o, i) => o.quaternion.fromArray(q, (f * J + i) * 4)); hips.position.fromArray(hip, f * 3); hips.updateWorldMatrix(true, true);
         toes.forEach((t, s) => t.getWorldPosition(v).toArray(toe, f * 6 + s * 3)); low[f] = Math.min(toe[f * 6 + 1], toe[f * 6 + 4]) - this.restFoot;
       }
-      const loop = LOOPS.has(c.name), floor = low.reduce((m, x) => Math.min(m, x), 9);
+      const loop = LOOPS.has(c.name), floor = low.reduce((m, x) => Math.min(m, x), 9), travels = Math.hypot(hip[N * 3 - 3] - hip[0], hip[N * 3 - 1] - hip[2]) > 0.6; // a clip that really covers ground shows which foot stands still on it
       for (let f = 0; f < N; f++) for (let s = 0; s < 2; s++) {
         const o = f * 6 + s * 3, g = Math.min(N - 1, f + 1) * 6 + s * 3, p = Math.max(0, f - 1) * 6 + s * 3, speed = Math.hypot(toe[g] - toe[p], toe[g + 2] - toe[p + 2]) * FPS * 0.5;
-        if (toe[o + 1] - this.restFoot < (loop ? floor + 0.03 : 0.06) && (loop || speed < 0.4)) plant[f] |= 1 << s;
+        if (toe[o + 1] - this.restFoot < (loop ? floor + 0.03 : 0.06) && (speed < (travels ? 0.7 : 0.4) || (loop && !travels))) plant[f] |= 1 << s;
       }
       this.clips.set(c.name, { frames: N, duration: c.duration, q, hip, root: rootPath(hip, N, FPS, loop), low, plant });
     }

@@ -51,6 +51,17 @@ const paint = (t: number) => {
 const BODY: [string, string, number][] = [['Hips', 'Spine2', 0.12], ['Spine2', 'Neck', 0.1], ['Neck', 'Head', 0.07], ['LeftUpLeg', 'LeftLeg', 0.075], ['RightUpLeg', 'RightLeg', 0.075], ['LeftLeg', 'LeftFoot', 0.05], ['RightLeg', 'RightFoot', 0.05], ['LeftArm', 'LeftForeArm', 0.045], ['LeftForeArm', 'LeftHand', 0.035]];
 const bone = (n: string) => star.root.getObjectByName(`mixamorig${n}`)!, A1 = new Vector3(), B1 = new Vector3(), P1 = new Vector3(), Q1 = new Vector3(), cuts: string[] = []; let worst = 0;
 const clash = (t: number) => { star.weapon.measure(); let deep = 0, where = ''; for (const [a, b, rad] of BODY) { bone(a).getWorldPosition(A1); bone(b).getWorldPosition(B1).sub(A1); for (let k = 0; k <= 12; k++) { P1.lerpVectors(star.weapon.base, star.weapon.tip, k / 12); const u = Math.max(0, Math.min(1, Q1.subVectors(P1, A1).dot(B1) / B1.lengthSq())), d = rad - Q1.copy(A1).addScaledVector(B1, u).distanceTo(P1); if (d > deep) { deep = d; where = a; } } } if (deep > 0.02) cuts.push(`${t.toFixed(2)} ${star.motion.playing.act} ${where} ${(deep * 100).toFixed(0)}cm`); worst = Math.max(worst, deep); };
+// How the legs read: whether the ankles pass each other sideways, how far a foot is twisted from the way its knee bends, the straightest knee, and the fastest any leg joint turns.
+const LEG = ['Left', 'Right'].map((s) => ['UpLeg', 'Leg', 'Foot', 'ToeBase'].map((b) => star.root.getObjectByName(`mixamorig${s}${b}`)!)), lastQ = LEG.map((l) => l.slice(0, 3).map((o) => o.quaternion.clone())), legLog: { t: number; gap: number; twist: number[]; bend: number[]; rate: number; who: string; name: string; feetYaw: number[]; hip: number }[] = [], V = () => new Vector3();
+const measure = (t: number) => {
+  const hipL = LEG[0][0].getWorldPosition(V()), hipR = LEG[1][0].getWorldPosition(V()), left = hipL.clone().sub(hipR).setY(0).normalize(), P = LEG.map((l) => l.map((o) => o.getWorldPosition(V())));
+  const twist: number[] = [], bend: number[] = [], feetYaw: number[] = []; let rate = 0, who = '';
+  P.forEach(([h, k, a, toe], i) => { const thigh = k.clone().sub(h).normalize(), shin = a.clone().sub(k).normalize(); bend.push(Math.round(thigh.angleTo(shin) * 57.3)); const fwd = thigh.clone().sub(shin).addScaledVector(shin, -thigh.dot(shin) + 1), foot = toe.clone().sub(a); foot.addScaledVector(shin, -foot.dot(shin)); const f = toe.clone().sub(a); feetYaw.push(Math.round(Math.atan2(f.x, f.z) * 57.3)); void fwd;
+    const bendF = thigh.clone().addScaledVector(shin, -thigh.dot(shin)); twist.push(bend[i] > 14 ? Math.round(foot.angleTo(bendF) * 57.3) : 0);
+    LEG[i].slice(0, 3).forEach((o, j) => { const z = o.quaternion.angleTo(lastQ[i][j]) * 57.3 * F; if (z > rate) { rate = z; who = `${i ? 'R' : 'L'}${['thigh', 'shin', 'foot'][j]}`; } lastQ[i][j].copy(o.quaternion); }); });
+  let gap = 9; for (const A of [[1, 2], [2, 3]]) for (const B of [[1, 2], [2, 3]]) for (let x = 0; x <= 6; x++) for (let y = 0; y <= 6; y++) gap = Math.min(gap, P[0][A[0]].clone().lerp(P[0][A[1]], x / 6).distanceTo(P[1][B[0]].clone().lerp(P[1][B[1]], y / 6)));
+  void left; legLog.push({ t: +t.toFixed(2), gap: +gap.toFixed(3), twist, bend, rate: Math.round(rate), who, name: star.motion.playing.act, feetYaw, hip: +(hipL.y - y0).toFixed(3) });
+};
 const feet = ['Left', 'Right'].map((s) => star.root.getObjectByName(`mixamorig${s}ToeBase`)!), last = feet.map(() => new Vector3()), now = new Vector3();
 for (let i = 0; i <= Math.round((num('pre', 0.6) + to) * F); i++) {
   const t = i / F - num('pre', 0.6), inp = emptyInput(); inp.lookYaw = Math.PI; if (mark) inp.aim = { x: sim.hero.pos.x + mark[0], y: sim.hero.pos.y + mark[1], z: sim.hero.pos.z - mark[2] };
@@ -61,8 +72,9 @@ for (let i = 0; i <= Math.round((num('pre', 0.6) + to) * F); i++) {
   { const row = feet.map((f, k) => { f.getWorldPosition(now); return `${star.motion.plant & (1 << k) ? 'X' : '.'} ${(Math.hypot(now.x - last[k].x, now.z - last[k].z) * F).toFixed(1).padStart(5)} h${(now.y - y0).toFixed(2)}`; }); if (t > from) strip.push(`${t.toFixed(2)} ${row.join('   ')}`); }
   // How far each weight-bearing foot slips on the floor, in metres per second.
   feet.forEach((f, k) => { f.getWorldPosition(now); if (t > from && star.motion.plant & (1 << k)) slide.push(Math.hypot(now.x - last[k].x, now.z - last[k].z) * F); last[k].copy(now); });
-  if (t >= from) clash(t);
+  if (t >= from) clash(t); measure(t);
   if (shot < n && t >= from + ((to - from) * shot) / Math.max(1, n - 1) - 1e-6) paint(t);
 }
 slide.sort((a, b) => a - b); Object.assign(window, { result: { slipMedian: slide[slide.length >> 1], slip90: slide[Math.floor(slide.length * 0.9)], pos: sim.hero.pos, speed: Math.hypot(lead.vx, lead.vz), clash: cuts.length ? `${(worst * 100).toFixed(0)}cm in ${cuts.length}: ${cuts.filter((_, i) => i % 3 === 0).slice(0, 12).join('; ')}` : 'none' } });
+{ const L = legLog.filter((x) => x.t > from), top = (f: (x: (typeof L)[0]) => number) => L.reduce((a, b) => (f(b) > f(a) ? b : a)), g = top((x) => -x.gap), w = top((x) => Math.max(...x.twist)), r = top((x) => x.rate), tw = L.flatMap((x) => x.twist).sort((a, b) => a - b); Object.assign(window, { legLog, legs: { closest: [g.gap, g.t], twist: [Math.max(...w.twist), w.t], twist90: tw[Math.floor(tw.length * 0.9)], jointSpeed: [r.rate, r.t, r.name], slip: [slide[slide.length >> 1], slide[Math.floor(slide.length * 0.9)], slide[slide.length - 1]].map((x) => +x.toFixed(2)) } }); }
 document.title = 'ready';

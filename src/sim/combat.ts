@@ -27,7 +27,8 @@ export function resolveAttacks(sim: Simulation, dt: number) {
       const f = atk.arc >= 3 ? 0 : 1.7;
       sim.emit({ type: 'shock', actor: a.id, at: { x: a.pos.x + Math.sin(a.yaw) * f, y: a.pos.y, z: a.pos.z + Math.cos(a.yaw) * f }, radius: atk.range });
     }
-    if (hasBlade(atk.id)) {
+    // A blow that breaks the ground hurts through the ground: everyone near it, not only whoever the metal touches.
+    if (hasBlade(atk.id) && !atk.shock) {
       // A blow Ade slips by dodging is judged by reach alone. Judged by the steel, a clean dodge would never count as one.
       const h = sim.hero; if (a.brain && h.state.name === 'dodge' && !a.hitIds.has(h.id) && dist2D(a.pos, h.pos) < atk.range + 0.5 && Math.abs(wrap(yawTo(a.pos, h.pos) - a.yaw)) < atk.arc && slipping(h)) { a.hitIds.add(h.id); strike(sim, a, h, atk); continue; }
       resolveBlade(sim, a, atk, dt); continue;
@@ -149,6 +150,7 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
     if (pc.riposte > 0) { damage *= PLAYER.parry.riposteDamage; posture *= PLAYER.parry.ripostePosture; pc.riposte = 0; }
   }
 
+  posture *= b.def.poise ?? 1; if (t.state.name !== 'broken') damage *= 1 - (b.def.plate ?? 0); b.cooldown -= b.def.temper ?? 0;
   const free = t.state.name === 'move' || t.state.name === 'block';
   const facing = Math.abs(wrap(yawTo(t.pos, a.pos) - t.yaw)) < 1.4;
   if (b.def.guard && free && facing && (b.guardStreak >= 1 || sim.random() < b.def.guard.chance)) {
@@ -160,7 +162,7 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
       // A heavy blow is not turned aside. It beats the guard open.
       sim.emit({ type: 'guardBreak', actor: t.id }); sim.clock.freeze(atk.hitstop); push(t, a, atk.knockback * b.def.knockbackTaken);
       if (addPosture(sim, t, posture)) return;
-      sim.releaseToken(t); setState(t, 'recoil', 0.85); return;
+      sim.releaseToken(t); setState(t, 'recoil', b.def.armored ? 0.6 : 0.85); if (b.def.armored) { b.nextAttack = b.def.guard.counter; b.cooldown = 0; } return;
     }
     sim.clock.freeze(TIME.hold.block);
     if (touch.scale === undefined) push(a, t, 2.4);
@@ -205,15 +207,18 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
   if (t.state.name === 'knockdown' || t.state.name === 'arise') return; // already down: it hurts, but it does not start the fall again
   if (atk.topples && b.def.topples) { sim.releaseToken(t); t.yaw = yawTo(t.pos, a.pos); setState(t, 'knockdown', 1.45); sim.emit({ type: 'toppled', actor: t.id }); return; }
 
-  const committed = t.state.name === 'attack' && b.def.armored;
+  // Past the middle of its wind-up a light blow no longer stops anyone: the choice is a heavy one, a parry, or getting out of the way.
+  const committed = t.state.name === 'attack' && (b.def.armored || (!heavy && t.state.t > t.state.attack!.windup * 0.45 && t.state.t < t.state.attack!.windup + t.state.attack!.active));
   if (committed || b.hardened > 0) return;
   if (b.def.armored && !heavy && t.state.name !== 'recoil' && t.state.name !== 'hit') return;
   b.stunHits++;
-  if (b.stunHits > ENEMY_AI.maxStunHits) {
+  if (b.stunHits > (b.def.answer?.after ?? ENEMY_AI.maxStunHits)) {
     b.stunHits = 0; b.hardened = ENEMY_AI.hardenedTime; b.cooldown = 0;
+    if (b.def.answer) { b.nextAttack = b.def.answer.attack; b.hasToken = true; }
     return;
   }
   // The body goes the way the blade was going: a cut from the left turns the target to its right.
+  if (b.def.armored) { b.hardened = ENEMY_AI.firm; b.cooldown = Math.min(b.cooldown, 0.2); } // the great ones are rocked once, and then not again for a while
   const from = yawTo(t.pos, a.pos), c = touch.cut, side = c ? clamp(c.x * Math.cos(from) - c.z * Math.sin(from), -1, 1) * 0.8 : 0, rel = wrap(from - side - t.yaw);
   sim.releaseToken(t);
   setState(t, 'hit', atk.reaction === 'knockdown' ? 1.1 : heavy ? 0.82 : 0.5, { dirX: Math.sin(rel), dirZ: Math.cos(rel), variant: heavy ? 1 : 0 });

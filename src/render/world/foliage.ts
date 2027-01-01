@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { centreX, dropAt, noise2, pathHalfWidth, RAVINE, terrainHeight } from '../../level/terrain';
+import { centreX, dropAt, noise2, pathHalfWidth, inRavine, terrainHeight } from '../../level/terrain';
 import type { LevelDef } from '../../level/types';
 import { rng } from '../../sim/math';
 import { edgeOf, type Placed } from '../../level/placement';
@@ -15,9 +15,9 @@ let wild: { x: number; z: number; h: number; r: number }[] | null = null;
 export function wildTrees() {
   if (wild) return wild;
   const r = rng(303); wild = [];
-  for (let i = 0; i < 900 && wild.length < 58; i++) {
-    const z = 18 - r() * 160, side = r() < 0.55 ? -1 : 1, off = pathHalfWidth(z) + 4 + r() * (side < 0 ? 26 : 60), x = centreX(z) + side * off;
-    if (Math.abs(x) > 108 || terrainHeight(x, z) < 1 || flat(x, z) > 0.75 || (z < RAVINE.near + 4 && z > RAVINE.far - 4) || wild.some((t) => Math.hypot(t.x - x, t.z - z) < 7)) continue;
+  for (let i = 0; i < 3200 && wild.length < 130; i++) {
+    const z = 18 - r() * 452, side = r() < 0.55 ? -1 : 1, off = pathHalfWidth(z) + 4 + r() * (side < 0 ? 26 : 60), x = centreX(z) + side * off;
+    if (Math.abs(x) > 108 || terrainHeight(x, z) < 1 || flat(x, z) > 0.75 || inRavine(z, 4) || wild.some((t) => Math.hypot(t.x - x, t.z - z) < 7)) continue;
     wild.push({ x, z, h: 5 + r() * 4.5, r: 0.45 + r() * 0.3 });
   }
   return wild;
@@ -43,11 +43,11 @@ export function createGrass(density: number, level: LevelDef) {
   const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), c = new Color(), gold = new Color(0x6f6b54), straw = new Color(0x5c5747), green = new Color(0x454d38), burnt = new Color(0x33302b), rot = level.structures.filter((s) => s.kind === 'corruption');
   const built = level.structures.filter((s): s is Placed => s.kind === 'asset');
   const blocked = level.structures.flatMap((s) => (s.kind === 'house' ? [[s.x, s.z, s.r + 0.3]] : s.kind === 'tower' || s.kind === 'pillar' ? [[s.x, s.z, s.r]] : []));
-  for (let z0 = 22; z0 > -146; z0 -= 12) {
-    const list: Matrix4[] = [], cols: Color[] = [], fieldy = z0 > -26 ? 1 : z0 > -80 ? 0.7 : 0.6;
+  for (let z0 = 22; z0 > -434; z0 -= 12) {
+    const list: Matrix4[] = [], cols: Color[] = [], fieldy = z0 > -26 ? 0.8 : z0 > -76 ? 0.55 : z0 > -160 ? 0.9 : z0 > -240 ? 0.75 : z0 > -340 ? 0.5 : 0.55;
     for (let i = 0; i < 4600 * density * fieldy; i++) {
       const z = z0 - r() * 12, w = pathHalfWidth(z), side = r() < 0.5 ? -1 : 1, x = centreX(z) + side * r() * (w + (side > 0 && dropAt(z) > 0.5 ? 1.4 : 9));
-      if (z < RAVINE.near + 2 && z > RAVINE.far - 3) continue;
+      if (inRavine(z, 3)) continue;
       const [gr, pv, bu, hot] = groundMix(x, z, rot); if (hot > 0.1 || pv > 0.4 || r() > gr * 1.15 || noise2(x * 0.33 + 20, z * 0.33) < 0.34 + r() * 0.16 || built.some((s) => Math.abs(s.z - z) < 9 && edgeOf(s, x, z) < -0.25 * s.scale) || flat(x, z) > 0.8 || blocked.some(([bx, bz, br]) => Math.hypot(bx - x, bz - z) < br)) continue;
       const patch = noise2(x * 0.2 + 8, z * 0.2), s = 0.75 + r() * 0.7, edge = Math.min(1, Math.abs(x - centreX(z)) / 7), tall = (0.6 + patch * 0.75) * (0.75 + r() * 0.5) * (0.7 + 0.55 * edge);
       list.push(m.compose(new Vector3(x, terrainHeight(x, z) - 0.03, z), q.setFromAxisAngle(up, r() * 6.28), new Vector3(s, s * tall, s)).clone());
@@ -57,9 +57,9 @@ export function createGrass(density: number, level: LevelDef) {
     const im = new InstancedMesh(geo, mat, list.length); list.forEach((x, i) => { im.setMatrixAt(i, x); im.setColorAt(i, cols[i]); });
     im.receiveShadow = true; im.computeBoundingSphere(); group.add(im); strips.push({ mesh: im, z: z0 - 6, full: list.length });
   }
-  const sm = new MeshStandardMaterial({ color: 0x66645f, roughness: 1, flatShading: true }), stones = new InstancedMesh(new IcosahedronGeometry(0.12, 1), sm, 1100);
-  for (let i = 0; i < 1100; i++) {
-    let z = 12 - r() * 210; if (z < RAVINE.near + 3 && z > RAVINE.far - 4) z -= 30;
+  const sm = new MeshStandardMaterial({ color: 0x66645f, roughness: 1, flatShading: true }), stones = new InstancedMesh(new IcosahedronGeometry(0.12, 1), sm, 2400);
+  for (let i = 0; i < 2400; i++) {
+    let z = 12 - r() * 520; if (inRavine(z, 4)) z -= 34;
     const x = centreX(z) + (r() - 0.5) * 2 * (pathHalfWidth(z) + 2), s = 0.22 + r() ** 4 * 1.7;
     stones.setMatrixAt(i, m.compose(new Vector3(x, terrainHeight(x, z) + 0.01, z), q.setFromAxisAngle(new Vector3(r(), r(), r()).normalize(), r() * 6), new Vector3(s, s * 0.6, s * (0.7 + r() * 0.5))));
   }
@@ -93,9 +93,9 @@ export function createCanopies(level: LevelDef) {
   const crown = (t: { x: number; z: number; h: number; r: number }, out: [Matrix4, Color][], n: number, k: number, red = 0) => { for (const p of acaciaPads(t).pads) for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * p.r, up = (1 - (d / p.r) ** 2) * p.r * 0.3; card(out, p.x + Math.sin(a) * d, p.y + 0.15 + up * r(), p.z + Math.cos(a) * d, (0.9 + r() * 0.7) * k, 0.8, (r() - 0.35) * 0.5 + up * 0.12, red); } };
   for (const s of level.structures) if (s.kind === 'tree') crown(s, near, 44, 1);
   for (const [i, t] of wildTrees().entries()) crown(t, far, 13, 1.75, i % 9 === 4 ? 1 : 0); // here and there one of the red trees from the sheet
-  for (let i = 0, n = 0; i < 1500 && n < 170; i++) {
-    const z = 18 - r() * 160, side = r() < 0.6 ? -1 : 1, x = centreX(z) + side * (pathHalfWidth(z) * (0.8 + r() * 0.3) + r() * 6), y = terrainHeight(x, z);
-    if ((z < RAVINE.near + 3 && z > RAVINE.far - 3) || y < -1 || flat(x, z) > 1.1 || level.structures.some((s) => 'x' in s && Math.hypot(s.x - x, s.z - z) < 3.4)) continue;
+  for (let i = 0, n = 0; i < 5000 && n < 420; i++) {
+    const z = 18 - r() * 452, side = r() < 0.6 ? -1 : 1, x = centreX(z) + side * (pathHalfWidth(z) * (0.8 + r() * 0.3) + r() * 6), y = terrainHeight(x, z);
+    if (inRavine(z, 3) || y < -1 || flat(x, z) > 1.1 || level.structures.some((s) => 'x' in s && Math.hypot(s.x - x, s.z - z) < 3.4)) continue;
     const R = 0.4 + r() * 0.6, red = noise2(x * 0.11 + 40, z * 0.11) > 0.66 ? 1 : 0; n++; for (let k = 0; k < 11; k++) { const a = r() * 6.28, d = r() * R; card(far, x + Math.sin(a) * d, y + R * (0.2 + r() * 0.75), z + Math.cos(a) * d, 0.7 + r() * 0.6, 0.3 + r() * 0.4, red ? -0.3 + r() * 0.5 : -0.42 + (r() - 0.5) * 0.4, red); }
   }
   // Cover: dense thorn and reed, chest high, so it reads at a glance as somewhere to hide.

@@ -19,6 +19,12 @@ export function houseSegments(s: StructureOf<'house'>) {
   return out;
 }
 
+/** Straight pieces of a wall laid along a circle. Ruined stretches come in long, uneven dips. */
+export function curveSegments(s: StructureOf<'curve'>) {
+  const n = Math.max(2, Math.round((Math.abs(s.b - s.a) * s.r) / 1.5)), w = 2 * (s.r + s.thick / 2) * Math.tan(Math.abs(s.b - s.a) / n / 2) + 0.04;
+  return Array.from({ length: n }, (_, i) => { const a = s.a + ((i + 0.5) / n) * (s.b - s.a), dip = Math.max(0, 0.5 + 0.5 * Math.sin(i * 0.8 + s.x + s.z * 0.7) + 0.35 * Math.sin(i * 2.3 + s.z)); return { x: s.x + Math.sin(a) * s.r, z: s.z + Math.cos(a) * s.r, yaw: a, w, h: Math.max(0.5, s.h * (1 - Math.min(0.85, s.ruin * dip * 1.15))) }; });
+}
+
 /** One tread per step, each just clear of the ramp beneath it. */
 export const stairTreads = (s: StructureOf<'stairs'>) => Array.from({ length: s.n }, (_, i) => { const z = s.z - (i + 0.5) * s.run; return { z, y: Math.max(terrainHeight(s.x, z - s.run / 2), terrainHeight(s.x, z + s.run / 2)) + 0.02 }; });
 
@@ -37,6 +43,12 @@ export function levelColliders(level: LevelDef): ColliderDef[] {
         for (const p of houseSegments(s)) box(p.x, terrainHeight(s.x, s.z) + p.h / 2 - 0.3, p.z, p.w, p.h + 0.6, 0.42, p.yaw);
         break;
       case 'wall': box(s.x, (s.y ?? terrainHeight(s.x, s.z)) + s.h / 2 - 0.3, s.z, s.len, s.h + 0.6, s.thick, s.yaw); break;
+      case 'curve': for (const p of curveSegments(s)) box(p.x, terrainHeight(p.x, p.z) + p.h / 2 - 0.3, p.z, p.w, p.h + 0.6, s.thick * 1.05, p.yaw); break;
+      case 'earthTower': box(s.x, terrainHeight(s.x, s.z) + s.h / 2 - 0.3, s.z, s.w * 1.06, s.h + 0.6, s.w * 1.06, s.yaw); break;
+      case 'granary': cyl(s.x, s.z, s.h * (s.fallen ? 0.42 : 0.38), s.fallen ? s.h * 0.55 : s.h * 1.2); break;
+      case 'palisade': box(s.x, terrainHeight(s.x, s.z) + s.h / 2 - 0.3, s.z, s.len, s.h + 0.6, 0.26, s.yaw); break;
+      case 'tent': box(s.x, terrainHeight(s.x, s.z) + 0.8, s.z, 2.3 * s.s, 2.2, 2.7 * s.s, s.yaw); break;
+      case 'rack': for (const k of [-1, 1]) cyl(s.x + Math.cos(s.yaw) * (s.w / 2) * k, s.z - Math.sin(s.yaw) * (s.w / 2) * k, 0.1, s.h); break;
       case 'tower': cyl(s.x, s.z, s.r * 1.08, s.h); break;
       case 'pillar': cyl(s.x, s.z, s.r * 1.15, s.broken ? s.h * 0.45 : s.h); break;
       case 'stele': box(s.x, terrainHeight(s.x, s.z) + s.h / 2, s.z, 1.0, s.h, 0.5, s.yaw); break;
@@ -70,7 +82,7 @@ export function levelColliders(level: LevelDef): ColliderDef[] {
     if (i.id === 'lore-plaque') box(i.x, terrainHeight(i.x, i.z) + 0.9, i.z, 1.2, 1.8, 0.4, -0.5);
   }
   // Unseen rails along the cliff edge, so a dodge near the drop is never a death.
-  for (let z = 16; z > -88; z -= 2) {
+  for (let z = 16; z > -238; z -= 2) {
     if (dropAt(z) < 0.02) continue;
     const x0 = centreX(z) + pathHalfWidth(z), x1 = centreX(z - 2) + pathHalfWidth(z - 2);
     out.push({ shape: 'box', x: (x0 + x1) / 2 + 0.7, y: terrainHeight(x0, z) + 1.5, z: z - 1, hx: 0.3, hy: 3, hz: Math.hypot(1, (x1 - x0) / 2) + 0.25, yaw: Math.atan2(x0 - x1, 2), rail: true });

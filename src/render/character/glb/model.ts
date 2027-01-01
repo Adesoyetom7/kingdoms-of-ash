@@ -7,7 +7,7 @@ import { readRest, type Rest } from './rest';
 
 export interface LoadedModel { spec: ModelSpec; scene: Object3D; rest: Rest; weapon: Object3D; offhand?: Object3D }
 const models = new Map<Kind, LoadedModel>(), textures = new Map<string, Texture>();
-export const modelFor = (k: Kind) => models.get(k);
+export const modelFor = (k: Kind) => models.get(k === 'straggler' || k === 'commander' ? 'soldier' : k === 'general' ? 'guardian' : k);
 export const clothImage = (url: string) => textures.get(url)!;
 
 /** Fetches every character file once, before the first frame. A file that fails leaves that character on its built-in body. */

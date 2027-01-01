@@ -10,6 +10,7 @@ import { acacia, arch, brick, drape, house, pillar, stairs, stall, tower, wall }
 import { Batch, block, L, rock } from './batch';
 import { hasAsset, standIns } from './assets';
 import { wildTrees } from './foliage';
+import { curve, earthTower, granary, palisade, rack, tent } from './village';
 
 const ASHFOLK: Record<StructureOf<'ashfolk'>['pose'], PoseSpec> = {
   kneel: { hip: [0, -0.46, 0], spine: [0.7, 0, 0], head: [0.7, 0, 0], handL: [0.06, 1.0, 0.3], handR: [-0.06, 1.0, 0.3], palmL: [0, 1, 0.2], blade: [0, 1, 0.2], footL: [0.14, 0.03, -0.38], footR: [-0.14, 0.03, -0.38], pitchL: 0.9, pitchR: 0.9 },
@@ -86,6 +87,12 @@ function structure(b: Batch, s: Structure, r: () => number) {
     case 'tower': return tower(b, s, r);
     case 'pillar': return pillar(b, s, r);
     case 'tree': return acacia(b, s);
+    case 'curve': return curve(b, s, r);
+    case 'earthTower': return earthTower(b, s, r);
+    case 'granary': return granary(b, s, r);
+    case 'palisade': return palisade(b, s, r);
+    case 'tent': return tent(b, s, r);
+    case 'rack': return rack(b, s, r);
     case 'arch': return arch(b, s, r);
     case 'stall': return stall(b, s, r);
     case 'drape': return drape(b, s);

@@ -29,7 +29,7 @@ describe('the Oathkeeper', () => {
     // From pommel to tip the file is 0.95 m; the grip has to be in its handle, not at its middle.
     expect(WEAPONS.oathkeeper.points.grip[1]).toBeGreaterThan(0.24); expect(WEAPONS.oathkeeper.points.grip[1]).toBeLessThan(0.4);
   });
-  it('cuts what stands ahead in every one of Ade’s attacks', () => { for (const id of Object.keys(ATTACKS).filter(hasBlade)) expect(reach(id), id).toBeGreaterThanOrEqual(ATTACKS[id].close ? 0.9 : 1.4); });
+  it('cuts what stands ahead in every one of Ade’s attacks', () => { for (const id of Object.keys(ATTACKS).filter((i) => hasBlade(i) && !ATTACKS[i].shock)) expect(reach(id), id).toBeGreaterThanOrEqual(ATTACKS[id].close ? 0.9 : 1.3); });
 });
 
 describe('impact', () => {

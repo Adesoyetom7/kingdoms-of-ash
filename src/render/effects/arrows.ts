@@ -39,7 +39,7 @@ export class PickupView {
   readonly group = new Group(); private items = new Map<string, Object3D>();
   sync(sim: Simulation) {
     for (const i of sim.level.interactables) {
-      if (i.kind !== 'pickup' && i.kind !== 'altar') continue; const on = sim.progress.open(i); let o = this.items.get(i.id);
+      if (i.kind !== 'pickup' && i.kind !== 'altar') continue; const on = sim.progress.left(i); let o = this.items.get(i.id);
       if (!o && !i.from) { o = this.build(i.gives!); if (!o) continue; const g = sim.physics.groundBelow({ x: i.x, y: (i.y ?? sim.groundY(i.x, i.z)) + 0.5, z: i.z }, 3) ?? i.y ?? 0; o.position.set(i.x, (i.y ?? g) + 0.03, i.z); o.rotation.y = i.yaw ?? 0; this.items.set(i.id, o); this.group.add(o); }
       if (o) o.visible = on;
     }
@@ -53,5 +53,5 @@ export class PickupView {
     o.traverse((n) => { if ((n as Mesh).isMesh) n.castShadow = true; }); return o;
   }
   /** Where to let a little light catch on what is still waiting to be taken. */
-  *waiting(sim: Simulation) { for (const i of sim.level.interactables) if ((i.kind === 'pickup' || i.kind === 'altar') && sim.progress.open(i)) { const at = sim.progress.placeOf(i); yield { x: at.x, y: (this.items.get(i.id)?.position.y ?? at.y ?? sim.groundY(at.x, at.z)) + 0.2, z: at.z, great: i.kind === 'altar' }; } }
+  *waiting(sim: Simulation) { for (const i of sim.level.interactables) if ((i.kind === 'pickup' || i.kind === 'altar') && sim.progress.left(i)) { const at = sim.progress.placeOf(i); yield { x: at.x, y: (this.items.get(i.id)?.position.y ?? at.y ?? sim.groundY(at.x, at.z)) + 0.2, z: at.z, great: i.kind === 'altar' }; } }
 }

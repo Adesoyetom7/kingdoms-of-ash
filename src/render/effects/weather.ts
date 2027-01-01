@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, Group, InstancedBufferAttribute, InstancedBufferGeometry, LineSegments, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import { ATMOSPHERE, moodAt, shower, WEATHER } from '../../config/atmosphere';
-import { centreX, pathHalfWidth, RAVINE, terrainHeight } from '../../level/terrain';
+import { centreX, pathHalfWidth, inRavine, terrainHeight } from '../../level/terrain';
 import { rng } from '../../sim/math';
 
 /** Shared by every surface that gets wet, and by the sky when it lightens. */
@@ -19,7 +19,7 @@ function createRain(n: number) {
 }
 /** Slow banks of fog lying along the road. They thin out as the camera comes near, so they never hide a fight. */
 function createMist(n: number) {
-  const r = rng(31), at = new Float32Array(n * 4); for (let i = 0; i < n; i++) { let z = 16 - (i / n) * 200; if (z < RAVINE.near + 2 && z > RAVINE.far - 2) z += 30; const x = centreX(z) + (r() - 0.5) * 2 * (pathHalfWidth(z) + 3); at.set([x, terrainHeight(x, z) + 0.25, z, 5 + r() * 6], i * 4); }
+  const r = rng(31), at = new Float32Array(n * 4); for (let i = 0; i < n; i++) { let z = 16 - (i / n) * 500; if (inRavine(z, 2)) z += 30; const x = centreX(z) + (r() - 0.5) * 2 * (pathHalfWidth(z) + 3); at.set([x, terrainHeight(x, z) + 0.25, z, 5 + r() * 6], i * 4); }
   const base = new PlaneGeometry(1, 1), g = new InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv); g.setAttribute('aAt', new InstancedBufferAttribute(at, 4)); g.instanceCount = n;
   const mat = new ShaderMaterial({ ...blend, uniforms: { uTime: { value: 0 }, uA: { value: 0 } },
     vertexShader: `attribute vec4 aAt; uniform float uTime; varying vec2 vUv; varying float vI, vF; void main(){ vUv=uv; vI=aAt.x*1.7+aAt.z; vec3 c=aAt.xyz; c.x+=sin(uTime*0.05+vI)*2.4; c.z+=cos(uTime*0.04+vI*1.3)*1.6; float d=distance(c,cameraPosition); vF=smoothstep(4.5,11.0,d)*smoothstep(62.0,34.0,d);

@@ -1,9 +1,9 @@
 // Makes the runtime copies of the official Ashbound assets from the untouched masters:
-// node scripts/optimize-ashbound.mjs <folder with ashbound_soldier.glb, ashbound_blade.glb, fallen_sun_shield.glb> [out folder]
+// node scripts/optimize-ashbound.mjs <folder with ashbound_soldier.glb, ashbound_blade.glb, fallen_sun_shield.glb> [out folder]   (run borrow-clips.mjs on the soldier first, see docs/ASHBOUND.md)
 // Geometry, skeleton and clips are kept. Textures become WebP (the hand-held pieces at 1024, which is still 15 pixels a centimetre
 // on the shield), dead animation tracks go, and each gets an emission map holding only its painted fractures.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,17 +14,19 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { loadRig } from './rig.mjs';
 
 const [, , from, to = 'public/models/private'] = process.argv;
-if (!from) { console.error('usage: node scripts/optimize-ashbound.mjs <masters folder> [out folder]'); process.exit(1); }
+if (!from) { console.error('usage: node scripts/optimize-ashbound.mjs <masters folder> [out folder]   (run borrow-clips.mjs on the soldier first, see docs/ASHBOUND.md)'); process.exit(1); }
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const py = (...a) => execFileSync('python3', ['-I', ...a], { stdio: ['ignore', 'inherit', 'inherit'] }), mask = fileURLToPath(new URL('./corruption-mask.py', import.meta.url));
 mkdirSync(to, { recursive: true });
 
-for (const [file, out, size] of [['ashbound_soldier', 'ashbound-soldier', 2048], ['ashbound_blade', 'ashbound-blade', 1024], ['fallen_sun_shield', 'fallen-sun-shield', 1024]]) {
+const LIST = [['ashbound_soldier', 'ashbound-soldier', 2048], ['ashbound_blade', 'ashbound-blade', 1024], ['fallen_sun_shield', 'fallen-sun-shield', 1024], ['corrupted_brute_animated', 'corrupted-brute', 2048], ['ashbreaker_maul', 'ashbreaker-maul', 1024], ['hollow_general_animated', 'hollow-general', 2048], ['crownslayer', 'crownslayer', 1024]];
+for (const [file, out, size] of LIST) {
+  if (!existsSync(join(from, `${file}.glb`))) { console.log(`${file}: not in the folder, left alone`); continue; }
   const src = join(from, `${file}.glb`), dst = join(to, `${out}.glb`), doc = await io.read(src), root = doc.getRoot(), mat = root.listMaterials()[0], prim = root.listMeshes()[0].listPrimitives()[0], tmp = mkdtempSync(join(tmpdir(), 'ash-'));
   const count = () => ({ clips: root.listAnimations().length, joints: root.listSkins()[0]?.listJoints().length ?? 0, triangles: prim.getIndices().getCount() / 3 }), before = JSON.stringify(count());
   let eyes = '-';
-  if (before.includes('"clips":14')) {
+  if (file === 'ashbound_soldier') {
     // The eyes: triangles on the front of the helmet at eye height.
     const P = prim.getAttribute('POSITION'), U = prim.getAttribute('TEXCOORD_0'), I = prim.getIndices(), list = [];
     for (let i = 0; i < I.getCount(); i += 3) { const v = [0, 1, 2].map((k) => I.getScalar(i + k)), p = v.map((k) => P.getElement(k, [])), y = (p[0][1] + p[1][1] + p[2][1]) / 3, z = (p[0][2] + p[1][2] + p[2][2]) / 3; if (y > 1.52 && y < 1.68 && z > 0) list.push(v.map((k) => U.getElement(k, []))); }

@@ -10,7 +10,7 @@ export const ATMOSPHERE = {
   wind: [1.9, 0.7] as const,
   shadow: { size: 2048, extent: 24, /** Width of the soft edge, and how much of the light it takes away: cloud light reaches everywhere. */ soft: 4.5, strength: 0.62 },
   /** Ground fog lying in the low places. */
-  mist: { count: 46, alpha: 0.2 },
+  mist: { count: 112, alpha: 0.2 },
   /** Warm light of the fires: strength and reach in metres. The cool air around them is what makes them welcome. */
   fire: { color: 0xff8a3c, strength: 15, reach: 13 },
 } as const;
@@ -31,13 +31,21 @@ export const WEATHER = {
 /** How each stretch of the road feels. Values blend from one to the next as Ade walks north. Fog and light are multiples of the region's own. */
 export interface Mood { z: number; fog: number; light: number; mist: number; rain: number; tint: readonly [number, number, number] }
 export const MOODS: readonly Mood[] = [
-  { z: 24, fog: 0.95, light: 0.9, mist: 0.8, rain: 0.5, tint: [0.95, 1, 1.06] }, // the shelter and the fields: grey morning
-  { z: -28, fog: 1, light: 0.95, mist: 0.9, rain: 0.8, tint: [0.97, 1, 1.03] },
-  { z: -48, fog: 1.45, light: 0.84, mist: 1.3, rain: 0.9, tint: [0.97, 1, 1.02] }, // the dead village: close and damp
-  { z: -84, fog: 0.9, light: 1.1, mist: 0.6, rain: 0.3, tint: [1.04, 1.01, 0.97] }, // the ancestors' ground: the cloud thins
-  { z: -102, fog: 0.95, light: 1.02, mist: 0.4, rain: 0.8, tint: [0.96, 1, 1.05] },
-  { z: -130, fog: 1.15, light: 0.92, mist: 0.9, rain: 1, tint: [0.97, 1, 1.02] },
-  { z: -165, fog: 1, light: 0.95, mist: 0.5, rain: 0.25, tint: [1.05, 0.98, 0.95] }, // the court: embers in the air
+  { z: 24, fog: 0.95, light: 0.84, mist: 0.9, rain: 0.5, tint: [0.92, 1, 1.09] }, // the shelter and the fields: before the day has warmed
+  { z: -28, fog: 1, light: 0.88, mist: 0.9, rain: 0.8, tint: [0.95, 1, 1.05] },
+  { z: -52, fog: 1.35, light: 0.76, mist: 1.3, rain: 0.9, tint: [0.96, 1, 1.03] }, // the dead village: close and damp
+  { z: -82, fog: 1.25, light: 0.7, mist: 1.2, rain: 0.35, tint: [0.9, 1.02, 1.02] }, // under the old trees: green shade
+  { z: -102, fog: 1, light: 0.78, mist: 0.7, rain: 0.1, tint: [1, 1, 0.97] }, // the hunter's fire
+  { z: -146, fog: 1.3, light: 0.72, mist: 1.4, rain: 0.5, tint: [0.92, 1.01, 1.03] },
+  { z: -176, fog: 0.9, light: 0.94, mist: 0.5, rain: 1, tint: [0.9, 0.99, 1.1] }, // the cliff road: wind and open rain
+  { z: -232, fog: 1.05, light: 0.8, mist: 0.6, rain: 0.9, tint: [0.96, 0.99, 1.04] },
+  { z: -258, fog: 1.1, light: 0.72, mist: 0.5, rain: 0.35, tint: [1.08, 0.97, 0.92] }, // the commander's yard: lit by its own fires
+  { z: -292, fog: 0.85, light: 0.98, mist: 0.4, rain: 0.9, tint: [0.92, 1, 1.08] }, // the bridge: everything falls away
+  { z: -320, fog: 1.15, light: 0.78, mist: 0.9, rain: 0.8, tint: [0.97, 1, 1.02] },
+  { z: -350, fog: 0.95, light: 0.95, mist: 0.6, rain: 0.15, tint: [1.07, 1.01, 0.9] }, // the sanctuary: the cloud thins, and the light goes gold
+  { z: -394, fog: 0.85, light: 1.1, mist: 0.7, rain: 0, tint: [1.16, 1.03, 0.82] },
+  { z: -420, fog: 1.2, light: 0.74, mist: 1, rain: 1, tint: [0.94, 1, 1.05] }, // the Warfield
+  { z: -470, fog: 1, light: 0.72, mist: 0.5, rain: 0.25, tint: [1.08, 0.95, 0.9] }, // the court: embers in the air
 ];
 export function moodAt(z: number): Omit<Mood, 'z'> {
   let i = 0; while (i < MOODS.length - 2 && z < MOODS[i + 1].z) i++; const a = MOODS[i], b = MOODS[i + 1], k = Math.min(1, Math.max(0, (a.z - z) / (a.z - b.z))), s = k * k * (3 - 2 * k), m = (x: number, y: number) => x + (y - x) * s;

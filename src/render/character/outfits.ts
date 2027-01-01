@@ -201,6 +201,7 @@ const shards = (n: number, r: number, color: number, y = 0.2) => join(Array.from
 }));
 
 export function createOutfit(kind: Kind): Outfit {
+  if (kind === 'straggler' || kind === 'commander') return createOutfit('soldier'); if (kind === 'general') return createOutfit('guardian');
   switch (kind) {
     case 'ade': return {
       body: [

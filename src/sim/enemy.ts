@@ -22,7 +22,7 @@ export const MODES: Record<EnemyMode, EnemyMode[]> = {
   suspicious: ['alerted', 'returning', 'pursuit'], alerted: ['pursuit'],
   pursuit: ['positioning', 'preparing', 'suspicious', 'returning', 'attacking'], positioning: ['pursuit', 'preparing', 'guarding', 'suspicious', 'returning', 'attacking'],
   preparing: ['positioning', 'attacking', 'guarding', 'pursuit', 'suspicious', 'returning'], attacking: ['recovering', 'staggered'], guarding: ['positioning', 'attacking', 'preparing', 'returning', 'staggered'],
-  staggered: ['recovering'], recovering: ['positioning', 'returning', 'suspicious', 'attacking', 'pursuit'], returning: ['idle', 'patrol', 'suspicious', 'alerted', 'pursuit'], dead: [],
+  staggered: ['recovering'], recovering: ['positioning', 'preparing', 'returning', 'suspicious', 'attacking', 'pursuit'], returning: ['idle', 'patrol', 'suspicious', 'alerted', 'pursuit'], dead: [],
 };
 const FIGHTING = new Set<EnemyMode>(['pursuit', 'positioning', 'preparing', 'attacking', 'guarding', 'staggered', 'recovering']);
 /** Is it in the fight, as opposed to unaware, wondering or walking home? */
@@ -39,7 +39,7 @@ const post = (s: Spawn): EnemyMode => (s.behaviour === 'patrol' && s.patrol ? 'p
 export function setMode(e: Actor, mode: EnemyMode) { const b = e.brain!; if (b.mode === mode) return; b.mode = mode; b.modeT = 0; b.route = null; b.routeT = 0; if (mode !== 'guarding') b.shieldT = 0; }
 
 const current = (b: EnemyBrain): { attacks: AttackChoice[]; cooldown: [number, number]; speed: number } =>
-  b.phase > 0 && b.def.phases ? b.def.phases[b.phase - 1] : { attacks: b.def.attacks, cooldown: b.def.cooldown, speed: 1 };
+  b.phase > 0 && b.def.stages ? b.def.stages[b.phase - 1] : b.phase > 0 && b.def.phases?.length ? b.def.phases[b.phase - 1] : { attacks: b.def.attacks, cooldown: b.def.cooldown, speed: 1 };
 
 export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
   const b = e.brain!, s = e.state, hero = sim.hero;
@@ -58,7 +58,7 @@ export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
     case 'attack': return updateAttack(sim, e, dt);
     case 'dormant':
       stop();
-      if (b.def.kind !== 'guardian' && dist2D(e.pos, hero.pos) < (sim.player.crouching ? 2.5 : 6.5) && inView(sim, e)) sim.wake(e);
+      if (b.def.phases) return; if (b.spawn.waits ? sim.stirs(e) : dist2D(e.pos, hero.pos) < (sim.player.crouching ? 2.5 : 6.5) && inView(sim, e)) sim.wake(e);
       return;
     case 'rise':
       stop();
@@ -77,13 +77,14 @@ export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
     case 'executed':
       stop();
       if (s.t >= s.dur) {
-        if (isElite(e) && b.phase < b.def.phases!.length) sim.beginPhase(e);
+        if (e.hp > 0) { e.posture = 0; b.hardened = 1.6; b.cooldown = 0.5; setState(e, 'rise', 0.9); } // it took him to his knees, and he has more in him
+        else if (isElite(e) && b.phase < b.def.phases!.length) sim.beginPhase(e);
         else sim.killEnemy(e, hero, true);
       }
       return;
     case 'phaseShift':
       stop();
-      e.hp = e.maxHp * clamp(s.t / 1.6, 0.02, 1);
+      if (!b.def.stages) e.hp = e.maxHp * clamp(s.t / 1.6, 0.02, 1);
       e.yaw = turnTo(e.yaw, yawTo(e.pos, hero.pos), 3 * dt);
       if (!s.fired && s.t > 1.35) { s.fired = true; sim.phaseBurst(e); }
       if (s.t >= s.dur) setState(e, 'move');
@@ -96,6 +97,7 @@ export function updateEnemy(sim: Simulation, e: Actor, dt: number) {
       return;
   }
 
+  const turn = b.def.stages?.[b.phase]; if (turn && engaged(e) && e.hp / e.maxHp <= turn.at) return sim.beginStage(e);
   look(sim, e, dt);
   switch (b.mode) {
     case 'idle': case 'patrol': return watch(sim, e, dt);
@@ -221,6 +223,9 @@ function fight(sim: Simulation, e: Actor, dt: number) {
     if (there || b.unseen > (d.memory ?? 8)) { b.awareness = 0.6; b.patrolWait = ENEMY_AI.search; setMode(e, 'suspicious'); b.modeT = ENEMY_AI.look; return; }
     go(sim, e, b.seen, d.chaseSpeed * cur.speed, dt, true); return;
   }
+  // No way to reach him: behind the shield while the arrows come, and back a few steps out of their path between them.
+  b.cutOff = b.route === null && dist > 3.5 && b.routeT > 0 ? (b.cutOff ?? 0) + dt : 0;
+  if (b.cutOff > 0.5) { sim.releaseToken(e); return pinned(sim, e, toHero, dist, dt); }
   const threat = shield(sim, e, dist, toHero);
   if (b.mode === 'guarding') {
     b.shieldT -= dt; e.yaw = turnTo(e.yaw, toHero, d.turnRate * 0.8 * dt); if (dist > d.holdRange + 1.5 || (b.shieldT <= 0 && !threat)) { setMode(e, 'positioning'); return; }
@@ -255,6 +260,15 @@ function fight(sim: Simulation, e: Actor, dt: number) {
   const bx = e.pos.x + Math.sin(yaw) * 0.9, bz = e.pos.z + Math.cos(yaw) * 0.9;
   if (b.strafe && b.stuck > 0.4) { b.strafe = -b.strafe; b.stuck = 0; }
   if (speed > 0.1 && sim.physics.groundBelow({ x: bx, y: e.pos.y + 1, z: bz }, 2.4) !== null) { steer(sim, e, yaw, speed, dt, false); detour(e, dt); } else { e.vx *= 0.85; e.vz *= 0.85; }
+}
+
+/** Shot at from across a gap. It cannot answer, so it makes itself hard to hit, and lowers the shield often enough to be worth waiting for. */
+function pinned(sim: Simulation, e: Actor, toHero: number, dist: number, dt: number) {
+  const b = e.brain!, d = b.def, bow = sim.hero.state.name === 'aim' && Math.abs(wrap(yawTo(sim.hero.pos, e.pos) - sim.hero.yaw)) < 0.3; e.yaw = turnTo(e.yaw, toHero, d.turnRate * dt); b.routeT -= dt; if (b.routeT <= 0) b.route = sim.nav.path(e.pos, sim.hero.pos, e.radius), b.routeT = NAV.again * 3;
+  if (b.mode === 'guarding') { e.vx *= 0.8; e.vz *= 0.8; if ((b.shieldT -= dt) <= 0) { setMode(e, 'positioning'); b.shieldRest = 1.9; } return; }
+  if (d.shield && bow && b.shieldRest <= 0 && (e.sinceHurt < 5 || sim.random() < dt * 1.2)) { setMode(e, 'guarding'); b.shieldT = 1.4; b.blocks = 0; return; }
+  if (b.mode !== 'positioning') setMode(e, 'positioning'); b.strafeT -= dt; if (b.strafeT <= 0) { b.strafeT = 1 + sim.random() * 1.6; b.strafe = sim.random() < 0.3 ? 0 : b.strafe > 0 ? -1 : 1; }
+  const home = dist2D(e.pos, b.spawn), yaw = home > 5 ? yawTo(e.pos, { ...e.pos, x: b.spawn.x, z: b.spawn.z }) : toHero + Math.PI / 2 * b.strafe; if (b.strafe || home > 5) steer(sim, e, yaw, d.strafeSpeed * 1.25, dt, false); else { e.vx *= 0.85; e.vz *= 0.85; } void dist;
 }
 
 /** Which way to circle to open the gap between it and its nearest neighbour around Ade: 1, -1, or 0 when there is room. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACKS } from '../src/config/attacks';
 import { ENEMIES } from '../src/config/enemies';
-import { PLAYER } from '../src/config/tuning';
+import { GROUP, PLAYER } from '../src/config/tuning';
 import { FALLEN_HOMELAND } from '../src/level/fallenHomeland';
 import { Simulation } from '../src/sim/simulation';
 import { setState } from '../src/sim/state';
@@ -74,12 +74,12 @@ describe('player defence', () => {
   });
   it('perilous attacks go through a guard', async () => {
     const { sim, attack, run } = await duel('brute', 2.2);
-    run(0.3, { pressed: { block: true }, blockHeld: true }); attack('bruteSlam'); run(1.36, { blockHeld: true });
+    run(0.3, { pressed: { block: true }, blockHeld: true }); attack('bruteSlam'); run(ATTACKS.bruteSlam.windup + 0.16, { blockHeld: true });
     expect(sim.hero.hp).toBe(PLAYER.maxHp - ATTACKS.bruteSlam.damage * (1 - PLAYER.armour)); expect(sim.hero.state.name).toBe('knockdown');
   });
   it('a late dodge avoids a perilous attack and grants focus', async () => {
     const { sim, attack, run, saw } = await duel('brute', 2.2);
-    attack('bruteSlam'); run(1.1); run(0.3, { pressed: { dodge: true }, moveX: 1 });
+    attack('bruteSlam'); run(ATTACKS.bruteSlam.windup - 0.15); run(0.3, { pressed: { dodge: true }, moveX: 1 });
     expect(sim.hero.hp).toBe(PLAYER.maxHp); expect(saw('perfectDodge')).toBe(1); expect(sim.player.focus).toBeGreaterThan(0);
   });
   it('a drained guard breaks', async () => {
@@ -107,7 +107,7 @@ describe('posture and execution', () => {
     run(ENEMIES.soldier.brokenTime + 1);
     expect(foe.state.name).not.toBe('broken'); expect(foe.posture).toBeLessThan(foe.maxPosture);
   });
-  it('the Guardian needs two executions, and the second ends the slice', async () => {
+  it('the Guardian needs two executions, and the second is final', async () => {
     const { foe, run, saw, sim } = await duel('guardian');
     foe.brain!.guardStreak = 0; foe.brain!.def = { ...foe.brain!.def, guard: undefined };
     foe.hp = 1; run(0.5, { pressed: { light: true } });
@@ -116,12 +116,12 @@ describe('posture and execution', () => {
     expect(foe.brain!.phase).toBe(1); expect(foe.maxHp).toBe(ENEMIES.guardian.phases![0].hp); expect(foe.state.name).not.toBe('phaseShift');
     setState(foe, 'move'); setState(sim.hero, 'move'); foe.brain!.cooldown = 1e9; foe.brain!.hasToken = false; foe.hp = 1; foe.pos = { ...sim.hero.pos, z: sim.hero.pos.z - 1.6 }; sim.physics.place(foe); sim.hero.yaw = Math.PI;
     run(0.6, { pressed: { light: true } }); run(0.1, { pressed: { interact: true } }); run(13);
-    expect(foe.state.name).toBe('dead'); expect(saw('victory')).toBe(1);
+    expect(foe.state.name).toBe('dead'); expect(saw('death')).toBe(1);
   });
 });
 
 describe('group fights', () => {
-  it('never lets two enemies attack at the same time', async () => {
+  it('never lets more than two of three enemies attack at once', async () => {
     const at = (id: string, x: number) => ({ id, kind: 'soldier' as const, x, z: 0, yaw: 0, behaviour: 'idle' as const });
     const sim = await Simulation.create({ ...FALLEN_HOMELAND, spawns: [at('a', -2), at('b', 0), at('c', 2)], triggers: [], structures: [] });
     sim.hero.maxHp = sim.hero.hp = 1e6;
@@ -131,6 +131,6 @@ describe('group fights', () => {
       most = Math.max(most, sim.actors.filter((a) => a.brain && a.state.name === 'attack').length);
       attacks += sim.drain().filter((e) => e.type === 'telegraph').length;
     }
-    expect(most).toBe(1); expect(attacks).toBeGreaterThan(5);
+    expect(most).toBeLessThanOrEqual(GROUP.tokens[3]); expect(attacks).toBeGreaterThan(5);
   });
 });

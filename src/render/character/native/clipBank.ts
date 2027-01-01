@@ -12,7 +12,7 @@ export class Pose {
 interface Bank { frames: number; duration: number; q: Float32Array; hip: Float32Array; root: Float32Array; low: Float32Array; plant: Uint8Array }
 
 const a = new Quaternion(), b = new Quaternion(), v = new Vector3(), w = new Vector3();
-const LOOPS = new Set(['Idle', 'Walking', 'Running', 'RunFast', 'Unsteady_Walk', 'Sneaky_Walk', 'Cautious_Crouch_Walk_Forward', 'Cautious_Crouch_Walk_Left', 'Walk_Forward_with_Bow_Aimed', 'CrouchLookAroundBow']);
+const LOOPS = new Set(['Idle', 'Idle_02', 'walking_2', 'Injured_Walk', 'Walking', 'Running', 'RunFast', 'Unsteady_Walk', 'Sneaky_Walk', 'Cautious_Crouch_Walk_Forward', 'Cautious_Crouch_Walk_Left', 'Walk_Forward_with_Bow_Aimed', 'CrouchLookAroundBow']);
 
 /** Quaternion blend along the short way, written straight into an array. */
 export function mix(out: Float32Array, o: number, x: number, y: number, z: number, W: number, k: number) {
@@ -60,7 +60,7 @@ export class ClipBank {
 
   /** Writes a moment of a clip into a pose. `air` takes the clip's own height out, for moves whose height the game decides. */
   sample(name: string, time: number, out: Pose, o: { mirror?: boolean; aim?: number; air?: boolean; lift?: number; loop?: boolean } = {}): number {
-    const c = this.clips.get(name) ?? this.clips.get('Idle')!, J = this.joints.length; let f = time * FPS;
+    const c = this.clips.get(name) ?? this.clips.get('Idle') ?? this.clips.values().next().value!, J = this.joints.length; let f = time * FPS;
     if (o.loop) { const L = c.frames - 1; f = ((f % L) + L) % L; } else f = Math.max(0, Math.min(c.frames - 1.001, f));
     const i = Math.floor(f), k = f - i, A = i * J * 4, B = Math.min(c.frames - 1, i + 1) * J * 4, q = c.q, d = out.q;
     for (let j = 0; j < J; j++) {

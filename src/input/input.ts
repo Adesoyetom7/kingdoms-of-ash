@@ -1,7 +1,7 @@
 import { AIM_VIEW, CAMERA } from '../config/tuning';
 import { emptyInput, type ActionName, type InputFrame } from '../sim/types';
 
-const KEYS: Record<string, ActionName> = { KeyR: 'heavy', Space: 'dodge', KeyQ: 'lock', Tab: 'lock', KeyE: 'interact', KeyF: 'heal', KeyJ: 'light', KeyK: 'heavy', KeyL: 'block', KeyV: 'jump', KeyG: 'ability', KeyC: 'crouch', Digit1: 'arm1', Digit2: 'arm2', Digit3: 'arm3', Digit4: 'arm4' };
+const KEYS: Record<string, ActionName> = { KeyR: 'heavy', Space: 'dodge', KeyQ: 'lock', Tab: 'lock', KeyE: 'interact', KeyF: 'heal', KeyJ: 'light', KeyK: 'heavy', KeyL: 'block', KeyV: 'jump', KeyG: 'ability', KeyC: 'crouch', KeyX: 'throw', Digit1: 'arm1', Digit2: 'arm2', Digit3: 'arm3', Digit4: 'arm4' };
 const PAD: [number, ActionName][] = [[5, 'light'], [7, 'heavy'], [4, 'block'], [1, 'dodge'], [11, 'lock'], [0, 'interact'], [2, 'heal'], [3, 'jump'], [12, 'ability'], [13, 'crouch'], [14, 'arm2'], [15, 'arm3']];
 
 /** Turns devices into InputFrames. Rebinding or touch controls would be added here and nowhere else. */

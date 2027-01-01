@@ -28,8 +28,8 @@ async function field(soldiers: Place[], ade: Place, walls: [number, number, numb
 }
 
 describe('Ashbound Soldier: figures', () => {
-  it('keeps the brief: 60 health, 8 and 14 damage, 50 posture, a little slower than Ade runs', () => {
-    expect([S.hp, S.posture, ATTACKS.soldierSlash.damage, ATTACKS.soldierHeavy.damage]).toEqual([100, 64, 9, 17]); expect(S.chaseSpeed).toBeLessThan(PLAYER.runSpeed); expect(S.chaseSpeed).toBeGreaterThan(PLAYER.runSpeed * 0.7);
+  it('is a real danger to a man of 250 health, and a little slower than Ade runs', () => {
+    expect([S.hp, S.posture, ATTACKS.soldierSlash.damage, ATTACKS.soldierHeavy.damage]).toEqual([130, 94, 14, 25]); expect(S.chaseSpeed).toBeLessThan(PLAYER.runSpeed); expect(S.chaseSpeed).toBeGreaterThan(PLAYER.runSpeed * 0.7);
   });
   it('strikes when the clip strikes, with the real blade, and gives at least 0.4 s of warning', () => {
     for (const id of IDS) { const a = ATTACKS[id], c = ASHBOUND_ATTACKS[id]; expect(hasBlade(id), id).toBe(true); expect(attackClipTime(id, a, a.windup), id).toBeCloseTo(c.hit, 5); expect(attackClipTime(id, a, a.windup + a.active), id).toBeCloseTo(c.through, 5); expect(a.windup, id).toBeGreaterThanOrEqual(0.4); expect(a.recovery === 0.16 || a.recovery >= 0.8, id).toBe(true); }

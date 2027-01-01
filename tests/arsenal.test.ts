@@ -33,8 +33,8 @@ describe('bare hands', () => {
     const hit = d.events.find((e) => e.type === 'hit'); expect(hit && hit.type === 'hit' && hit.damage).toBe(12);
   });
   it('lands the whole chain on a soldier who stands still', async () => {
-    const d = await duel('soldier', 1.3, 'fists'); d.foe.maxHp = d.foe.hp = 9999; d.foe.maxPosture = 9999; for (let i = 0; i < 9; i++) d.run(0.16, { pressed: { light: true } }); d.run(0.6);
-    expect(d.events.filter((e) => e.type === 'hit').length).toBe(d.events.filter((e) => e.type === 'swing').length);
+    const d = await duel('soldier', 1.3, 'fists'); d.foe.maxHp = d.foe.hp = 9999; d.foe.maxPosture = 9999; d.foe.brain!.stunHits = -99; for (let i = 0; i < 9; i++) d.run(0.16, { pressed: { light: true } }); d.run(0.6);
+    const mine = d.sim.hero.id; expect(d.events.filter((e) => e.type === 'hit' && e.attacker === mine).length).toBe(d.events.filter((e) => e.type === 'swing' && e.actor === mine).length);
   });
   it('kicks a soldier back and off balance', async () => { const d = await duel('soldier', 1.6, 'fists'); const z = d.foe.pos.z; d.run(0.9, { pressed: { heavy: true } }); expect(z - d.foe.pos.z).toBeGreaterThan(0.6); expect(d.foe.posture).toBeGreaterThan(20); });
   it('can parry, and answers with a punch', async () => { const d = await duel('soldier', 1.6, 'fists'); d.attack('soldierSlash'); d.run(0.6); d.run(0.2, { pressed: { block: true }, blockHeld: true }); d.run(0.5, { pressed: { light: true } }); expect(d.saw('parried')).toBe(1); expect(d.events.some((e) => e.type === 'swing' && e.attack === 'punchHard')).toBe(true); });

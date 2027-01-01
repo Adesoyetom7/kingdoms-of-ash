@@ -1,6 +1,6 @@
 import type { WeaponId } from './weapons';
 
-export type EnemyKind = 'soldier' | 'brute' | 'guardian';
+export type EnemyKind = 'straggler' | 'soldier' | 'commander' | 'brute' | 'general' | 'guardian';
 
 export interface AttackChoice { id: string; min: number; max: number; weight: number }
 
@@ -32,6 +32,12 @@ export interface EnemyDef {
   holdRange: number;
   attacks: AttackChoice[];
   cooldown: [number, number];
+  /** Share of posture damage that gets through, for those who stand firmer than their size. Parries count in full. */
+  poise?: number;
+  /** Share of a blow that armour turns while he still has his footing. Once his posture is broken every blow counts in full. */
+  plate?: number;
+  /** Seconds taken off the wait before its next attack by every blow it takes: pressing it hard is what brings it on. */
+  temper?: number;
   /** Attacks that cannot be interrupted once started. */
   armored: boolean;
   /** Chance to turn aside a hit when not attacking or staggered. Two hits in a row always meet a guard. */
@@ -46,13 +52,32 @@ export interface EnemyDef {
   parried?: number;
   brokenTime: number;
   knockbackTaken: number;
+  /** It will not be beaten on the spot for ever: after this many blows in a row it sets its feet, and answers through the next ones. */
+  answer?: { after: number; attack: string };
+  /** What an execution takes, for those who are not finished by one. They fall only when less than this is left. */
+  executeDamage?: number;
+  /** Changes of mind in the middle of one long fight, by the share of health left. Each begins with a shout that cannot be struck through. */
+  stages?: { at: number; shout: number; attacks: AttackChoice[]; cooldown: [number, number]; speed: number; says?: string; /** Throws back whoever stands close. */ burst?: boolean }[];
   phases?: { hp: number; posture: number; attacks: AttackChoice[]; cooldown: [number, number]; speed: number }[];
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
+  /** What is left of the levy: soldiers who lost shield and sword and fight with their hands. Slow to turn, open after every blow. */
+  straggler: {
+    kind: 'straggler', name: 'Ashbound Straggler', radius: 0.36, height: 1.8, scale: 1,
+    hp: 95, posture: 72, postureRegen: 8,
+    walkSpeed: 0.95, chaseSpeed: 3.3, strafeSpeed: 1.15, turnRate: 4.6, attackTurn: 2.4,
+    sight: 11, sightHalfAngle: 0.95, hearing: 3.2, notice: 1.1, memory: 4, leash: 24, holdRange: 2.9,
+    attacks: [
+      { id: 'stragglerJab', min: 0, max: 2.2, weight: 4 },
+      { id: 'stragglerRush', min: 0, max: 2.3, weight: 3 },
+      { id: 'stragglerKick', min: 0.9, max: 2.9, weight: 2 },
+    ],
+    cooldown: [0.7, 1.5], armored: false, brokenTime: 3.6, knockbackTaken: 1.15, topples: true, parried: 26, answer: { after: 4, attack: 'stragglerKick' },
+  },
   soldier: {
     kind: 'soldier', name: 'Ashbound Soldier', radius: 0.36, height: 1.8, scale: 1,
-    hp: 100, posture: 64, postureRegen: 9,
+    hp: 130, posture: 94, postureRegen: 9,
     // Ade walks at 1.75 and runs at 5, so a soldier can be outrun but never strolled away from.
     walkSpeed: 1.15, chaseSpeed: 3.7, strafeSpeed: 1.3, turnRate: 5.5, attackTurn: 2.6,
     sight: 13, sightHalfAngle: 1.05, hearing: 3.4, notice: 0.9, memory: 5, leash: 26, holdRange: 3.4,
@@ -62,20 +87,68 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { id: 'soldierTriple', min: 0, max: 2.7, weight: 1.5 },
       { id: 'soldierHeavy', min: 1.2, max: 3.1, weight: 2 },
     ],
-    cooldown: [0.6, 1.3], armored: false, brokenTime: 3.6, knockbackTaken: 1, topples: true, blade: 'ashboundBlade', parried: 24,
+    cooldown: [0.6, 1.3], armored: false, brokenTime: 3.6, knockbackTaken: 1, topples: true, blade: 'ashboundBlade', parried: 24, answer: { after: 3, attack: 'soldierAnswer' },
     shield: { raise: 0.4, hold: [0.7, 1.3], rest: 5, blocks: 2, postureTaken: 0.6, counter: 'soldierAnswer', counterChance: 0.5 },
   },
-  brute: {
-    kind: 'brute', name: 'Corrupted Brute', radius: 0.62, height: 2.5, scale: 1.36,
-    hp: 170, posture: 115, postureRegen: 7,
-    walkSpeed: 0.95, chaseSpeed: 2.5, strafeSpeed: 0.8, turnRate: 2.7,
-    sight: 13, sightHalfAngle: 1.2, hearing: 4.5, leash: 24, holdRange: 4.2,
+  /** The first of the king's officers. Reads a careless swing, kicks a raised guard open, and calls for help when he is losing. */
+  commander: {
+    kind: 'commander', name: 'The Ashbound Commander', radius: 0.4, height: 2.0, scale: 1,
+    hp: 540, posture: 190, postureRegen: 11,
+    walkSpeed: 1.3, chaseSpeed: 4.0, strafeSpeed: 1.5, turnRate: 6, attackTurn: 3.1,
+    sight: 40, sightHalfAngle: Math.PI, hearing: 40, leash: 60, holdRange: 3.3,
     attacks: [
-      { id: 'bruteSweep', min: 0, max: 3.9, weight: 4 },
-      { id: 'bruteBackhand', min: 0, max: 3.0, weight: 3 },
-      { id: 'bruteSlam', min: 1.6, max: 4.6, weight: 3 },
+      { id: 'cmdCut', min: 0, max: 3.0, weight: 4 },
+      { id: 'cmdString', min: 0, max: 3.0, weight: 4 },
+      { id: 'cmdKick', min: 0, max: 2.6, weight: 2 },
+      { id: 'cmdJudgment', min: 2.2, max: 5.6, weight: 3 },
     ],
-    cooldown: [1.1, 2.0], armored: true, brokenTime: 4.2, knockbackTaken: 0.25,
+    cooldown: [0.45, 1.0], armored: true, brokenTime: 3.6, knockbackTaken: 0.5, blade: 'ashboundBlade', parried: 30, executeDamage: 95, poise: 0.55, plate: 0.3, temper: 0.3,
+    shield: { raise: 0.55, hold: [0.7, 1.2], rest: 3.4, blocks: 2, postureTaken: 0.55, counter: 'cmdAnswer', counterChance: 0.75 },
+    phases: [],
+    stages: [{ at: 0.5, shout: 2.6, speed: 1.15, cooldown: [0.3, 0.75], says: 'commanderCalls', attacks: [
+      { id: 'cmdCut', min: 0, max: 3.0, weight: 2 }, { id: 'cmdString', min: 0, max: 3.0, weight: 4 }, { id: 'cmdKick', min: 0, max: 2.6, weight: 2 }, { id: 'cmdRise', min: 0, max: 3.2, weight: 3 }, { id: 'cmdJudgment', min: 2.2, max: 5.8, weight: 4 },
+    ] }],
+  },
+  /** A thing of weight: nothing interrupts him, and the hammer goes through any guard. He is slow to turn and slower to lift it again. */
+  brute: {
+    kind: 'brute', name: 'Corrupted Brute', radius: 0.6, height: 2.4, scale: 1,
+    hp: 480, posture: 210, postureRegen: 8,
+    walkSpeed: 1.0, chaseSpeed: 2.9, strafeSpeed: 0.85, turnRate: 3, attackTurn: 1.7,
+    sight: 15, sightHalfAngle: 1.2, hearing: 4.5, leash: 30, holdRange: 3.8,
+    attacks: [
+      { id: 'bruteSweep', min: 0, max: 3.5, weight: 3 },
+      { id: 'bruteBackhand', min: 0, max: 3.0, weight: 3 },
+      { id: 'bruteHammer', min: 1.4, max: 4.0, weight: 3 },
+      { id: 'bruteSlam', min: 0, max: 4.6, weight: 2 },
+    ],
+    cooldown: [0.6, 1.2], armored: true, brokenTime: 4, knockbackTaken: 0.15, blade: 'ashbreakerMaul', parried: 34, executeDamage: 130, poise: 0.5, temper: 0.35, plate: 0.3,
+  },
+  /** The king's general. Three changes of mind in one fight; the numbers are the brief's. */
+  general: {
+    kind: 'general', name: 'The Hollow General', radius: 0.55, height: 2.8, scale: 1,
+    hp: 900, posture: 250, postureRegen: 14,
+    walkSpeed: 1.45, chaseSpeed: 4.3, strafeSpeed: 1.5, turnRate: 5.6, attackTurn: 2.8,
+    sight: 60, sightHalfAngle: Math.PI, hearing: 60, leash: 90, holdRange: 3.9,
+    // I. The Fallen Commander: measured, long tells, a soldier's fight.
+    attacks: [
+      { id: 'genCut', min: 0, max: 3.9, weight: 4 },
+      { id: 'genCleave', min: 0, max: 4.0, weight: 3 },
+      { id: 'genReap', min: 1.0, max: 4.4, weight: 3 },
+      { id: 'genKick', min: 0, max: 2.1, weight: 2 },
+    ],
+    cooldown: [0.55, 1.15], armored: true, brokenTime: 4.2, knockbackTaken: 0.15, blade: 'crownslayer', parried: 34, executeDamage: 130, poise: 0.45, temper: 0.35, plate: 0.4,
+    guard: { chance: 0.22, postureTaken: 0.5, counter: 'genAnswer' },
+    phases: [],
+    stages: [
+      // II. The Corruption Awakens: slams, rising cuts, shock through the ground.
+      { at: 0.7, shout: 3.4, speed: 1.08, cooldown: [0.45, 1.0], says: 'generalChange', burst: true, attacks: [
+        { id: 'genCut', min: 0, max: 3.9, weight: 3 }, { id: 'genRise', min: 0, max: 4.2, weight: 3 }, { id: 'genSlam', min: 0, max: 4.8, weight: 3 }, { id: 'genReap', min: 1.0, max: 4.4, weight: 2 }, { id: 'genKick', min: 0, max: 2.1, weight: 1 }, { id: 'genJudgment', min: 3.4, max: 7.5, weight: 4 },
+      ] },
+      // III. The Hollow Kingmaker: closer, angrier, and a little quicker to recover.
+      { at: 0.3, shout: 2.8, speed: 1.16, cooldown: [0.25, 0.7], says: 'generalLast', burst: true, attacks: [
+        { id: 'genFury', min: 0, max: 3.9, weight: 4 }, { id: 'genRise', min: 0, max: 4.2, weight: 3 }, { id: 'genSlam', min: 0, max: 4.8, weight: 2 }, { id: 'genCleave', min: 0, max: 4.0, weight: 2 }, { id: 'genKick', min: 0, max: 2.1, weight: 1 }, { id: 'genJudgment', min: 3.0, max: 8, weight: 4 },
+      ] },
+    ],
   },
   guardian: {
     kind: 'guardian', name: 'The Exiled Guardian', radius: 0.42, height: 2.05, scale: 1.13,

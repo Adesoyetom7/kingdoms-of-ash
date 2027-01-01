@@ -1,35 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { LINES } from '../src/config/story';
+import { LINES, STORY_TEXTS } from '../src/config/story';
 import { FALLEN_HOMELAND as L } from '../src/level/fallenHomeland';
 import { Simulation } from '../src/sim/simulation';
+import type { TriggerAction } from '../src/level/types';
 import { emptyInput } from '../src/sim/types';
 
-const play = async (skipAt: number[] = []) => {
-  const sim = await Simulation.create(L, 1), seen: string[] = []; sim.progress.playCutscene('opening'); const c = sim.cutscene!; let t = 0;
-  for (; sim.cutscene && t < 100 * 60; t++) { const i = emptyInput(); if (skipAt.includes(t)) i.pressed.dodge = true; sim.step(i); for (const e of sim.drain()) { if (e.type === 'say') seen.push(e.lines); if (e.type === 'place') seen.push(e.title); } }
-  return { sim, seen, seconds: t / 60, def: c.def };
+const play = async (id: string, skipAt: number[] = []) => {
+  const sim = await Simulation.create(L, 1), said: string[] = []; sim.progress.playCutscene(id); const def = sim.cutscene!.def; let t = 0;
+  for (; sim.cutscene && t < 90 * 60; t++) { const i = emptyInput(); if (skipAt.includes(t)) i.pressed.dodge = true; sim.step(i); for (const e of sim.drain()) if (e.type === 'say') said.push(e.lines); }
+  return { sim, said, seconds: t / 60, def };
 };
-describe('the opening', () => {
-  it('runs between 60 and 90 seconds, says every line and shows the title', async () => {
-    const r = await play(); expect(r.seconds).toBeGreaterThan(60); expect(r.seconds).toBeLessThan(90); expect(r.seen.filter((s) => s.startsWith('opening')).length).toBe(12); for (const s of r.seen.filter((x) => x.startsWith('opening'))) expect(LINES[s]?.length).toBeGreaterThan(0); expect(r.seen.at(-1)).toBe('Kingdoms of Ash');
-    const end = r.def.leave!; expect(Math.hypot(r.sim.hero.pos.x - end.x, r.sim.hero.pos.z - end.z)).toBeLessThan(0.7); expect(r.sim.hero.state.name).toBe('move'); expect([...r.sim.player.owned]).toEqual(['fists']); r.sim.dispose();
+describe('words', () => {
+  it('has every line, page and name that the level asks for', () => {
+    const acts: TriggerAction[] = [...L.triggers.flatMap((t) => t.actions), ...L.objectives.flatMap((o) => [...(o.begin ?? []), ...(o.then ?? [])]), ...L.interactables.flatMap((i) => i.then ?? []), ...L.cutscenes.flatMap((c) => [...(c.then ?? []), ...(c.cues ?? [])])];
+    for (const a of acts) { if (a.type === 'say') expect(LINES[a.lines]?.length, a.lines).toBeGreaterThan(0); if (a.type === 'text') expect(STORY_TEXTS[a.id as keyof typeof STORY_TEXTS], a.id).toBeDefined(); } for (const c of L.cutscenes) if (c.lines) expect(LINES[c.lines]?.length, c.id).toBeGreaterThan(0);
   });
-  it('needs two presses to skip, and then leaves play exactly where the whole film would', async () => {
-    const one = await play([120]); expect(one.seconds).toBeGreaterThan(60); one.sim.dispose();
-    for (const at of [200, 2300, 3000, 3650]) { const r = await play([at, at + 40]); expect(r.seconds).toBeLessThan(at / 60 + 2); const h = r.sim.hero, end = r.def.leave!; expect(Math.hypot(h.pos.x - end.x, h.pos.z - end.z)).toBeLessThan(0.7); expect(h.state.name).toBe('move'); for (let i = 0; i < 90; i++) r.sim.step({ ...emptyInput(), moveZ: -1 }); expect(h.pos.z).toBeLessThan(end.z - 1); expect(r.sim.progress.objective).not.toBe(''); r.sim.dispose(); }
-  });
-  it('sends the soldiers back to their posts and leaves no trace of the places it showed, watched or skipped', async () => {
-    for (const skip of [[], [200, 240], [1500, 1540], [1750, 1790]]) {
-      const { sim } = await play(skip);
-      for (const e of sim.actors) if (e.brain) { const s = e.brain.spawn; expect(Math.hypot(e.pos.x - s.x, e.pos.z - s.z), s.id).toBeLessThan(0.3); expect(e.state.name).toBe(s.behaviour === 'kneel' ? 'dormant' : 'move'); expect(e.brain.ember).toBeUndefined(); expect(e.hp).toBe(e.maxHp); }
-      expect(sim.progress.checkpoint.id).toBe('road'); sim.dispose();
+  it('never tells what Kael will do, and keeps Obarun as the one to blame', () => { const all = JSON.stringify([LINES, STORY_TEXTS]); expect(all).not.toMatch(/Kael/i); expect(all).toMatch(/Obarun/); });
+});
+describe('scenes', () => {
+  it('films only the great moments', () => { expect(L.cutscenes.map((c) => c.id).sort()).toEqual(['commander-falls', 'commander-intro', 'gate', 'general-falls', 'general-intro', 'oathkeeper']); });
+  it('introduces the Commander and the General briefly, wakes them, and hands control straight back', async () => {
+    for (const [id, who] of [['commander-intro', 'commander'], ['general-intro', 'general']]) for (const skip of [[], [60, 100]]) {
+      const { sim, seconds, said } = await play(id, skip); expect(seconds, id).toBeLessThan(skip.length ? 3.5 : 22); if (!skip.length) expect(said.length).toBeGreaterThan(0); expect(sim.hero.state.name).toBe('move'); expect(sim.foe(who)!.state.name).not.toBe('dormant'); sim.dispose();
     }
   });
+  it('lets the last words of the General be heard, then ends the chapter, watched or skipped', async () => { for (const skip of [[], [60, 100]]) { const { sim, seconds } = await play('general-falls', skip); if (!skip.length) expect(seconds).toBeGreaterThan(15); expect(sim.hero.state.name).toBe('move'); sim.dispose(); } });
 });
-describe('the first Ashbound soldier', () => {
-  it('kneels in the road in front of Ade, is shown getting up, and then fights', async () => {
-    const sim = await Simulation.create(L, 1), e = sim.actors.find((a) => a.brain?.spawn.id === 'road-1')!; let shown = false, struck = false;
-    for (let t = 0; t < 40 * 60; t++) { if (sim.cutscene?.def.id === 'first-soldier') { shown = true; expect(Math.hypot(e.pos.x - 1.4, e.pos.z + 11.5)).toBeLessThan(0.3); } sim.step({ ...emptyInput(), moveZ: sim.hero.pos.z > -7 ? -1 : 0, moveX: sim.hero.pos.x < 1 ? 0.3 : 0 }); if (e.state.name === 'attack') struck = true; }
-    expect(shown).toBe(true); expect(struck).toBe(true); sim.dispose();
+describe('the road', () => {
+  it('begins with empty hands and no film, and the first of the Ashbound kneels in plain view', async () => {
+    const sim = await Simulation.create(L, 1), e = sim.foe('road-1')!; let struck = false; for (let i = 0; i < 30; i++) sim.step(emptyInput()); expect(sim.cutscene).toBeNull(); expect(e.state.name).toBe('dormant'); expect([...sim.player.owned]).toEqual(['fists']);
+    for (let t = 0; t < 40 * 60; t++) { sim.step({ ...emptyInput(), moveZ: sim.hero.pos.z > -7 ? -1 : 0, moveX: sim.hero.pos.x < 1 ? 0.3 : 0 }); struck ||= e.state.name === 'attack'; } expect(struck).toBe(true); sim.dispose();
   });
 });

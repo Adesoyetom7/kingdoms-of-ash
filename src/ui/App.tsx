@@ -9,8 +9,9 @@ import { cleanFrame } from '../render/effects/cleanFrame';
 import { setUi, useUi } from '../state/store';
 import { QUALITY } from '../config/quality';
 import { Hud } from './Hud';
+import { StoryScreen } from './Story';
 import { ReadOut, Workbench } from './Workbench';
-import { DeadScreen, EndScreen, LoadingScreen, LorePanel, PauseScreen, TitleScreen } from './Screens';
+import { DeadScreen, Ended, LoadingScreen, LorePanel, PauseScreen, TitleScreen } from './Screens';
 
 function Loop() {
   const { scene, gl, camera } = useThree(), get = useThree((s) => s.get);
@@ -56,9 +57,10 @@ export function App() {
       <LorePanel />
       {screen === 'loading' && <LoadingScreen />}
       {screen === 'title' && <TitleScreen />}
+      {screen === 'story' && <StoryScreen />}
       {screen === 'paused' && <PauseScreen />}
       {screen === 'dead' && <DeadScreen />}
-      {screen === 'ended' && <EndScreen />}
+      {screen === 'ended' && <Ended />}
     </main>
   );
 }

@@ -66,6 +66,9 @@ export abstract class NativeView implements ActorView {
     for (const m of meshesOf(o)) { let n = swap.get(m.material as Material); if (!n) { n = adoptMaterial(m.material as MeshStandardMaterial, this.uniforms, glow, 0.35); swap.set(m.material as Material, n); this.own.push(n); } m.material = n; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
   }
 
+  /** Darker or paler cloth and plate, so that no two of one body look like twins. */
+  protected shade(tone: number) { if (tone !== 1) for (const m of this.own) m.color.multiplyScalar(tone); }
+
   /** Root and pose: where the rules say the body is, in the shape the clips say. Returns its facing. */
   protected place(a: Actor, dt: number, alpha: number) {
     const x = lerp(a.prev.x, a.pos.x, alpha), y = lerp(a.prev.y, a.pos.y, alpha), z = lerp(a.prev.z, a.pos.z, alpha), yaw = a.prevYaw + wrap(a.yaw - a.prevYaw) * alpha;

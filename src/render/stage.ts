@@ -15,19 +15,22 @@ import type { Actor, SimEvent } from '../sim/types';
 import { CharacterView } from './character/CharacterView';
 import { HeroView } from './character/native/HeroView';
 import { heroModel } from './character/native/heroModel';
-import { ashboundModel } from './character/native/ashboundModel';
+import { foeModel } from './character/native/ashboundModel';
+import { BODIES, type AshboundKind } from '../config/ashbound';
 import { AshboundView } from './character/native/ashboundView';
 import type { ActorView } from './character/view';
 import { CONTACT, ContactShadows } from './effects/contact';
-import { createAshfall, createFlames, createSeal, Particles, type Flame } from './effects/particles';
+import { createAshfall, createFlames, Particles, type Flame } from './effects/particles';
 import { Flares, SlashTrail } from './effects/slash';
 import { ArrowView, PickupView } from './effects/arrows';
 import { ARSENAL } from '../config/arsenal';
 import { AssetField } from './world/assets';
-import { createGround, groundMix, createSky, createVista, createWater, skyEnvironment, SUN } from './world/backdrop';
+import { createGround, groundMix, createSky, createWater, skyEnvironment, SUN } from './world/backdrop';
 import { createBanners, createCanopies, createGrass } from './world/foliage';
+import { createVista } from './world/vista';
+import { Ways } from './world/ways';
 import { QUALITY, type Quality } from '../config/quality';
-import { buildGate, buildWard, buildStatics } from './world/kit';
+import { buildGate, buildStatics } from './world/kit';
 import { worldMaterial } from './world/materials';
 
 type RGB = [number, number, number];
@@ -45,7 +48,7 @@ export class Stage {
   private sun = new DirectionalLight(A.sunColor, A.sunIntensity); private fill = new DirectionalLight(A.cameraFill, A.cameraFillIntensity);
   private lamps: PointLight[] = []; private flameList: Flame[] = []; private flames!: ReturnType<typeof createFlames>;
   private sky = createSky(); private vista = createVista(); private grass!: ReturnType<typeof createGrass>; private water = createWater();
-  private ash = createAshfall(1100); private seal!: ReturnType<typeof createSeal>; private gate!: Mesh; private thorns?: Mesh; private wardGlow?: ReturnType<typeof createSeal>; private assets!: AssetField; private gateY = 0; private shrineFlame = -1;
+  private ash = createAshfall(1100); private ways!: Ways; private statics: Mesh[] = []; private gate!: Mesh; private assets!: AssetField; private gateY = 0; private shrineFlame = -1;
   private wind = new Vector3(); private t = 0; private smokeT = 0;
 
   /** The name of a light from SCENE_MOODS while a cutscene shows another time. */
@@ -75,12 +78,11 @@ export class Stage {
       ['Laying the ash', () => { root.add(createGround(L), this.water.group); }],
       ['Building the homeland', () => {
         const mat = worldMaterial();
-        for (const g of buildStatics(L)) { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; root.add(m); }
+        for (const g of buildStatics(L)) { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; root.add(m); this.statics.push(m); }
         this.assets = new AssetField(L); root.add(this.assets.group);
         this.gate = new Mesh(buildGate(L.gate.width, L.gate.height), mat); this.gate.castShadow = this.gate.receiveShadow = true; this.gateY = sim.gateY;
         this.gate.position.set(L.gate.x, this.gateY, L.gate.z); root.add(this.gate);
-        this.seal = createSeal(L.arena.sealHalfWidth * 2 + 3, 7); this.seal.mesh.position.set(L.arena.x, terrainHeight(0, L.arena.sealZ) + 3.4, L.arena.sealZ); root.add(this.seal.mesh);
-        if (L.ward) { const w = L.ward, m = (this.thorns = new Mesh(buildWard(w.w, w.h), mat)); m.castShadow = true; m.position.set(w.x, w.y - 0.05, w.z); this.wardGlow = createSeal(w.w + 1, w.h + 0.8); this.wardGlow.mesh.position.set(w.x, w.y + w.h / 2, w.z); root.add(m, this.wardGlow.mesh); }
+        this.ways = new Ways(L, mat); root.add(this.ways.group);
       }],
       ['Lighting the fires', () => {
         for (const s of L.structures) {
@@ -94,7 +96,7 @@ export class Stage {
         for (let i = 0; i < 4; i++) { const p = new PointLight(A.fire.color, 0, A.fire.reach, 1.6); this.lamps.push(p); root.add(p); }
         this.grass = createGrass(1, L); root.add(this.grass.group, createCanopies(L), createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, ...this.flares.meshes); this.pickups.sync(this.sim);
       }],
-      ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), ...(ashboundModel() ? [] : ['soldier' as const]), 'brute', 'guardian'] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
+      ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), ...(['soldier', 'brute', 'general'] as const).filter((k) => !foeModel(k))] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
     ];
   }
 
@@ -103,7 +105,7 @@ export class Stage {
     for (const [id, v] of this.views) if (!live.has(id)) { this.root.remove(v.root, v.worldParts); v.dispose(); this.views.delete(id); const t = this.trails.get(id); if (t) { this.root.remove(t.mesh); this.trails.delete(id); } }
     for (const a of this.sim.actors) {
       if (this.views.has(a.id)) continue;
-      const hero = a.kind === 'ade' ? heroModel() : null, ash = a.kind === 'soldier' ? ashboundModel() : null, v: ActorView = hero ? new HeroView(hero) : ash ? new AshboundView(ash) : new CharacterView(a.kind, a.brain ? ENEMIES[a.brain.def.kind].scale : 1), t = new SlashTrail();
+      const hero = a.kind === 'ade' ? heroModel() : null, ash = foeModel(a.kind), sp0 = a.brain?.spawn, v: ActorView = hero ? new HeroView(hero) : ash ? new AshboundView(ash, BODIES[a.kind as AshboundKind], sp0?.size, sp0?.tone) : new CharacterView(a.kind, a.brain ? ENEMIES[a.brain.def.kind].scale : 1), t = new SlashTrail();
       v.animator.onStep = (_, sp) => { this.onStep?.(a, sp); if (ash && sp > 2.6 && dist2D(a.pos, this.sim.hero.pos) < 16) this.puff(a.pos, 2, 0.5); };
       this.views.set(a.id, v); this.trails.set(a.id, t); this.root.add(v.root, v.worldParts, t.mesh);
     }
@@ -168,13 +170,16 @@ export class Stage {
       case 'land': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.1, z: h.z }, n: e.hard ? 22 : IMPACT.land.dust, color: 0x5d5249, speed: [0.8, 2.6], size: [0.2, 0.5], life: [0.35, 0.8], glow: 0, gravity: -0.2, dir: { x: 0, y: 0.1, z: 0 }, drag: 3.5, grow: 1.5 }); break; }
       case 'glow': this.goldT = 9; break;
       case 'surge': { const h = this.sim.hero.pos; this.goldT = 4.5; this.flares.spawn('ring', h, 14, 1.3, [2.4, 1.5, 0.5]); this.flares.spawn('ring', h, 6, 0.7, [3, 2, 0.8]); P.burst({ at: { x: h.x, y: h.y + 1.6, z: h.z }, n: 320, color: 0xffb040, intensity: 3.2, speed: [1, 8], size: [0.03, 0.085], life: [0.8, 2.6], glow: 1, gravity: -0.9, drag: 1.6, jitter: 0.7 }); break; }
-      case 'ward': { const w = this.sim.level.ward; if (w) for (let k = 0; k < 7; k++) P.burst({ at: { x: w.x + (k / 6 - 0.5) * w.w, y: w.y + 0.6 + (k % 3) * 0.7, z: w.z }, n: 46, color: 0xffb04a, intensity: 2.6, speed: [0.4, 3.2], size: [0.018, 0.05], life: [0.8, 2.4], glow: 1, gravity: -1.3, dir: { x: 0, y: 1, z: 0 }, spread: 0.9, drag: 1.4, jitter: 0.7 }); break; }
+      case 'barrier': { const w = this.sim.level.barriers.find((x) => x.id === e.id)!; if (w.look === 'bridge') { setTimeout(() => { for (let k = -1; k <= 1; k++) this.puff({ x: w.x + k, y: w.y, z: w.z + w.d! / 2 }, 12, 1.3); }, 950); break; } const gold = w.look === 'thorns'; for (let k = 0; k < 7; k++) P.burst({ at: { x: w.x + (k / 6 - 0.5) * w.w, y: w.y + 0.6 + (k % 3) * 0.7, z: w.z }, n: gold ? 46 : 16, color: gold ? 0xffb04a : 0xff3a14, intensity: gold ? 2.6 : 1.6, speed: [0.4, 3.2], size: [0.018, 0.05], life: [0.8, 2.4], glow: 1, gravity: -1.3, dir: { x: 0, y: 1, z: 0 }, spread: 0.9, drag: 1.4, jitter: 0.7 }); break; }
+      case 'targetHit': P.burst({ at: e.at, n: 16, color: 0x8a5f34, speed: [1, 4.5], size: [0.03, 0.09], life: [0.5, 1.1], glow: 0, gravity: 11, spread: 1, drag: 0.8 }); P.burst({ at: e.at, n: 12, color: 0x8c8274, speed: [0.4, 1.6], size: [0.12, 0.3], life: [0.4, 0.9], glow: 0, gravity: 0.4, drag: 3, grow: 1.5 }); break;
+      case 'stone': this.ways.throwStone(e.from, e.at, e.time); break;
+      case 'stoneLand': this.puff(e.at, 6, 0.6); break;
       case 'ability': { const h = this.sim.hero.pos; if (e.phase === 'peak') { this.flares.spawn('ring', h, 9, 0.8, [2.4, 1.5, 0.5]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 130, color: 0xffc05a, intensity: 2.6, speed: [1, 7], size: [0.018, 0.045], life: [0.5, 1.6], glow: 1, gravity: -1.5, drag: 2.2, jitter: 0.6 }); } break; }
       case 'phase': P.burst({ at: { ...e.at, y: e.at.y + 1.2 }, n: 240, color: 0xff5a18, intensity: 3.2, speed: [3, 14], size: [0.03, 0.09], life: [0.5, 1.6], glow: 1, gravity: 2 }); this.flares.spawn('ring', e.at, 13, 0.8, RED); { const t = v(e.actor); if (t) { t.uniforms.uCrack.value = 1.5; t.uniforms.uFlash.value = 1.2; } } break;
       case 'perfectDodge': { const h = this.sim.hero.pos; this.flares.spawn('ring', h, e.slowed ? 4.2 : 2.6, 0.5, [0.75, 0.68, 0.56]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 26, color: 0xcfd8ff, intensity: 1.6, speed: [0.5, 3], size: [0.02, 0.05], life: [0.4, 1], glow: 1, gravity: -1, jitter: 0.9 }); break; }
       case 'takedownImpact': this.impact('takedown', e.at, { x: 0, y: 0.3, z: 0 }, v(e.target)); break;
       case 'arrowStuck': P.burst({ at: e.at, n: 9, color: 0x6b6058, speed: [0.4, 2], size: [0.05, 0.16], life: [0.3, 0.8], glow: 0, gravity: 1.5, drag: 3, grow: 1.2 }); break;
-      case 'armed': { for (const i of this.sim.level.interactables) if (i.from && i.gives === e.arm && !this.sim.progress.open(i)) { const a = this.sim.actors.find((x) => x.brain?.spawn.id === i.from), w = a && v(a.id); if (w instanceof AshboundView) w.weapon.show(false); } this.pickups.sync(this.sim); break; }
+      case 'armed': { for (const i of this.sim.level.interactables) if (i.from && i.gives === e.arm && this.sim.progress.taken.has(i.id)) { const a = this.sim.actors.find((x) => x.brain?.spawn.id === i.from), w = a && v(a.id); if (w instanceof AshboundView) w.weapon.show(false); } this.pickups.sync(this.sim); break; }
       case 'dodge': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.12, z: h.z }, n: 10, color: 0x5d5249, speed: [0.5, 1.8], size: [0.25, 0.5], life: [0.35, 0.8], glow: 0, gravity: -0.2, jitter: 0.5, grow: 1.5 }); break; }
       case 'heal': { const h = this.sim.hero.pos; P.burst({ at: { x: h.x, y: h.y + 0.9, z: h.z }, n: 46, color: 0xffb257, intensity: 2, speed: [0.2, 1.1], size: [0.02, 0.05], life: [0.7, 1.6], glow: 1, gravity: -1.6, jitter: 1.1 }); break; }
       case 'checkpoint': if (e.rest) { const f = this.flameList[this.shrineFlame]; this.flames.setSize(this.shrineFlame, 1.0); f.size = 1.0; P.burst({ at: f, n: 110, color: 0xffa040, intensity: 2.6, speed: [0.5, 4], size: [0.02, 0.06], life: [0.8, 2.2], glow: 1, gravity: -1.2, dir: { x: 0, y: 0.8, z: 0 } }); } break;
@@ -215,7 +220,7 @@ export class Stage {
         if (!atk.blockable) { u.uTellColor.value.setRGB(4, 0.2, 0.08); u.uTell.value = left > 0 ? 1.0 + 0.5 * Math.sin(t * 24) : 0; } else u.uTell.value *= Math.exp(-10 * dt);
         if (!this.glinted.has(s) && (atk.blockable ? left < 0.3 : s.t > 0.05)) { this.glinted.add(s); this.flares.spawn('glint', v.tip, atk.blockable ? 0.95 : 2.4, atk.blockable ? 0.22 : 0.45, atk.blockable ? PALE : RED); this.onGlint?.(!atk.blockable); if (atk.blockable) { u.uTellColor.value.setRGB(2, 1.7, 1.3); u.uTell.value = 0.8; } }
       } else if (a.brain) v.uniforms.uTell.value *= Math.exp(-10 * dt);
-      if (a.brain?.def.kind === 'guardian' && a.brain.phase > 0 && a.state.name !== 'dead' && Math.random() < dt * 26) this.particles.burst({ at: { x: a.pos.x, y: a.pos.y + 1.2, z: a.pos.z }, n: 1, color: 0xff6a20, intensity: 2.4, speed: [0.1, 0.7], size: [0.02, 0.05], life: [0.8, 1.6], glow: 1, gravity: -1.4, jitter: 1 });
+      if ((a.brain?.def.kind === 'guardian' || a.brain?.def.kind === 'general') && a.brain.phase > 0 && a.state.name !== 'dead' && Math.random() < dt * 26) this.particles.burst({ at: { x: a.pos.x, y: a.pos.y + 1.2, z: a.pos.z }, n: 1, color: 0xff6a20, intensity: 2.4, speed: [0.1, 0.7], size: [0.02, 0.05], life: [0.8, 1.6], glow: 1, gravity: -1.4, jitter: 1 });
       if (v.dissolve > 0.02 && v.dissolve < 0.95 && Math.random() < dt * 50) this.particles.burst({ at: { x: a.pos.x, y: a.pos.y + 0.5, z: a.pos.z }, n: 2, color: 0xff7a30, intensity: 2, speed: [0.1, 0.8], size: [0.015, 0.045], life: [0.8, 2], glow: 1, gravity: -1.2, jitter: 1.1 });
     }
 
@@ -250,7 +255,7 @@ export class Stage {
 
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.gate.position.y = this.gateY - sim.progress.gate * sim.level.gate.height * 1.02 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);
-    this.seal.update(t, dt, sim.progress.sealed); if (this.thorns) { const on = sim.progress.warded; this.wardGlow!.update(t, dt, on); if (!on && this.thorns.visible) { this.thorns.scale.y = Math.max(0.01, this.thorns.scale.y - dt * 0.8); this.thorns.visible = this.thorns.scale.y > 0.02; } } this.sky.update(t); this.vista.update(t); this.grass.update(t, cam.position.z); this.assets.update(cam, dt); this.water.update(t); this.flames.update(t);
+    this.ways.update(sim, t, gameDt); for (const m of this.statics) { const q = m.geometry.boundingSphere!; m.visible = Math.hypot(q.center.x - cam.position.x, q.center.z - cam.position.z) - q.radius < 170; } this.sky.update(t); this.vista.update(t, cam.position.z); this.grass.update(t, cam.position.z); this.assets.update(cam, dt); this.water.update(t); this.flames.update(t);
     this.ash.update(t, px); const slow = gameDt * sim.clock.world; this.particles.update(slow, px); this.flares.update(gameDt, cam);
   }
 }

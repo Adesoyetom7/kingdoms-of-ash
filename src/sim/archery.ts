@@ -13,6 +13,8 @@ export interface Arrow {
   /** Once it has struck: stone holds it where it is, a body carries it. `rel` is its place in that body's own frame. */
   stuck: boolean; body?: number; rel?: Vec3; taken?: boolean;
 }
+/** How near a straight flight passes to a point. */
+function near(a: Vec3, b: Vec3, p: Vec3) { const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, L = d.x * d.x + d.y * d.y + d.z * d.z || 1, k = Math.min(1, Math.max(0, ((p.x - a.x) * d.x + (p.y - a.y) * d.y + (p.z - a.z) * d.z) / L)); return Math.hypot(a.x + d.x * k - p.x, a.y + d.y * k - p.y, a.z + d.z * k - p.z); }
 const length = (v: Vec3) => Math.hypot(v.x, v.y, v.z) || 1;
 
 /** Arrows in the air and arrows that have landed. They are real things in the world: they fall, they stop at stone, and they can be taken back. */
@@ -45,6 +47,8 @@ export class Archery {
         if (e === h || !e.brain || !alive(e) || e.state.name === 'executed') continue;
         const c = segmentToCapsule(a.pos, end, e), far = dist2D(c.at, a.pos); if (c.d < e.radius + 0.04 && (!struck || far < struck.far)) struck = { e, at: c.at, far };
       }
+      const mark = sim.level.targets.find((t) => !sim.progress.shot.has(t.id) && (!t.when || sim.progress.quest.holds(t.when)) && near(a.pos, end, t) < t.r);
+      if (mark && !struck) { sim.progress.shot.add(mark.id); a.taken = mark.look === 'rope'; a.pos = a.prev = { x: mark.x, y: mark.y, z: mark.z }; a.vel.x *= 0.05; a.vel.z *= 0.05; a.vel.y = 0; const c = sim.progress.quest.count; sim.emit({ type: 'targetHit', id: mark.id, at: { ...a.pos }, n: c?.n ?? 1, of: c?.of ?? 1 }); hear(sim, mark, 4); continue; }
       if (struck) { this.hit(a, struck.e, struck.at); continue; }
       a.pos = end;
       if (wall !== null) { a.stuck = true; sim.emit({ type: 'arrowStuck', at: { ...end } }); hear(sim, end, BOW.heard); } else if (a.t > BOW.life || end.y < -60) a.taken = true;

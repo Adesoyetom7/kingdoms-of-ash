@@ -1,7 +1,7 @@
 import { ABILITIES } from '../config/abilities';
 import { ARMS, ARSENAL, BOW, TAKEDOWN, type Arm } from '../config/arsenal';
 import { ATTACKS, HEAVY_BRANCH_FROM, type AttackDef } from '../config/attacks';
-import { AIM, PLAYER } from '../config/tuning';
+import { AIM, PLAYER, STONE } from '../config/tuning';
 import { alive, isElite, isHostile } from './combat';
 import { approach, clamp, dist2D, turnTo, wrap, yawTo } from './math';
 import type { Simulation } from './simulation';
@@ -27,7 +27,7 @@ export class PlayerControl {
   /** Moving low and quietly. */
   crouching = false;
   /** Seconds left of putting one weapon away for another, and seconds until the next arrow is on the string. */
-  swap = 0; nock = 0;
+  swap = 0; nock = 0; /** Seconds until he has another stone to throw. */ stone = 0;
   focus = 0;
   invuln = 0;
   /** Hard lock: chosen with a key, held until it is let go. */
@@ -64,7 +64,7 @@ export class PlayerControl {
     this.focus = Math.max(0, this.focus - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.comboGrace = Math.max(0, this.comboGrace - dt);
-    this.sinceBlock += dt; this.swap = Math.max(0, this.swap - dt); if (p.state.name !== 'aim' || !p.state.fired) this.nock = Math.max(0, this.nock - dt);
+    this.stone = Math.max(0, this.stone - dt); this.sinceBlock += dt; this.swap = Math.max(0, this.swap - dt); if (p.state.name !== 'aim' || !p.state.fired) this.nock = Math.max(0, this.nock - dt);
     this.staminaDelay -= dt;
     if (this.staminaDelay <= 0) {
       this.stamina = Math.min(PLAYER.maxStamina, this.stamina + (p.state.name === 'block' ? PLAYER.staminaRegenBlocking : PLAYER.staminaRegen) * dt);
@@ -321,6 +321,7 @@ function tryActions(sim: Simulation, input: InputFrame, mag: number): boolean {
   }
   if (pc.take('heavy')) { if (!pc.exhausted) { startAttack(sim, movesOf(pc).heavy, input, mag); return true; } }
   if (pc.take('crouch')) { pc.crouching = !pc.crouching; sim.emit({ type: 'crouch', on: pc.crouching }); }
+  if (pc.stone <= 0 && pc.take('throw') && !sim.inCombat) { pc.stone = STONE.rest; sim.throwStone(); }
   if (pc.take('heal') && pc.heals > 0 && p.hp < p.maxHp) { setState(p, 'heal', PLAYER.heal.duration); return true; }
   if (p.grounded && pc.take('jump') && !pc.exhausted && p.state.name === 'move') {
     const yaw = mag > 0.1 ? moveYaw(input) : p.yaw, link = linkAhead(sim, yaw); if (link && startLink(sim, link)) return true;

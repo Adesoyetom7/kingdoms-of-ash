@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode } from 'react';
 import { ARMS, ARSENAL, type Arm } from '../config/arsenal';
+import { SPEAKERS, type Speaker } from '../config/story';
 import { PLAYER } from '../config/tuning';
 import { useUi } from '../state/store';
 
@@ -26,7 +27,7 @@ function Arms() {
 
 export function Hud() {
   const s = useUi();
-  if (s.screen === 'loading' || s.screen === 'title' || s.screen === 'dead' || s.screen === 'ended' ) return null;
+  if (s.screen === 'loading' || s.screen === 'story' || s.screen === 'title' || s.screen === 'dead' || s.screen === 'ended' ) return null;
   const quiet = s.letterbox || s.screen !== 'playing';
   return (
     <div className={`hud ${s.screen === 'paused' ? 'away' : ''}`}>
@@ -36,17 +37,16 @@ export function Hud() {
       <section className={`vitals ${quiet ? 'off' : ''}`} aria-label="Ade">
         <div className="gauge hp" style={v(s.hp)} role="meter" aria-label="Health" aria-valuenow={Math.round(s.hp * 100)}><i /><b /></div>
         <div className={`gauge st ${s.exhausted ? 'spent' : ''}`} style={v(s.stamina)} role="meter" aria-label="Stamina" aria-valuenow={Math.round(s.stamina * 100)}><b /></div>
-        <div className="gourds" aria-label={`${s.heals} draughts left`}>{Array.from({ length: PLAYER.heal.charges }, (_, i) => <span key={i} className={i < s.heals ? 'full' : ''} />)}<kbd>F</kbd></div>
+        <div className="gourds" aria-label={`${s.heals} draughts left`}>{Array.from({ length: Math.max(PLAYER.heal.charges, s.heals) }, (_, i) => <span key={i} className={i < s.heals ? 'full' : ''} />)}<kbd>F</kbd></div>
       </section>
       {!quiet && <Arms />}
-      <p className={`objective ${quiet ? 'off' : ''}`} key={s.objective}>{s.objective}</p>
+      <section className={`goals ${quiet ? 'off' : ''}`} aria-label="Objective">{s.objective && <p className="objective" key={s.objective}>{s.objective}{s.count && <small>{s.count}</small>}</p>}{s.done && <p className="met" key={s.done.id}>{s.done.text}</p>}</section>
       {s.dark > 0 && <div className="dark" style={{ opacity: s.dark }} />}
       {s.boss && !s.letterbox && s.screen === 'playing' && (
         <section className="boss" aria-label={s.boss.name}>
           <h2>{s.boss.name}</h2>
-          <div className="gauge hp" style={v(s.boss.hp)}><i /><b /></div>
+          <div className="gauge hp" style={v(s.boss.hp)}><i /><b />{s.boss.marks.map((m) => <s key={m} style={{ left: `${m * 100}%` }} />)}</div>
           <div className="posture" style={v(s.boss.posture)}><b /></div>
-          <div className="lives">{Array.from({ length: s.boss.phases + 1 }, (_, i) => <span key={i} className={i <= s.boss!.phases - s.boss!.phase ? 'full' : ''} />)}</div>
         </section>
       )}
       {s.prompt && !quiet && <p className={`prompt ${s.prompt.blocked ? 'blocked' : ''}`}>{!s.prompt.blocked && <kbd>E</kbd>}{s.prompt.text}</p>}
@@ -56,7 +56,7 @@ export function Hud() {
       {s.toast && <p className="toast" key={s.toast}>{s.toast}</p>}
       {s.place && <header className="place" key={s.place.title}><h1>{s.place.title}</h1><p>{s.place.subtitle}</p></header>}
       {s.nameCard && <header className="namecard"><h1>{s.nameCard.name}</h1><p>{s.nameCard.line}</p></header>}
-      {s.subtitle && <p className={`subtitle ${s.subtitle.who === 'THE ASH' ? 'ash' : s.subtitle.who === 'NARRATOR' ? 'tale' : ''}`} key={s.subtitle.id} aria-live="polite">{s.subtitle.who && s.subtitle.who !== 'NARRATOR' && <b>{s.subtitle.who === 'THE ASH' ? 'The Ash' : s.subtitle.who === 'ADE' ? 'Ade' : 'The Exiled Guardian'}</b>}{s.subtitle.text}</p>}
+      {s.subtitle && <p className={`subtitle ${s.subtitle.who === 'THE ASH' ? 'ash' : s.subtitle.who === 'NARRATOR' ? 'tale' : ''}`} key={s.subtitle.id} aria-live="polite">{s.subtitle.who && s.subtitle.who !== 'NARRATOR' && <b>{SPEAKERS[s.subtitle.who as Speaker]}</b>}{s.subtitle.text}</p>}
       {s.showFps && <p className="fps">{s.fps} fps</p>}
     </div>
   );

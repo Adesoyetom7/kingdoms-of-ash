@@ -12,7 +12,8 @@ import { loadModels } from '../src/render/character/glb/model';
 import { HeroView } from '../src/render/character/native/HeroView';
 import { loadHero } from '../src/render/character/native/heroModel';
 import { AshboundView } from '../src/render/character/native/ashboundView';
-import { loadAshbound } from '../src/render/character/native/ashboundModel';
+import { foeModel, loadAshbound, loadHeavies } from '../src/render/character/native/ashboundModel';
+import { BODIES, type AshboundKind } from '../src/config/ashbound';
 import type { NativeView } from '../src/render/character/native/nativeView';
 import type { ActorView } from '../src/render/character/view';
 import { Simulation } from '../src/sim/simulation';
@@ -28,7 +29,7 @@ const hero = await loadHero(r); if (!hero) throw new Error('no hero model');
 const sim = await Simulation.create(trainingLevel(FALLEN_HOMELAND)), tr = new Training(sim), foeOn = q.has('foe');
 tr.count = foeOn ? 1 : 0; if (q.get('foe')) tr.kind = q.get('foe') as never; if (foeOn) await loadModels(r, undefined, [tr.kind]); if (q.get('drill')) tr.drill = q.get('drill'); tr.reset();
 const view = new HeroView(hero), views: [number, ActorView][] = [[sim.hero.id, view]], g = { sim, tr, setState, view, h: sim.hero, foe: sim.actors.find((a) => a.brain) };
-if (g.foe) { const ash = g.foe.kind === 'soldier' ? await loadAshbound(r) : null; views.push([g.foe.id, ash ? new AshboundView(ash) : new CharacterView(g.foe.kind, g.foe.brain!.def.scale)]); g.foe.pos.x = g.h.pos.x; g.foe.pos.z = g.h.pos.z - num('gap', 2); sim.physics.place(g.foe); }
+if (g.foe) { await Promise.all([loadAshbound(r), loadHeavies(r)]); const ash = foeModel(g.foe.kind); views.push([g.foe.id, ash ? new AshboundView(ash, BODIES[g.foe.kind as AshboundKind]) : new CharacterView(g.foe.kind, g.foe.brain!.def.scale)]); g.foe.pos.x = g.h.pos.x; g.foe.pos.z = g.h.pos.z - num('gap', 2); sim.physics.place(g.foe); }
 for (const [, v] of views) scene.add(v.root, v.worldParts);
 const onFoe = q.get('on') === 'foe' && g.foe, star = (onFoe ? views[1][1] : view) as NativeView, lead = onFoe ? g.foe! : sim.hero; if (q.has('alone')) view.root.visible = false;
 const grid = new GridHelper(60, 60, 0x333333, 0x666666); scene.add(grid); { const f = new (await import('three')).Mesh(new (await import('three')).PlaneGeometry(60, 60), new (await import('three')).MeshStandardMaterial({ color: 0x6b6158 })); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; f.position.y = -0.005; grid.add(f); }

@@ -1,13 +1,13 @@
 import { ARSENAL, TAKEDOWN, type Arm } from '../config/arsenal';
 import { ENEMIES } from '../config/enemies';
-import { ENEMY_AI, GROUP, PLAYER, SIM, TIME } from '../config/tuning';
+import { ENEMY_AI, GROUP, PLAYER, SIM, SLEEP, STONE, TIME } from '../config/tuning';
 import { levelColliders } from '../level/colliders';
 import { buildTerrainMesh, terrainHeight } from '../level/terrain';
 import type { Cutscene, LevelDef, SceneAct, Spawn, Vec3 } from '../level/types';
 import { Abilities } from './abilities';
 import { Archery } from './archery';
 import { alive, canExecute, isElite, push, resolveAttacks } from './combat';
-import { createBrain, engaged, setMode, updateEnemy } from './enemy';
+import { createBrain, engaged, hear, setMode, updateEnemy } from './enemy';
 import { Nav } from './nav';
 import { dist2D, rng, wrap, yawTo } from './math';
 import { initPhysics, Physics } from './physics';
@@ -43,14 +43,14 @@ export class Simulation {
   cutscene: { def: Cutscene; t: number; dur: number; done: () => void; /** When a first press asked to skip a long one; a second press does it. */ asked: number; act: number; cue: number; walk: number; run: boolean; /** Soldiers lent to the scene. */ lent: Set<Actor> } | null = null;
   inCombat = false;
   readonly gateY: number;
-  readonly sealY: number;
+  /** Everyone who has been killed for good, by the name of the spawn. */
+  readonly fallen = new Set<string>();
 
   private events: SimEvent[] = [];
   private nextId = 1;
   private tokenCooldown = 0;
   private acc = 0;
   private deadT = 0;
-  private victoryT = -1;
   random: () => number;
 
   static async create(level: LevelDef, seed = 7) {
@@ -62,13 +62,16 @@ export class Simulation {
     this.random = rng(seed);
     this.physics = new Physics(buildTerrainMesh(), levelColliders(level));
     this.nav = new Nav(this.physics);
-    const g = level.gate, a = level.arena;
+    const g = level.gate;
     this.gateY = terrainHeight(g.x, g.z) + g.height / 2 - 0.1;
-    this.sealY = terrainHeight(a.x, a.sealZ) + 2.5;
     this.physics.addMover('gate', { shape: 'box', x: g.x, y: this.gateY, z: g.z, hx: g.width / 2, hy: g.height / 2, hz: 0.3, yaw: 0 });
-    this.physics.addMover('seal', { shape: 'box', x: a.x, y: this.sealY, z: a.sealZ, hx: a.sealHalfWidth + 1.5, hy: 4, hz: 0.4, yaw: 0 });
-    this.physics.setMover('seal', this.sealY, false);
-    const w = level.ward; if (w) this.physics.addMover('ward', { shape: 'box', x: w.x, y: w.y + w.h / 2, z: w.z, hx: w.w / 2, hy: w.h / 2 + 1, hz: 0.45, yaw: 0 });
+    for (const a of level.arenas) a.seals.forEach((q, i) => { const id = `seal:${a.id}:${i}`, y = this.sealY(a, i); this.physics.addMover(id, { shape: 'box', x: q.x, y, z: q.z, hx: q.half + 1.5, hy: 4, hz: 0.4, yaw: 0 }); this.physics.setMover(id, y, false); });
+    for (const b of level.barriers) {
+      const id = `way:${b.id}`; if (b.look !== 'bridge') { this.physics.addMover(id, { shape: 'box', x: b.x, y: b.y + b.h / 2 + 4, z: b.z, hx: b.w / 2, hy: b.h / 2 + 5, hz: 0.45, yaw: 0 }); continue; }
+      // Until it comes down a bridge is no floor, and the near edge is closed to feet.
+      this.physics.addMover(id, { shape: 'box', x: b.x, y: b.y - 0.25, z: b.z, hx: b.w / 2, hy: 0.25, hz: b.d! / 2, yaw: 0 }); this.physics.setMover(id, b.y - 0.25, false);
+      this.physics.addMover(`edge:${b.id}`, { shape: 'box', x: b.x, y: b.y + 1, z: b.z + b.d! / 2 - 0.5, hx: b.w / 2 + 0.6, hy: 2, hz: 0.25, yaw: 0, rail: true });
+    }
     this.progress = new Progress(this);
     const c = this.progress.checkpoint;
     this.hero = this.addActor({
@@ -86,6 +89,9 @@ export class Simulation {
   }
 
   groundY(x: number, z: number) { return terrainHeight(x, z); }
+  sealY(a: LevelDef['arenas'][number], i: number) { return terrainHeight(a.seals[i].x, a.seals[i].z) + 2.5; }
+  /** The enemy of that spawn, standing or fallen. */
+  foe(id: string) { return this.actors.find((a) => a.brain?.spawn.id === id); }
   /** Adding an ally later (Amara) means calling this with faction 'ally' and giving it its own update. */
   addActor(o: Pick<Actor, 'faction' | 'kind' | 'name' | 'pos' | 'yaw' | 'radius' | 'height' | 'maxHp' | 'maxPosture' | 'id'> & Partial<Actor>): Actor {
     const a: Actor = {
@@ -101,8 +107,8 @@ export class Simulation {
   removeEnemy(e: Actor) { this.releaseToken(e); this.physics.removeActor(e); this.actors.splice(this.actors.indexOf(e), 1); if (this.player.lockId === e.id) this.player.lockId = null; if (this.player.aimId === e.id) this.player.aimId = null; }
   spawn(s: Spawn) {
     const d = ENEMIES[s.kind];
-    const e = this.addActor({ id: 0, faction: 'enemy', kind: d.kind, name: d.name, pos: this.ground(s.x, s.z), yaw: s.yaw, radius: d.radius, height: d.height, maxHp: s.hp ?? d.hp, maxPosture: d.posture });
-    e.brain = createBrain(d, s);
+    const e = this.addActor({ id: 0, faction: 'enemy', kind: d.kind, name: s.name ?? d.name, pos: this.ground(s.x, s.z), yaw: s.yaw, radius: d.radius * (s.size ?? 1), height: d.height * (s.size ?? 1), maxHp: s.hp ?? d.hp, maxPosture: d.posture });
+    e.brain = createBrain(s.leash ? { ...d, leash: s.leash } : d, s);
     if (s.behaviour === 'kneel') setState(e, 'dormant');
     return e;
   }
@@ -147,15 +153,26 @@ export class Simulation {
     else updatePlayer(this, input, dt);
     this.shareTokens(dt);
     if (this.cutscene) for (const a of this.actors) if (a.brain && a.state.name === 'move' && !this.cutscene.lent.has(a)) a.vx = a.vz = 0; // nobody wanders off while the camera is on them
-    for (const a of this.actors) if (a.brain && !(this.cutscene && a.state.name === 'move')) updateEnemy(this, a, dt * this.clock.world);
+    for (const a of this.actors) if (a.brain && !(this.cutscene && a.state.name === 'move') && !this.asleep(a)) updateEnemy(this, a, dt * this.clock.world);
+    this.throwing(dt);
     this.moveActors(dt);
     resolveAttacks(this, dt); this.archery.update(dt * this.clock.world);
     this.abilities.update(dt);
     this.inCombat = this.actors.some((a) => engaged(a) && alive(a) && dist2D(a.pos, this.hero.pos) < 18);
     this.progress.update(dt);
-    if (this.victoryT > 0 && (this.victoryT -= dt) <= 0) { this.progress.victory = true; this.emit({ type: 'victory' }); }
     this.afterStep?.(dt);
   }
+
+  /** Far off and unaware: nothing it does can be seen or heard from here. */
+  asleep(a: Actor) { return !engaged(a) && !this.cutscene && (a.state.name === 'move' || a.state.name === 'dormant' || (a.state.name === 'dead' && a.state.t > 12)) && dist2D(a.pos, this.hero.pos) > SLEEP; }
+
+  private stones: { at: Vec3; t: number }[] = [];
+  /** A stone off the road, thrown where he is looking. Whoever hears it land goes to see. */
+  throwStone() {
+    const h = this.hero, from = { x: h.pos.x, y: h.pos.y + 1.5, z: h.pos.z }, dir = { x: Math.sin(this.lookYaw), y: 0, z: Math.cos(this.lookYaw) }, stop = this.physics.cast(from, dir, STONE.range), d = stop === null ? STONE.range : Math.max(0.5, stop - 0.3), x = h.pos.x + dir.x * d, z = h.pos.z + dir.z * d;
+    const at = { x, y: this.physics.groundBelow({ x, y: h.pos.y + 3, z }, 12) ?? h.pos.y, z }, time = 0.25 + d / STONE.speed; this.stones.push({ at, t: time }); this.emit({ type: 'stone', from, at, time });
+  }
+  private throwing(dt: number) { for (const q of this.stones) if ((q.t -= dt) <= 0) { hear(this, q.at, STONE.heard); this.emit({ type: 'stoneLand', at: q.at }); } if (this.stones.length) this.stones = this.stones.filter((q) => q.t > 0); }
 
   /** Which way is down, while Ade stands on a slope too steep to hold him. */
   private slope: { x: number; z: number } | null = null;
@@ -163,7 +180,7 @@ export class Simulation {
   private moveActors(step: number) {
     const fixed = (a: Actor) => a.state.name === 'traverse' || a.state.name === 'dead';
     for (const a of this.actors) {
-      if (fixed(a)) continue;
+      if (fixed(a) || (a.brain && this.asleep(a))) continue;
       const dt = a.brain ? step * this.clock.world : step;
       const decay = Math.exp(-8 * dt);
       a.kx *= decay; a.kz *= decay;
@@ -238,11 +255,13 @@ export class Simulation {
     if (engaged(e)) return;
     setMode(e, 'pursuit'); b.awareness = 1; b.unseen = 0; b.seen = { ...this.hero.pos }; b.cooldown = Math.min(b.cooldown, 0.5);
     if (e.state.name === 'dormant') setState(e, 'rise', 1.15);
-    if (spread) for (const o of this.actors) if (o !== e && o.brain && alive(o) && o.brain.def.kind !== 'guardian' && dist2D(o.pos, e.pos) < ENEMY_AI.callForHelpRadius) this.alert(o, false);
+    if (spread) for (const o of this.actors) if (o !== e && o.brain && alive(o) && !o.brain.def.phases && !(o.state.name === 'dormant' && !this.stirs(o)) && dist2D(o.pos, e.pos) < ENEMY_AI.callForHelpRadius) this.alert(o, false);
   }
+  /** May a kneeling one get up yet? */
+  stirs(e: Actor) { const w = e.brain!.spawn.waits; return !w || this.progress.quest.holds(w); }
   wake(e: Actor) {
     if (e.state.name !== 'dormant') return;
-    setState(e, 'rise', e.brain!.def.kind === 'guardian' ? 1.7 : 1.15);
+    setState(e, 'rise', e.brain!.def.phases ? 1.7 : 1.15);
     this.emit({ type: 'alerted', actor: e.id });
     this.alert(e, true);
   }
@@ -265,8 +284,8 @@ export class Simulation {
   executable(): Actor | null { return this.actors.find((e) => e.faction === 'enemy' && canExecute(this.hero, e)) ?? null; }
 
   executeImpact(p: Actor, t: Actor) {
-    const final = isElite(t) && t.brain!.phase >= t.brain!.def.phases!.length;
-    t.hp = 0;
+    const final = isElite(t) && t.brain!.phase >= t.brain!.def.phases!.length && !(t.brain!.def.executeDamage && t.hp > t.brain!.def.executeDamage);
+    const D = t.brain!.def.executeDamage, spared = !!D && t.hp > D; t.hp = spared ? t.hp - D : 0;
     this.clock.freeze(TIME.hold.execute); this.clock.play(final ? 'finalBlow' : 'execute');
     p.hp = Math.min(p.maxHp, p.hp + PLAYER.execution.healAmount);
     this.player.stamina = PLAYER.maxStamina; this.player.exhausted = false;
@@ -281,11 +300,9 @@ export class Simulation {
     if (heavy) e.yaw = yawTo(e.pos, by.pos);
     if (!executed) { push(e, by, heavy ? 3.4 : 2); this.clock.play('kill'); }
     this.emit({ type: 'death', actor: e.id, at: { ...e.pos } });
-    if (isElite(e)) {
-      this.progress.seal(false);
-      this.emit({ type: 'say', lines: 'guardianDeath' });
-      this.victoryT = 9.5;
-    }
+    if (e.brain!.spawn.id) this.fallen.add(e.brain!.spawn.id);
+    if (this.progress.sealed?.boss === e.brain!.spawn.id) this.progress.seal(null);
+    if (e.brain!.def.kind === 'guardian') this.emit({ type: 'say', lines: 'guardianDeath' });
   }
 
   beginPhase(e: Actor) {
@@ -295,7 +312,13 @@ export class Simulation {
     setState(e, 'phaseShift', 2.5);
     this.emit({ type: 'say', lines: 'guardianPhase' });
   }
+  /** A change of mind in the middle of a fight: a shout nothing can interrupt, and then other blows. */
+  beginStage(e: Actor) {
+    const b = e.brain!, next = b.def.stages![b.phase++]; this.releaseToken(e); b.cooldown = 0.4; b.hardened = 0; b.nextAttack = null; e.posture *= 0.4;
+    setState(e, 'phaseShift', next.shout); this.emit({ type: 'stage', actor: e.id, n: b.phase }); if (next.says) this.emit({ type: 'say', lines: next.says });
+  }
   phaseBurst(e: Actor) {
+    if (e.brain!.def.stages && !e.brain!.def.stages[e.brain!.phase - 1].burst) return;
     if (dist2D(e.pos, this.hero.pos) < 6) push(this.hero, e, 5);
     this.emit({ type: 'phase', actor: e.id, at: { ...e.pos } });
   }
@@ -330,7 +353,6 @@ export class Simulation {
   private sendHome(e: Actor) { const s = e.brain!.spawn; this.stand(e, s.x, s.z); e.yaw = e.prevYaw = s.yaw; e.brain = createBrain(e.brain!.def, s); setState(e, s.behaviour === 'kneel' ? 'dormant' : 'move'); }
   private leaveScene(def: Cutscene) {
     for (const e of this.cast) this.sendHome(e); this.cast = [];
-    if (def.cues?.some((q) => q.type === 'ward')) this.progress.breakWard();
     if (this.hero.state.name === 'scene') setState(this.hero, 'move');
     const l = def.leave; if (l && dist2D(l, this.hero.pos) > 0.6) this.mark(l.x, l.z, l.yaw);
   }
@@ -355,7 +377,9 @@ export class Simulation {
     this.clock.reset(); this.abilities.reset();
     this.player.safe = { ...h.pos, yaw: h.yaw };
     for (const e of [...this.actors]) {
-      if (!e.brain || !alive(e)) continue;
+      if (!e.brain) continue; const s = e.brain.spawn;
+      // Those who fight beside a captain come back with him.
+      if (!alive(e)) { if (!s.beside || this.fallen.has(s.beside)) continue; this.fallen.delete(s.id); }
       this.physics.removeActor(e);
       this.actors.splice(this.actors.indexOf(e), 1);
       this.spawn(e.brain.spawn);

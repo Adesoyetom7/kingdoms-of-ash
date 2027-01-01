@@ -9,7 +9,7 @@ const REST = pose(null, {
 });
 
 /** Neutral stances. `relaxed` is out of combat, `ready` is what every attack starts from and returns to. */
-export const STANCE: Record<Kind, { relaxed: Pose; ready: Pose; guard: Pose }> = {
+const OWN: Record<Exclude<Kind, 'straggler' | 'commander' | 'general'>, { relaxed: Pose; ready: Pose; guard: Pose }> = {
   ade: {
     relaxed: pose(REST, { hip: [0, -0.02, 0], spine: [0.03, -0.05, 0], handR: [-0.31, 0.84, 0.02], blade: [-0.18, -0.62, 0.55] }),
     ready: pose(REST, { hip: [0, -0.1, 0], hipRot: [0.05, -0.3, 0], spine: [0.1, -0.1, 0], handR: [-0.3, 1.0, 0.24], blade: [0.28, 0.5, 0.82], handL: [0.24, 1.05, 0.26], palmL: [-0.4, 0.3, 0.8], footL: [0.12, 0, 0.24], footR: [-0.17, 0, -0.2] }),
@@ -31,6 +31,9 @@ export const STANCE: Record<Kind, { relaxed: Pose; ready: Pose; guard: Pose }> =
     guard: pose(REST, { hip: [0, -0.12, 0], hipRot: [0, -0.3, 0], handR: [-0.2, 1.36, 0.36], blade: [0.72, -0.62, 0.2], handL: [0.3, 1.1, 0.34], footL: [0.13, 0, 0.28], footR: [-0.18, 0, -0.24], elbowOut: 0.9 }),
   },
 };
+
+/** Kinds whose own body is the official model; these stand in only when its file is missing. */
+export const STANCE: Record<Kind, { relaxed: Pose; ready: Pose; guard: Pose }> = { ...OWN, straggler: OWN.soldier, commander: OWN.soldier, general: OWN.guardian };
 
 const key = (from: Pose) => (u: number, s: PoseSpec, e: Key['e'] = 'io'): Key => ({ u, p: pose(from, s), e });
 

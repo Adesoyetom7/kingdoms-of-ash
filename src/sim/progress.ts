@@ -1,39 +1,54 @@
+import { BOW } from '../config/arsenal';
+import type { Arm } from '../config/arsenal';
 import { PLAYER } from '../config/tuning';
-import type { Checkpoint, Interactable, TraversalLink, Trigger, TriggerAction } from '../level/types';
+import type { Arena, Barrier, Checkpoint, Interactable, TraversalLink, Trigger, TriggerAction } from '../level/types';
 import { terrainHeight } from '../level/terrain';
+import { alive } from './combat';
 import { clamp, dist2D } from './math';
+import { Quest } from './quest';
 import type { Simulation } from './simulation';
 import { setState } from './state';
 import { ledgeClear, startLink } from './traversal';
 
 export interface Prompt { text: string; key: 'E'; blocked?: boolean }
+/** Everything a saved game keeps. Plain data, so it can go anywhere. */
+export interface Save { v: 2; checkpoint: string; quest: number; taken: string[]; shot: string[]; fired: string[]; scenes: string[]; opened: string[]; fallen: string[]; lore: string[]; owned: Arm[]; weapon: Arm; arrows: number; gate: boolean }
 
 /** Everything about the level that changes as Ade moves through it. Driven entirely by level data. */
 export class Progress {
   checkpoint: Checkpoint;
-  objective = '';
+  readonly quest: Quest;
   gate = 0; // 0 closed .. 1 open
   gateMoving = false;
-  sealed = false;
+  /** The closed fight that is on. */
+  sealed: Arena | null = null;
   shrineLit = false;
   readLore = new Set<string>();
-  /** Weapons already picked up, by interactable. */
-  taken = new Set<string>();
+  /** Things already picked up, by interactable, and targets already struck. */
+  taken = new Set<string>(); shot = new Set<string>();
+  /** Ways that have been opened, and for how long each has been opening. */
+  opened = new Set<string>(); readonly opening = new Map<string, number>();
   victory = false;
-  private fired = new Set<string>();
-  private seenCutscenes = new Set<string>();
+  fired = new Set<string>();
+  seenCutscenes = new Set<string>();
 
   constructor(private sim: Simulation) {
-    this.checkpoint = this.sim.level.checkpoints.find((c) => c.id === this.sim.level.start)!;
+    this.checkpoint = this.sim.level.checkpoints.find((c) => c.id === this.sim.level.start)!; this.quest = new Quest(sim);
   }
+  get objective() { return this.quest.current?.text ?? ''; }
 
   update(dt: number) {
     const { sim } = this, p = sim.hero.pos;
+    for (const [id, t] of this.opening) this.opening.set(id, t + dt);
     // A cutscene walks people through places the player has not reached yet. Nothing there may count.
-    if (!sim.cutscene) for (const t of sim.level.triggers) {
-      if (this.fired.has(t.id) || p.x < t.minX || p.x > t.maxX || p.z < t.minZ || p.z > t.maxZ) continue;
-      this.fired.add(t.id);
-      this.run(t);
+    if (!sim.cutscene && sim.hero.state.name !== 'dead') {
+      for (const t of sim.level.triggers) {
+        if (this.fired.has(t.id) || p.x < t.minX || p.x > t.maxX || p.z < t.minZ || p.z > t.maxZ || (t.when && !this.quest.holds(t.when))) continue;
+        this.fired.add(t.id);
+        this.run(t);
+      }
+      for (const b of sim.level.barriers) if (!this.opened.has(b.id) && this.quest.holds(b.opens)) this.open(b);
+      this.quest.update();
     }
     if (this.gateMoving) {
       const g = sim.level.gate;
@@ -48,46 +63,50 @@ export class Progress {
     const { sim } = this;
     if (a.type === 'checkpoint') return this.setCheckpoint(a.id, false);
     if (a.type === 'cutscene') return this.playCutscene(a.id);
-    if (a.type === 'ward') return this.breakWard();
-    if (a.type === 'objective') this.objective = a.text;
+    if (a.type === 'end') this.victory = true;
     sim.emit(a);
   }
 
+  /** A way opens, for good. A bridge that was no floor becomes one; anything else stops being a wall. */
+  open(b: Barrier, silent = false) {
+    if (this.opened.has(b.id)) return; this.opened.add(b.id); this.opening.set(b.id, silent ? 99 : 0);
+    const { sim } = this; sim.physics.setMover(`way:${b.id}`, b.look === 'bridge' ? b.y - 0.25 : b.y + b.h / 2, b.look === 'bridge'); if (b.look === 'bridge') sim.physics.setMover(`edge:${b.id}`, b.y + 1, false);
+    if (!silent) sim.emit({ type: 'barrier', id: b.id });
+  }
+
   playCutscene(id: string) {
-    const { sim } = this, c = sim.level.cutscenes.find((x) => x.id === id)!;
-    if (id === 'guardian-intro') this.seal(true);
-    const finish = () => { if (c.wakes) { const e = sim.actors.find((x) => x.brain?.spawn.id === c.wakes); if (e) sim.wake(e); } };
+    const { sim } = this, c = sim.level.cutscenes.find((x) => x.id === id)!, arena = c.wakes ? sim.level.arenas.find((a) => a.boss === c.wakes) : undefined;
+    if (arena) this.seal(arena);
+    const finish = () => { if (c.wakes) { const e = sim.foe(c.wakes); if (e) sim.wake(e); } for (const a of c.then ?? []) this.act(a); };
     if (this.seenCutscenes.has(id)) return finish();
     this.seenCutscenes.add(id);
     if (c.lines) sim.emit({ type: 'say', lines: c.lines });
     sim.startCutscene(c, finish);
   }
 
-  seal(on: boolean) {
-    if (this.sealed === on) return;
-    this.sealed = on;
-    this.sim.physics.setMover('seal', this.sim.sealY, on);
-    this.sim.emit({ type: 'seal', on });
+  seal(arena: Arena | null) {
+    if (this.sealed === arena) return;
+    const { sim } = this, on = !!arena; for (const a of sim.level.arenas) a.seals.forEach((_, i) => sim.physics.setMover(`seal:${a.id}:${i}`, sim.sealY(a, i), a === arena));
+    this.sealed = arena; sim.emit({ type: 'seal', on });
   }
-
-  /** The corruption across the way is gone. */
-  warded = true;
-  breakWard() { const { sim } = this, w = sim.level.ward; if (!w || !this.warded) return; this.warded = false; sim.physics.setMover('ward', w.y + w.h / 2, false); sim.emit({ type: 'ward', at: { x: w.x, y: w.y, z: w.z } }); }
 
   setCheckpoint(id: string, rest: boolean) {
-    this.checkpoint = this.sim.level.checkpoints.find((c) => c.id === id)!;
-    this.sim.emit({ type: 'checkpoint', id, rest });
+    const { sim } = this; this.checkpoint = sim.level.checkpoints.find((c) => c.id === id)!; this.resupply();
+    sim.emit({ type: 'checkpoint', id, rest });
   }
+  /** Every place of safety fills the gourds and makes the quiver up to a fair number. */
+  resupply() { const pc = this.sim.player, h = this.sim.hero; pc.heals = PLAYER.heal.charges; if (pc.owned.has('bow')) pc.arrows = Math.max(pc.arrows, BOW.rest); h.hp = Math.max(h.hp, h.maxHp * 0.6); }
 
   /** Where a thing is now. A fallen guard's blade lies where he fell. */
-  placeOf(i: Interactable): { x: number; z: number; y?: number } { const e = i.from ? this.sim.actors.find((a) => a.brain?.spawn.id === i.from) : null; return e ? e.pos : i; }
+  placeOf(i: Interactable): { x: number; z: number; y?: number } { const e = i.from ? this.sim.foe(i.from) : null; return e ? e.pos : i; }
   private used(i: Interactable) {
+    if (i.when && !this.quest.holds(i.when)) return true;
     if (i.kind === 'winch') return this.gate > 0 || this.gateMoving;
-    if (i.kind !== 'pickup' && i.kind !== 'altar') return false;
-    return this.taken.has(i.id) || (!!i.from && this.sim.actors.some((a) => a.brain?.spawn.id === i.from && a.state.name !== 'dead'));
+    if (i.kind === 'shrine' || i.kind === 'lore') return false;
+    return this.taken.has(i.id) || (!!i.from && !this.sim.fallen.has(i.from));
   }
   /** Things still lying there to be taken. The picture draws these. */
-  open(i: Interactable) { return !this.used(i); }
+  left(i: Interactable) { return !this.used(i); }
 
   nearInteractable(): Interactable | null {
     const p = this.sim.hero.pos;
@@ -112,7 +131,7 @@ export class Progress {
     if (l && ledgeClear(sim, l.link, l.reverse)) return { text: l.reverse ? l.link.promptBack : l.link.prompt, key: 'E' };
     const i = this.nearInteractable();
     if (!i) return null;
-    if (sim.inCombat && i.kind !== 'lore') return { text: 'Not while enemies hunt you', key: 'E', blocked: true };
+    if (sim.inCombat && i.kind !== 'lore' && i.kind !== 'supply') return { text: 'Not while enemies hunt you', key: 'E', blocked: true };
     return { text: i.prompt, key: 'E' };
   }
 
@@ -121,9 +140,9 @@ export class Progress {
     const l = this.nearLink();
     if (l) return startLink(sim, l);
     const i = this.nearInteractable();
-    if (!i || (sim.inCombat && i.kind !== 'lore')) return false;
+    if (!i || (sim.inCombat && i.kind !== 'lore' && i.kind !== 'supply')) return false;
     sim.player.crouching = false; const at = this.placeOf(i);
-    setState(p, 'interact', { winch: 2.6, shrine: 2.2, pickup: 1.8, altar: 2.4, lore: 0.7 }[i.kind], { interactable: { ...i, x: at.x, z: at.z }, variant: { shrine: 1, winch: 2, pickup: 3, altar: 1, lore: 0 }[i.kind] });
+    setState(p, 'interact', { winch: 2.6, shrine: 2.2, pickup: 1.8, altar: 2.4, lore: 0.7, supply: 1.3 }[i.kind], { interactable: { ...i, x: at.x, z: at.z }, variant: { shrine: 1, winch: 2, pickup: 3, altar: 1, lore: 0, supply: 3 }[i.kind] });
     return true;
   }
 
@@ -132,24 +151,37 @@ export class Progress {
     if (i.kind === 'lore') { this.readLore.add(i.loreId!); sim.emit({ type: 'lore', id: i.loreId! }); }
     if (i.kind === 'shrine') {
       this.shrineLit = true;
-      sim.hero.hp = sim.hero.maxHp; sim.player.heals = PLAYER.heal.charges; sim.player.stamina = PLAYER.maxStamina;
-      this.setCheckpoint('shrine', true);
+      sim.hero.hp = sim.hero.maxHp; sim.player.stamina = PLAYER.maxStamina;
+      this.setCheckpoint(i.id, true);
+    }
+    if (i.kind === 'supply') {
+      const pc = sim.player, heals = Math.min(PLAYER.heal.most - pc.heals, i.heals ?? 0), arrows = pc.owned.has('bow') ? Math.min(BOW.most - pc.arrows, i.arrows ?? 0) : 0;
+      if (heals + arrows > 0) this.taken.add(i.id); pc.heals += heals; pc.arrows += arrows; sim.emit({ type: 'supply', heals, arrows, at: { x: i.x, y: terrainHeight(i.x, i.z), z: i.z } });
     }
     if (i.kind === 'pickup' || i.kind === 'altar') {
       this.taken.add(i.id); if (i.gives) sim.give(i.gives); if (i.kind === 'altar') { sim.abilities.unlocked.add('ancestralAwakening'); sim.hero.hp = sim.hero.maxHp; sim.player.heals = PLAYER.heal.charges; this.shrineLit = true; }
-      for (const a of i.then ?? []) this.act(a);
-      if (sim.level.ward?.opens === i.id && !sim.cutscene) this.breakWard();
     }
     if (i.kind === 'winch') {
-      this.gateMoving = true; this.objective = 'Enter the palace';
+      this.gateMoving = true; this.taken.add(i.id);
       sim.emit({ type: 'gate', phase: 'start' });
-      sim.emit({ type: 'objective', text: this.objective });
       this.playCutscene('gate');
     }
+    for (const a of i.then ?? []) this.act(a);
   }
 
-  onRespawn() {
-    this.seal(false);
-    this.fired.delete('t-court');
+  onRespawn() { this.seal(null); for (const a of this.sim.level.arenas) if (!this.sim.fallen.has(a.boss)) this.fired.delete(`t-${a.id}`); }
+
+  save(): Save {
+    const pc = this.sim.player; return { v: 2, checkpoint: this.checkpoint.id, quest: this.quest.index, taken: [...this.taken], shot: [...this.shot], fired: [...this.fired], scenes: [...this.seenCutscenes], opened: [...this.opened], fallen: [...this.sim.fallen], lore: [...this.readLore], owned: [...pc.owned], weapon: pc.weapon, arrows: pc.arrows, gate: this.gate > 0 };
+  }
+  /** Puts a fresh simulation where a saved one was. */
+  restore(s: Save) {
+    const { sim } = this, L = sim.level; this.taken = new Set(s.taken); this.shot = new Set(s.shot); this.fired = new Set(s.fired); this.seenCutscenes = new Set(s.scenes); this.readLore = new Set(s.lore);
+    this.checkpoint = L.checkpoints.find((c) => c.id === s.checkpoint) ?? this.checkpoint;
+    for (const b of L.barriers) if (s.opened.includes(b.id)) this.open(b, true);
+    if (s.gate) { this.gate = 1; sim.physics.setMover('gate', sim.gateY - L.gate.height * 1.02); }
+    for (const id of s.fallen) { sim.fallen.add(id); const e = sim.foe(id); if (e && alive(e)) sim.removeEnemy(e); }
+    for (const a of s.owned) sim.player.give(a); sim.player.weapon = s.weapon; sim.player.swap = 0; sim.player.arrows = s.arrows; if (this.taken.has('oathkeeper')) { sim.abilities.unlocked.add('ancestralAwakening'); this.shrineLit = true; }
+    sim.respawn(); this.quest.to(Math.min(s.quest, L.objectives.length), true); this.resupply();
   }
 }

@@ -48,18 +48,18 @@ const def = (
 
 const list: AttackDef[] = [
   // ---- Ade with a sword: light chain. Quick to start, quick to flow on, and each blow commits a little more. ----
-  def({ id: 'light1', windup: 0.14, active: 0.1, recovery: 0.34, damage: 25, posture: 13, stamina: 8, lunge: 0.9, comboAt: 0.07, hitstop: 0.06 }),
-  def({ id: 'light2', windup: 0.14, active: 0.1, recovery: 0.36, damage: 25, posture: 13, stamina: 8, lunge: 0.85, comboAt: 0.08, hitstop: 0.065 }),
-  def({ id: 'light3', windup: 0.18, active: 0.09, recovery: 0.4, damage: 28, posture: 16, stamina: 10, lunge: 1.1, range: 2.5, arc: 0.6, comboAt: 0.11, hitstop: 0.08, knockback: 2 }),
-  def({ id: 'light4', windup: 0.27, active: 0.12, recovery: 0.56, damage: 36, posture: 28, stamina: 13, lunge: 1.1, comboAt: 0.27, hitstop: 0.12, knockback: 3.6, reaction: 'heavy' }),
+  def({ id: 'light1', windup: 0.14, active: 0.1, recovery: 0.34, damage: 20, posture: 10, stamina: 8, lunge: 0.9, comboAt: 0.07, hitstop: 0.06 }),
+  def({ id: 'light2', windup: 0.14, active: 0.1, recovery: 0.36, damage: 20, posture: 10, stamina: 8, lunge: 0.85, comboAt: 0.08, hitstop: 0.065 }),
+  def({ id: 'light3', windup: 0.18, active: 0.09, recovery: 0.4, damage: 23, posture: 13, stamina: 10, lunge: 1.1, range: 2.5, arc: 0.6, comboAt: 0.11, hitstop: 0.08, knockback: 2 }),
+  def({ id: 'light4', windup: 0.27, active: 0.12, recovery: 0.56, damage: 30, posture: 24, stamina: 13, lunge: 1.1, comboAt: 0.27, hitstop: 0.12, knockback: 3.6, reaction: 'heavy' }),
   // ---- Ade with a sword: heavies. Slow, posture-focused. The branch comes out of a light chain. ----
-  def({ id: 'heavy', windup: 0.4, active: 0.12, recovery: 0.52, damage: 45, posture: 38, stamina: 22, lunge: 1.4, range: 2.4, arc: 0.95, comboAt: 0.26, hitstop: 0.13, knockback: 3.8, reaction: 'heavy' }),
-  def({ id: 'heavyBranch', windup: 0.32, active: 0.17, recovery: 0.55, damage: 42, posture: 44, stamina: 22, lunge: 1.0, range: 2.5, arc: 2.3, comboAt: 0.3, hitstop: 0.125, knockback: 4.2, reaction: 'heavy' }),
-  def({ id: 'lunge', windup: 0.18, active: 0.12, recovery: 0.44, damage: 30, posture: 20, stamina: 13, lunge: 2.6, range: 2.6, arc: 0.55, comboAt: 0.14, hitstop: 0.095, knockback: 2.8, reaction: 'heavy' }),
+  def({ id: 'heavy', windup: 0.4, active: 0.12, recovery: 0.52, damage: 38, posture: 36, stamina: 22, lunge: 1.4, range: 2.4, arc: 0.95, comboAt: 0.26, hitstop: 0.13, knockback: 3.8, reaction: 'heavy' }),
+  def({ id: 'heavyBranch', windup: 0.32, active: 0.17, recovery: 0.55, damage: 36, posture: 40, stamina: 22, lunge: 1.0, range: 2.5, arc: 2.3, comboAt: 0.3, hitstop: 0.125, knockback: 4.2, reaction: 'heavy' }),
+  def({ id: 'lunge', windup: 0.18, active: 0.12, recovery: 0.44, damage: 25, posture: 18, stamina: 13, lunge: 2.6, range: 2.6, arc: 0.55, comboAt: 0.14, hitstop: 0.095, knockback: 2.8, reaction: 'heavy' }),
 
   // ---- Ade: answers. Opened by a parry, a perfect dodge, and a heavy held to the full. ----
-  def({ id: 'riposte', windup: 0.14, active: 0.1, recovery: 0.4, damage: 42, posture: 26, stamina: 5, lunge: 1.0, comboAt: 0.1, hitstop: 0.13, knockback: 3, reaction: 'heavy' }),
-  def({ topples: true, id: 'counter', windup: 0.28, active: 0.1, recovery: 0.4, damage: 44, posture: 30, stamina: 0, lunge: 2.2, comboAt: 0.1, hitstop: 0.14, knockback: 3, reaction: 'heavy' }),
+  def({ id: 'riposte', windup: 0.14, active: 0.1, recovery: 0.4, damage: 36, posture: 26, stamina: 5, lunge: 1.0, comboAt: 0.1, hitstop: 0.13, knockback: 3, reaction: 'heavy' }),
+  def({ topples: true, id: 'counter', windup: 0.28, active: 0.1, recovery: 0.4, damage: 38, posture: 30, stamina: 0, lunge: 2.2, comboAt: 0.1, hitstop: 0.14, knockback: 3, reaction: 'heavy' }),
   def({ topples: true, id: 'judgment', windup: 0.42, active: 0.1, recovery: 0.82, damage: 80, posture: 70, stamina: 16, lunge: 2.4, range: 2.6, arc: 1.2, comboAt: 0.46, hitstop: 0.17, knockback: 6, reaction: 'knockdown', shock: true }),
 
   // ---- Ade bare-handed: quicker than steel and weaker. The kick is what breaks a guard and buys room. ----
@@ -76,19 +76,51 @@ const list: AttackDef[] = [
 
   // ---- Ashbound Soldier: honest cuts that wait, wound back, before they come. Every string ends in an opening. ----
   // `range` and `arc` only decide near misses here. Whether steel meets Ade is decided by the blade's recorded path.
-  def({ id: 'soldierSlash', windup: 0.66, active: 0.12, recovery: 0.85, damage: 9, posture: 0, lunge: 1.5, range: 2.2 }),
-  def({ id: 'soldierHeavy', windup: 1.0, active: 0.13, recovery: 1.2, damage: 17, posture: 0, lunge: 1.8, range: 2.3, reaction: 'heavy', guardDamage: 32, knockback: 3.4, hitstop: 0.09, track: 0.7 }),
-  def({ id: 'soldierDouble', windup: 0.64, active: 0.12, recovery: 0.16, damage: 9, posture: 0, lunge: 1.3, range: 2.2, chain: 'soldierDouble2' }),
-  def({ id: 'soldierDouble2', windup: 0.42, active: 0.12, recovery: 0.95, damage: 9, posture: 0, lunge: 1.0, range: 2.2 }),
-  def({ id: 'soldierTriple', windup: 0.64, active: 0.12, recovery: 0.16, damage: 8, posture: 0, lunge: 1.3, range: 2.2, chain: 'soldierTriple2' }),
-  def({ id: 'soldierTriple2', windup: 0.42, active: 0.12, recovery: 0.16, damage: 8, posture: 0, lunge: 0.9, range: 2.2, chain: 'soldierTriple3' }),
-  def({ id: 'soldierTriple3', windup: 0.56, active: 0.13, recovery: 1.25, damage: 10, posture: 0, lunge: 1.2, range: 2.2, guardDamage: 24, knockback: 2.6 }),
-  def({ id: 'soldierAnswer', windup: 0.52, active: 0.12, recovery: 0.8, damage: 9, posture: 0, lunge: 1.4, range: 2.2 }),
+  def({ id: 'soldierSlash', windup: 0.66, active: 0.12, recovery: 0.85, damage: 14, posture: 0, lunge: 1.5, range: 2.2 }),
+  def({ id: 'soldierHeavy', windup: 1.0, active: 0.13, recovery: 1.2, damage: 25, posture: 0, lunge: 1.8, range: 2.3, reaction: 'heavy', guardDamage: 32, knockback: 3.4, hitstop: 0.09, track: 0.7 }),
+  def({ id: 'soldierDouble', windup: 0.64, active: 0.12, recovery: 0.16, damage: 13, posture: 0, lunge: 1.3, range: 2.2, chain: 'soldierDouble2' }),
+  def({ id: 'soldierDouble2', windup: 0.42, active: 0.12, recovery: 0.95, damage: 14, posture: 0, lunge: 1.0, range: 2.2 }),
+  def({ id: 'soldierTriple', windup: 0.64, active: 0.12, recovery: 0.16, damage: 12, posture: 0, lunge: 1.3, range: 2.2, chain: 'soldierTriple2' }),
+  def({ id: 'soldierTriple2', windup: 0.42, active: 0.12, recovery: 0.16, damage: 12, posture: 0, lunge: 0.9, range: 2.2, chain: 'soldierTriple3' }),
+  def({ id: 'soldierTriple3', windup: 0.56, active: 0.13, recovery: 1.25, damage: 17, posture: 0, lunge: 1.2, range: 2.2, guardDamage: 24, knockback: 2.6 }),
+  def({ id: 'soldierAnswer', windup: 0.52, active: 0.12, recovery: 0.8, damage: 14, posture: 0, lunge: 1.4, range: 2.2 }),
 
-  // ---- Corrupted Brute: long tells, long reach, punishing if ignored. Heavy guard damage. ----
-  def({ id: 'bruteSweep', windup: 0.95, active: 0.2, recovery: 1.05, damage: 26, posture: 0, lunge: 1.1, range: 3.1, arc: 1.45, knockback: 5, reaction: 'heavy', guardDamage: 42, hitstop: 0.1, track: 0.6 }),
-  def({ id: 'bruteBackhand', windup: 0.6, active: 0.16, recovery: 1.1, damage: 22, posture: 0, lunge: 0.8, range: 2.8, arc: 1.5, knockback: 4.5, reaction: 'heavy', guardDamage: 36, hitstop: 0.09, track: 0.6 }),
-  def({ id: 'bruteSlam', windup: 1.2, active: 0.14, recovery: 1.45, damage: 38, posture: 0, lunge: 1.4, range: 3.4, arc: 1.2, knockback: 6, reaction: 'knockdown', guardDamage: 100, blockable: false, hitstop: 0.13, track: 0.65, shock: true }),
+  // ---- Ashbound Straggler: bare hands. Wide, slow swings with a long way back from each, so that a punch has somewhere to go. ----
+  def({ id: 'stragglerJab', windup: 0.58, active: 0.1, recovery: 0.8, damage: 11, posture: 0, lunge: 1.1, range: 1.65, arc: 0.75, guardDamage: 14, hitstop: 0.05 }),
+  def({ id: 'stragglerRush', windup: 0.62, active: 0.1, recovery: 0.16, damage: 10, posture: 0, lunge: 1.2, range: 1.65, arc: 0.75, guardDamage: 14, hitstop: 0.05, chain: 'stragglerRush2' }),
+  def({ id: 'stragglerRush2', windup: 0.44, active: 0.1, recovery: 1.0, damage: 13, posture: 0, lunge: 1.0, range: 1.65, arc: 0.75, guardDamage: 18, hitstop: 0.06 }),
+  def({ id: 'stragglerKick', windup: 0.82, active: 0.12, recovery: 1.1, damage: 18, posture: 0, lunge: 1.7, range: 1.85, arc: 0.6, guardDamage: 34, hitstop: 0.09, knockback: 4, reaction: 'heavy', track: 0.7 }),
+
+  // ---- Ashbound Commander: quicker than his men, and every string ends in a choice. The kick and the falling cut glint red: step out of them. ----
+  def({ id: 'cmdCut', windup: 0.54, active: 0.12, recovery: 0.62, damage: 18, posture: 0, lunge: 1.7, range: 2.3, guardDamage: 22 }),
+  def({ id: 'cmdString', windup: 0.56, active: 0.12, recovery: 0.14, damage: 16, posture: 0, lunge: 1.5, range: 2.3, chain: 'cmdString2', parryRecoil: false }),
+  def({ id: 'cmdString2', windup: 0.36, active: 0.12, recovery: 0.14, damage: 16, posture: 0, lunge: 1.1, range: 2.3, chain: 'cmdString3', parryRecoil: false }),
+  def({ id: 'cmdString3', windup: 0.66, active: 0.13, recovery: 1.1, damage: 23, posture: 0, lunge: 1.5, range: 2.4, guardDamage: 34, knockback: 3.4, reaction: 'heavy', hitstop: 0.09 }),
+  def({ id: 'cmdKick', windup: 0.62, active: 0.12, recovery: 0.95, damage: 16, posture: 0, lunge: 1.5, range: 2.05, arc: 0.6, blockable: false, guardDamage: 0, knockback: 7, reaction: 'heavy', hitstop: 0.1, track: 0.8 }),
+  def({ id: 'cmdJudgment', windup: 1.12, active: 0.12, recovery: 1.35, damage: 34, posture: 0, lunge: 3.6, range: 2.7, arc: 0.8, blockable: false, knockback: 5, reaction: 'knockdown', hitstop: 0.13, track: 0.72, shock: true }),
+  def({ id: 'cmdRise', windup: 0.84, active: 0.14, recovery: 1.0, damage: 26, posture: 0, lunge: 1.9, range: 2.5, guardDamage: 44, knockback: 4.4, reaction: 'heavy', hitstop: 0.1, track: 0.8 }),
+  def({ id: 'cmdAnswer', windup: 0.44, active: 0.11, recovery: 0.7, damage: 16, posture: 0, lunge: 1.4, range: 2.3 }),
+
+  // ---- Corrupted Brute: long tells and a long reach. The hammer cannot be stopped by a guard; the sweeps can be parried by someone very sure of himself. ----
+  def({ id: 'bruteSweep', windup: 0.86, active: 0.15, recovery: 0.2, damage: 22, posture: 0, lunge: 1.2, range: 3.0, knockback: 5, reaction: 'heavy', guardDamage: 46, hitstop: 0.1, track: 0.7, chain: 'bruteSweep2', parryRecoil: true }),
+  def({ id: 'bruteSweep2', windup: 0.6, active: 0.14, recovery: 1.25, damage: 24, posture: 0, lunge: 1.1, range: 2.8, knockback: 5, reaction: 'heavy', guardDamage: 50, hitstop: 0.1, track: 0.65 }),
+  def({ id: 'bruteBackhand', windup: 0.72, active: 0.14, recovery: 1.1, damage: 22, posture: 0, lunge: 0.9, range: 2.8, knockback: 4.5, reaction: 'heavy', guardDamage: 44, hitstop: 0.09, track: 0.65 }),
+  def({ id: 'bruteHammer', windup: 1.05, active: 0.13, recovery: 1.35, damage: 32, posture: 0, lunge: 1.5, range: 3.3, arc: 0.6, knockback: 5, reaction: 'knockdown', guardDamage: 100, blockable: false, hitstop: 0.13, track: 0.72, shock: true }),
+  def({ id: 'bruteSlam', windup: 1.55, active: 0.12, recovery: 1.7, damage: 40, posture: 0, lunge: 1.2, range: 3.6, arc: 1.2, knockback: 6, reaction: 'knockdown', guardDamage: 100, blockable: false, hitstop: 0.15, track: 0.6, shock: true }),
+
+  // ---- Hollow General: 18 to 25 for an ordinary blow, 30 to 40 for a heavy one, 45 for the leap. Red light means a guard will not help. ----
+  def({ id: 'genCut', windup: 0.74, active: 0.14, recovery: 0.2, damage: 20, posture: 0, lunge: 1.5, range: 3.2, guardDamage: 30, knockback: 2.6, hitstop: 0.08, chain: 'genCut2', parryRecoil: false }),
+  def({ id: 'genCut2', windup: 0.52, active: 0.13, recovery: 1.05, damage: 22, posture: 0, lunge: 1.3, range: 3.2, guardDamage: 34, knockback: 3, hitstop: 0.09 }),
+  def({ id: 'genCleave', windup: 0.78, active: 0.14, recovery: 1.05, damage: 24, posture: 0, lunge: 1.7, range: 3.2, guardDamage: 38, knockback: 3.4, hitstop: 0.09 }),
+  def({ id: 'genReap', windup: 0.96, active: 0.14, recovery: 1.1, damage: 25, posture: 0, lunge: 1.5, range: 3.5, arc: 1.5, guardDamage: 42, knockback: 4, reaction: 'heavy', hitstop: 0.1, track: 0.7 }),
+  def({ id: 'genKick', windup: 0.56, active: 0.12, recovery: 0.9, damage: 18, posture: 0, lunge: 1.2, range: 2.2, arc: 0.6, guardDamage: 60, knockback: 8, reaction: 'heavy', hitstop: 0.09, track: 0.8 }),
+  def({ id: 'genRise', windup: 0.9, active: 0.14, recovery: 1.1, damage: 32, posture: 0, lunge: 2.0, range: 3.4, guardDamage: 56, knockback: 5, reaction: 'heavy', hitstop: 0.11, track: 0.78 }),
+  def({ id: 'genSlam', windup: 1.45, active: 0.12, recovery: 1.5, damage: 38, posture: 0, lunge: 1.4, range: 4.2, arc: 1.3, guardDamage: 100, blockable: false, knockback: 6, reaction: 'knockdown', hitstop: 0.14, track: 0.62, shock: true }),
+  def({ id: 'genJudgment', windup: 1.2, active: 0.12, recovery: 1.35, damage: 45, posture: 0, lunge: 4.8, range: 3.4, arc: 0.8, guardDamage: 100, blockable: false, knockback: 7, reaction: 'knockdown', hitstop: 0.16, track: 0.72, shock: true }),
+  def({ id: 'genAnswer', windup: 0.46, active: 0.13, recovery: 0.85, damage: 20, posture: 0, lunge: 1.4, range: 3.2, guardDamage: 30, hitstop: 0.08 }),
+  def({ id: 'genFury', windup: 0.62, active: 0.13, recovery: 0.16, damage: 20, posture: 0, lunge: 1.6, range: 3.2, guardDamage: 30, knockback: 2.4, hitstop: 0.08, chain: 'genFury2', parryRecoil: false }),
+  def({ id: 'genFury2', windup: 0.42, active: 0.13, recovery: 0.16, damage: 20, posture: 0, lunge: 1.3, range: 3.2, guardDamage: 30, knockback: 2.4, hitstop: 0.08, chain: 'genFury3', parryRecoil: false }),
+  def({ id: 'genFury3', windup: 0.72, active: 0.14, recovery: 1.2, damage: 30, posture: 0, lunge: 1.7, range: 3.3, guardDamage: 50, knockback: 4.6, reaction: 'heavy', hitstop: 0.11 }),
 
   // ---- Exiled Guardian: the exam. Quick strings, a delayed cut and a perilous thrust. ----
   def({ id: 'eliteCut1', windup: 0.5, active: 0.1, recovery: 0.12, damage: 13, posture: 0, lunge: 1.4, range: 2.6, chain: 'eliteCut2', parryRecoil: false }),

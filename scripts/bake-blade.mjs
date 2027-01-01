@@ -2,12 +2,12 @@
 // node scripts/bake-blade.mjs. Writes src/config/heroBlade.json and ashboundBlade.json (positions of the edge only, nothing from the models).
 import { writeFileSync } from 'node:fs';
 import { Matrix4, Object3D, Quaternion, Euler, Vector3 } from 'three';
-import { ASHBOUND, ASHBOUND_ATTACKS } from '../src/config/ashbound.ts';
+import { BODIES } from '../src/config/ashbound.ts';
 import { ATTACK_CLIPS, HERO } from '../src/config/heroMotion.ts';
 import { WEAPONS, edgeOf } from '../src/config/weapons.ts';
 import { loadRig, plain } from './rig.mjs';
 
-async function bake(model, clips, w, file) {
+async function bake(model, clips, w) {
 const rig = await loadRig(`public/${model.url}`), k = model.height / model.modelHeight, FPS = 60, out = {};
 const z = new Vector3(...w.hand.blade).normalize(), y = new Vector3(...w.hand.flat), x = new Vector3().crossVectors(y, z).normalize(); y.crossVectors(z, x);
 const s = new Object3D(); s.position.set(...w.hand.position); s.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z)).multiply(new Quaternion().setFromEuler(new Euler(...(w.hand.turn ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180)))); s.scale.setScalar(w.hand.scale ?? 1);
@@ -24,7 +24,9 @@ for (const [id, c] of Object.entries(clips)) {
   let far = 0, side = 0; for (let i = Math.floor(c.hit * FPS); i <= c.through * FPS; i++) if (p[(i - i0) * 6 + 5] > far) { far = p[(i - i0) * 6 + 5]; side = p[(i - i0) * 6 + 3]; }
   console.log(id.padEnd(12), c.clip.padEnd(24), `reach ahead ${far.toFixed(2)} m, ${side.toFixed(2)} to the left there`);
 }
-writeFileSync(new URL(`../src/config/${file}`, import.meta.url), JSON.stringify(out));
+return out;
 }
-await bake(HERO, ATTACK_CLIPS, WEAPONS.oathkeeper, 'heroBlade.json');
-await bake(ASHBOUND, ASHBOUND_ATTACKS, WEAPONS.ashboundBlade, 'ashboundBlade.json');
+const save = (file, out) => writeFileSync(new URL(`../src/config/${file}`, import.meta.url), JSON.stringify(out));
+save('heroBlade.json', await bake(HERO, ATTACK_CLIPS, WEAPONS.oathkeeper));
+const foes = {}; for (const b of Object.values(BODIES)) Object.assign(foes, await bake(b, b.attacks, WEAPONS[b.weapon ?? 'ashboundBlade']));
+save('ashboundBlade.json', foes);

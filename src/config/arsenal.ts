@@ -40,7 +40,7 @@ export const BOW = {
   /** Where it strikes hardest, as a share of the target's height, and by how much. */
   head: 0.86, headDamage: 1.6,
   /** Against someone who has not noticed him. */
-  unaware: 2.2,
+  unaware: 2.8,
   /** How near Ade must pass to take a spent arrow back, and how far its strike on stone is heard. */
   pickUp: 1.2, heard: 7,
   /** Height and side of the arrow as it leaves, in Ade's own frame. */

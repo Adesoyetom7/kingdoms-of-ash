@@ -24,6 +24,8 @@ export interface WeaponSpec {
   hand: SocketSpec;
   /** Where it rests when put away. Used by draw and sheathe, once those clips exist. */
   sheath: SocketSpec;
+  /** Where the other hand closes, for a weapon held in both: metres along it from the first hand, towards the point. */
+  second?: number;
   /** Half thickness of the edge for hit tests, and a little unseen reach, so blows that look close enough count. */
   thickness: number; reach: number;
   /** Brightness of the engravings: at rest, on a powerful blow, after a perfect dodge, and while a power is awake. */
@@ -31,7 +33,7 @@ export interface WeaponSpec {
 }
 const hand: Omit<SocketSpec, 'position'> = { bone: 'mixamorig:RightHand', blade: [0.72, 0.1, -0.68], flat: [0, -1, 0] };
 const back: SocketSpec = { bone: 'mixamorig:Spine2', position: [-0.15, 0.3, -0.2], blade: [0.42, -0.9, 0], flat: [0, 0, -1] };
-export type WeaponId = 'oathkeeper' | 'temporary' | 'ashboundBlade' | 'fallenSunShield';
+export type WeaponId = 'oathkeeper' | 'temporary' | 'ashboundBlade' | 'fallenSunShield' | 'ashbreakerMaul' | 'crownslayer';
 /** What Ade can hold. Loaded with Ade; the rest load with the soldiers. */
 export const HERO_WEAPONS: WeaponId[] = ['oathkeeper', 'temporary', 'ashboundBlade'];
 /** The soldiers' shield hangs from the forearm, not the fist, so it follows the arm that braces it. */
@@ -63,6 +65,20 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     points: { grip: [0, 0, -0.052], bladeBase: [0, 0, -0.052], bladeTip: [0, 0, 0.052], flat: [0, 1, 0] },
     hand: forearm, sheath: back,
     thickness: 0, reach: 0, glow: { rest: 0.9, heavy: 1.6, focus: 0.9, awake: 0.9 },
+  },
+  /** The Brute's hammer: 1.7 m, modelled around its middle. Held in both hands; `second` is where the left one closes, in metres along the haft from the right. */
+  ashbreakerMaul: {
+    url: 'models/private/ashbreaker-maul.glb', name: 'Ashbreaker Maul',
+    points: { grip: [0, -0.42, 0], bladeBase: [0, 0.42, 0], bladeTip: [0, 0.85, 0], flat: [0, 0, 1] },
+    hand: { ...hand, position: [0.03, 0.12, 0.03] }, sheath: back, second: -0.34,
+    thickness: 0.26, reach: 0.12, glow: { rest: 0.9, heavy: 2.4, focus: 0.9, awake: 0.9 },
+  },
+  /** The Hollow General's greatsword: 2.1 m, modelled around its middle. */
+  crownslayer: {
+    url: 'models/private/crownslayer.glb', name: 'Crownslayer',
+    points: { grip: [0, 0.74, 0], bladeBase: [0, 0.5, 0], bladeTip: [0, -1.05, 0], flat: [0, 0, 1] },
+    hand: { ...hand, position: [0.03, 0.12, 0.03] }, sheath: back, second: -0.26,
+    thickness: 0.14, reach: 0.15, glow: { rest: 0.8, heavy: 2.2, focus: 0.8, awake: 1.5 },
   },
 };
 /** Start and end of the edge, measured from the middle of the handle. */

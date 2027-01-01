@@ -1,0 +1,3 @@
+import { FALLEN_HOMELAND } from '../src/level/fallenHomeland'; import { Simulation } from '../src/sim/simulation'; import { terrainHeight } from '../src/level/terrain';
+const sim = await Simulation.create(FALLEN_HOMELAND, 1); const [x0, x1, z0, z1] = process.argv.slice(2).map(Number);
+for (let z = z0; z >= z1; z -= 1) { let r = ''; for (let x = x0; x <= x1; x += 0.5) { const y = sim.physics.groundBelow({ x, y: terrainHeight(x, z) + 4, z }, 9); r += y === null ? ' ' : sim.physics.roomFor({ x, y, z }, 0.34) ? (y - terrainHeight(0, z) > 0.6 ? '+' : '.') : '#'; } console.log(String(z).padStart(5), r); } process.exit(0);

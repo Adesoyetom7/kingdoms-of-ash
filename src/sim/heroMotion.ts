@@ -1,11 +1,11 @@
-import { ASHBOUND_ATTACKS } from '../config/ashbound';
+import { FOE_ATTACKS } from '../config/ashbound';
 import ashbound from '../config/ashboundBlade.json';
 import { ATTACK_CLIPS as ADE } from '../config/heroMotion';
 import blade from '../config/heroBlade.json';
 import type { AttackDef } from '../config/attacks';
 
 /** Every blow that has a real blade path, Ade's and the soldiers'. */
-const ATTACK_CLIPS = { ...ADE, ...ASHBOUND_ATTACKS };
+const ATTACK_CLIPS = { ...ADE, ...FOE_ATTACKS };
 /** Where an attack is in its clip `t` seconds after it began. The strike in the clip and the strike in the rules always coincide. */
 export function attackClipTime(id: string, a: Pick<AttackDef, 'windup' | 'active' | 'recovery'>, t: number): number {
   const c = ATTACK_CLIPS[id], end = a.windup + a.active;
@@ -17,7 +17,7 @@ export function attackClipTime(id: string, a: Pick<AttackDef, 'windup' | 'active
   }
   if (t < end) return c.hit + ((c.through - c.hit) * (t - a.windup)) / a.active;
   // Leave the strike at full speed and settle, rather than changing speed at a corner.
-  const u = Math.min(1, (t - end) / a.recovery);
+  const u = Math.min(1, (t - end) / Math.min(a.recovery, c.rest ?? Infinity));
   return c.through + (c.to - c.through) * (1 - (1 - u) ** 1.7);
 }
 

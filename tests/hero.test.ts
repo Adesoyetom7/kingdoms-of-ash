@@ -81,7 +81,7 @@ describe('answers', () => {
 
 describe('body', () => {
   it('is thrown down, rises, and stands again', async () => {
-    const { sim, attack, run } = await duel('brute', 2.2); attack('bruteSlam'); run(1.4); expect(sim.hero.state.name).toBe('knockdown');
+    const { sim, attack, run } = await duel('brute', 2.2); attack('bruteSlam'); run(ATTACKS.bruteSlam.windup + 0.2); expect(sim.hero.state.name).toBe('knockdown');
     run(PLAYER.hurt.knockdown); expect(sim.hero.state.name).toBe('arise'); run(PLAYER.hurt.arise); expect(sim.hero.state.name).toBe('move');
   });
   it('jumps, clears about a metre and lands', async () => {

@@ -87,6 +87,8 @@ export interface EnemyBrain {
   rank: number;
   /** Corners left to walk through: empty is straight ahead, null is no way found. */
   route: Vec3[] | null; routeT: number;
+  /** Seconds in which there has been no way to walk to Ade. */
+  cutOff?: number;
   /** Set by the training ground: stands where it is, facing Ade, until it is told to act. */
   held?: boolean;
 }
@@ -102,7 +104,7 @@ export interface InputFrame {
   aim?: Vec3;
   pressed: Partial<Record<ActionName, boolean>>;
 }
-export type ActionName = 'light' | 'heavy' | 'block' | 'dodge' | 'lock' | 'interact' | 'heal' | 'lockNext' | 'lockPrev' | 'jump' | 'ability' | 'crouch' | 'arm1' | 'arm2' | 'arm3' | 'arm4';
+export type ActionName = 'light' | 'heavy' | 'block' | 'dodge' | 'lock' | 'interact' | 'heal' | 'lockNext' | 'lockPrev' | 'jump' | 'ability' | 'crouch' | 'throw' | 'arm1' | 'arm2' | 'arm3' | 'arm4';
 
 export const emptyInput = (): InputFrame => ({ moveX: 0, moveZ: 0, sprint: false, blockHeld: false, heavyHeld: false, lookYaw: Math.PI, pressed: {} });
 
@@ -133,7 +135,7 @@ export type SimEvent =
   | { type: 'toppled'; actor: number }
   | { type: 'playerDeath' } | { type: 'respawn' }
   | { type: 'alerted'; actor: number } | { type: 'suspicious'; actor: number }
-  | { type: 'phase'; actor: number; at: Vec3 }
+  | { type: 'phase'; actor: number; at: Vec3 } | { type: 'stage'; actor: number; n: number }
   | { type: 'heal'; actor: number }
   | { type: 'traverse'; actor: number; kind: 'leap' | 'climb' }
   | { type: 'fell' }
@@ -145,7 +147,12 @@ export type SimEvent =
   | { type: 'place'; title: string; subtitle: string }
   | { type: 'hint'; text: string }
   | { type: 'seal'; on: boolean }
-  | { type: 'ward'; at?: Vec3 }
+  | { type: 'objectiveDone'; text: string }
+  | { type: 'barrier'; id: string }
+  | { type: 'targetHit'; id: string; at: Vec3; n: number; of: number }
+  | { type: 'supply'; heals: number; arrows: number; at: Vec3 }
+  | { type: 'stone'; from: Vec3; at: Vec3; time: number } | { type: 'stoneLand'; at: Vec3 }
+  | { type: 'text'; id: string }
+  | { type: 'end' }
   | { type: 'glow' } | { type: 'surge' }
-  | { type: 'cutscene'; id: string; on: boolean; skipped?: boolean }
-  | { type: 'victory' };
+  | { type: 'cutscene'; id: string; on: boolean; skipped?: boolean };

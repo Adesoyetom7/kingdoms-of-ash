@@ -16,6 +16,8 @@ export interface AttackSegment extends Segment {
   snap?: number;
   /** A short piece of another clip shown first, until this many seconds before the strike. */
   lead?: Segment & { until: number };
+  /** Seconds after the strike when he goes back to his stance, for a clip that runs on into another blow. */
+  rest?: number;
   /** A blow struck with the body instead of a blade: the two joints whose line strikes, and how far past the second the fist or sole reaches. */
   limb?: { from: string; to: string; past: number };
 }

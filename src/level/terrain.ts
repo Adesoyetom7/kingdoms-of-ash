@@ -1,12 +1,23 @@
 /** Analytic ground for the Fallen Homeland. Pure functions: physics, rendering and placement all sample this. */
-export const TERRAIN = { minX: -112, maxX: 112, minZ: -216, maxZ: 28, cell: 1 } as const;
+export const TERRAIN = { minX: -112, maxX: 112, minZ: -524, maxZ: 28, cell: 1 } as const;
 
 type Table = readonly (readonly [z: number, value: number])[];
-// Tables run from the start of the region (z = 28) to the back of the court (z = -216).
-const WIDTH: Table = [[28, 6], [15, 10], [4, 13], [-15, 13], [-24, 9.5], [-34, 17], [-66, 18], [-74, 12.5], [-84, 12.5], [-88, 8.5], [-114, 9], [-119, 17], [-144, 18], [-147, 7], [-158, 7], [-163, 23], [-200, 23], [-216, 20]];
-const ELEVATION: Table = [[28, 0], [10, 0], [-20, 0.6], [-34, 1], [-70, 2.2], [-76.5, 3], [-90, 3.2], [-112, 5.2], [-145, 5.6], [-147, 5.6], [-158, 9.6], [-216, 9.6]];
+// Tables run from the start of the region (z = 28) to the back of the Throne Court (z = -520). The parts of the chapter are named in fallenHomeland.ts.
+const WIDTH: Table = [
+  [28, 6], [15, 10], [4, 13], [-15, 13], [-24, 9.5], [-34, 17], [-64, 17], [-71, 8], [-78, 6.5], // shelter, fields, village, market
+  [-88, 9], [-93, 15], [-106, 16], [-113, 10], [-121, 10.5], [-138, 11], [-143, 14], [-152, 13], [-160, 7], // the Hunter's Wood
+  [-167, 9], [-175, 17.5], [-226, 18], [-233, 9], [-238, 8], // the guarded road
+  [-245, 18], [-269, 18], [-275, 7.5], // the commander's yard
+  [-281, 8.5], [-305, 9], [-311, 14], [-329, 14], [-334, 9.5], [-339, 9.5], // the royal passage
+  [-345, 20], [-397, 20], [-402, 8], [-406, 8], // the sanctuary
+  [-411, 17], [-434, 18], [-437, 7], [-448, 7], [-453, 23], [-490, 23], [-520, 20], // the Warfield, the stair and the Throne Court
+];
+const ELEVATION: Table = [[28, 0], [10, 0], [-20, 0.6], [-34, 1], [-72, 2.2], [-90, 4], [-104, 4.4], [-122, 5.2], [-140, 6], [-160, 5], [-200, 4], [-236, 4.6], [-275, 5], [-281, 5.2], [-303, 7.2], [-330, 7.2], [-345, 7.4], [-402, 7.8], [-435, 8.2], [-437, 8.2], [-448, 12.2], [-520, 12.2]];
 
-export const RAVINE = { near: -90, far: -112.6, depth: 17 } as const;
+/** Cuts across the road: the dry gully in the wood, and the gorge of the royal river. `floor` is its height, not its depth. */
+export const RAVINES = [{ near: -124, far: -135.4, floor: -4.5 }, { near: -281, far: -303.6, floor: -17 }] as const;
+/** Is this stretch within `pad` metres of a cut? Nothing is planted or laid there. */
+export const inRavine = (z: number, pad = 0) => RAVINES.some((r) => z < r.near + pad && z > r.far - pad);
 
 const sample = (t: Table, z: number) => {
   if (z >= t[0][0]) return t[0][1];
@@ -33,22 +44,31 @@ export const noise2 = (x: number, y: number) => {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 };
 
-export const centreX = (z: number) => (z < 0 && z > -75 ? 5 * Math.sin((-z * Math.PI) / 75) : 0);
+/** The road winds: a long bend through the fields, a deeper one through the wood, a shallow one along the cliff. Straight where the kings built. */
+export const centreX = (z: number) => {
+  const s = -z; if (s > 0 && s <= 75) return 5 * Math.sin((s * Math.PI) / 75);
+  if (s > 75 && s <= 165) return -5.5 * Math.sin(((s - 75) / 90) * Math.PI * 2);
+  return s > 165 && s < 236 ? -3 * Math.sin(((s - 165) / 71) * Math.PI * 2) : 0;
+};
 export const pathHalfWidth = (z: number) => sample(WIDTH, z);
 export const elevation = (z: number) => sample(ELEVATION, z);
 
 /** How far the east side is an open cliff over the valley (1) rather than a rising bank (0). */
-export const dropAt = (z: number) => smooth(17, 9, z) * smooth(-84, -76, z);
+export const dropAt = (z: number) => Math.max(smooth(17, 9, z) * smooth(-76, -68, z), smooth(-168, -176, z) * smooth(-236, -228, z));
 export const VALLEY = { floor: -15, water: -13.2 } as const;
+/** Where the ground is laid stone rather than earth, and so quite flat. */
+const laid = (z: number) => z < -436 || (z < -276 && z > -281);
+/** Banks stay low where there is something worth seeing over them, and close in where there is not. */
+const bankAt = (z: number) => 0.62 + 0.38 * Math.max(smooth(-76, -84, z) * smooth(-96, -88, z), smooth(-278, -284, z) * smooth(-312, -304, z), smooth(-434, -440, z));
 
 export function terrainHeight(x: number, z: number): number {
   const off = Math.abs(x - centreX(z)) - pathHalfWidth(z);
   let h = elevation(z);
-  const flat = z < -146 ? 0 : 1;
+  const flat = laid(z) ? 0 : 1;
   h += (noise2(x * 0.35, z * 0.35) - 0.5) * 0.22 * flat;
   if (off > 0) {
     const ridge = noise2(x * 0.12 + 9, z * 0.12) * 5 + noise2(x * 0.4, z * 0.4) * 1.4;
-    const low = z > -86 || (z < -116 && z > -146) ? 0.62 : 1, bank = h + smooth(0, 6.5, off) * (8 + ridge) * low + Math.max(0, off - 6) * 0.08;
+    const bank = h + smooth(0, 6.5, off) * (8 + ridge) * bankAt(z) + Math.max(0, off - 6) * 0.08;
     const k = x > centreX(z) ? dropAt(z) : 0;
     if (k > 0) {
       // A low rocky lip, a broken cliff in two shelves, the valley floor, then the next plateau.
@@ -57,8 +77,11 @@ export function terrainHeight(x: number, z: number): number {
       h = bank * (1 - k) + (lip * (1 - cliff) + floor * cliff + far) * k;
     } else h = bank;
   }
-  const cut = smooth(RAVINE.near + 0.6, RAVINE.near - 1.4, z) * smooth(RAVINE.far - 0.6, RAVINE.far + 1.4, z);
-  if (cut > 0) h = h * (1 - cut) + (-RAVINE.depth + noise2(x * 0.2, z * 0.3) * 4) * cut;
+  for (const r of RAVINES) {
+    if (z > r.near + 1 || z < r.far - 1) continue;
+    const cut = smooth(r.near + 0.6, r.near - 1.4, z) * smooth(r.far - 0.6, r.far + 1.4, z);
+    if (cut > 0) h = h * (1 - cut) + (r.floor + noise2(x * 0.2, z * 0.3) * 4) * cut;
+  }
   return h;
 }
 

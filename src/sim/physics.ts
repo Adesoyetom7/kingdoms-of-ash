@@ -131,7 +131,8 @@ export class Physics {
     this.sync();
     const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, len = Math.hypot(d.x, d.z); if (len < 0.05) return true;
     if (this.world.castShape({ x: a.x, y: a.y + 1.0, z: a.z }, UPRIGHT, d, this.pillar(r), 0, 1, false, undefined, WALK)) return false;
-    for (let s = 0.7; s < len; s += 0.7) { const k = s / len; if (this.groundBelow({ x: a.x + d.x * k, y: a.y + d.y * k + 1.1, z: a.z + d.z * k }, 2.4) === null) return false; }
+    // Ground is asked for by turns under the left foot and the right, so that the edge of a bridge counts as an edge.
+    for (let s = 0.35, e = 0.28; s < len; s += 0.35, e = -e) { const k = s / len; if (this.groundBelow({ x: a.x + d.x * k - (d.z / len) * e, y: a.y + d.y * k + 1.1, z: a.z + d.z * k + (d.x / len) * e }, 2.4) === null) return false; }
     return true;
   }
   private pillars = new Map<number, RAPIER.Capsule>();

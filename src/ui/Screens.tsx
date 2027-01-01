@@ -5,10 +5,11 @@ import { TEMPORARY_VOICE } from '../config/voice';
 import { game } from '../game';
 import { setUi, useUi } from '../state/store';
 import { Keys } from './Hud';
+import { EndScreen } from './Story';
 
 const CONTROLS: [string, string][] = [
   ['Move', '[W] [A] [S] [D]'], ['Look', '[Mouse] or arrow keys'], ['Run', 'Hold [Shift]'], ['Crouch', '[C]'], ['Dodge', '[Space] with a direction'], ['Light attack', '[Left mouse] or [J]'], ['Heavy, hold to charge', '[R] or [K]'],
-  ['Block, tap to parry', '[Right mouse] or [L]'], ['Bow: aim, then loose', 'Hold [Right mouse], [Left mouse]'], ['Weapons', '[1] [2] [3] [4]'], ['Ancestral power', '[G]'], ['Switch target', '[Wheel]'], ['Hard lock', '[Q]'], ['Take, finish, climb', '[E]'], ['Jump', '[V]'], ['Drink', '[F]'], ['Pause', '[Esc] or [P]'], ['Read-out', '[F3]'],
+  ['Block, tap to parry', '[Right mouse] or [L]'], ['Bow: aim, then loose', 'Hold [Right mouse], [Left mouse]'], ['Weapons', '[1] [2] [3] [4]'], ['Ancestral power', '[G]'], ['Switch target', '[Wheel]'], ['Hard lock', '[Q]'], ['Throw a stone', '[X]'], ['Take, finish, climb', '[E]'], ['Jump', '[V]'], ['Drink', '[F]'], ['Pause', '[Esc] or [P]'], ['Read-out', '[F3]'],
 ];
 const Controls = () => <dl className="controls">{CONTROLS.map(([k, c]) => <div key={k}><dt>{k}</dt><dd><Keys text={c} /></dd></div>)}</dl>;
 
@@ -20,23 +21,25 @@ function Credits() {
     <div className="panel credits">
       <h2>Credits</h2>
       <p><b>Ade</b> Model created with <Out to="https://www.meshy.ai/">Meshy</Out> – <Out to={CC}>CC BY 4.0 License</Out>. Changed for the game: textures compressed, animations trimmed, blended and retimed.</p>
-      <p><b>Weapons, the Ashbound Soldier, and the gates, walls, houses, statues and shrine of the Homeland</b> Original models made for Kingdoms of Ash.</p>
+      <p><b>Weapons, the Ashbound, the Corrupted Brute, the Hollow General, and the gates, walls, houses, statues and shrine of the Homeland</b> Original models made for Kingdoms of Ash.</p>
       <p><b>The Exiled Guardian, the ground and the older stonework</b> Built from MakeHuman base bodies and Poly Haven surface scans, both CC0.</p>
       <p><b>Sound and music</b> Field and studio recordings from <Out to="https://freesound.org/">Freesound</Out>, each released by its maker as CC0, found through the <Out to="https://zenodo.org/records/4060432">FSD50K</Out> collection.</p>
-      {TEMPORARY_VOICE && <p><b>Narration</b> A temporary synthetic reading made with Kokoro (Apache 2.0), standing in until a person records it.</p>}
+      {TEMPORARY_VOICE && <p><b>Voices</b> A temporary synthetic reading made with YarnGPT2b, a model of Nigerian English (Apache 2.0), standing in until people record it.</p>}
       <p><b>Lettering</b> Marcellus SC and Spectral, SIL Open Font License.</p>
     </div>
   );
 }
 
 function Settings() {
-  const { quality, volume, music, shake, showFps } = useUi();
+  const { quality, volume, music, shake, showFps, narration, markers } = useUi();
   return (
     <div className="settings">
       <label>Volume <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => { const x = +e.target.value; setUi({ volume: x }); game.audio.setVolume(x); }} /></label>
       <label>Music <input type="range" min={0} max={1} step={0.05} value={music} onChange={(e) => { const x = +e.target.value; setUi({ music: x }); game.audio.setMusic(x); }} /></label>
       <label>Camera shake <input type="range" min={0} max={1.5} step={0.1} value={shake} onChange={(e) => setUi({ shake: +e.target.value })} /></label>
       <button type="button" onClick={() => setUi({ quality: LEVELS[(LEVELS.indexOf(quality) + 1) % LEVELS.length] })}>Graphics: {QUALITY[quality].name}</button>
+      <button type="button" onClick={() => { if (narration) game.audio.hush(); setUi({ narration: !narration }); }}>Spoken lines: {narration ? 'On' : 'Off'}</button>
+      <button type="button" onClick={() => setUi({ markers: !markers })}>Objective marker: {markers ? 'Shown' : 'Hidden'}</button>
       <button type="button" onClick={() => setUi({ showFps: !showFps })}>Frame rate: {showFps ? 'Shown' : 'Hidden'}</button>
     </div>
   );
@@ -48,12 +51,12 @@ export function LoadingScreen() {
 }
 
 export function TitleScreen() {
-  const [more, setMore] = useState<'' | 'set' | 'who'>('');
+  const [more, setMore] = useState<'' | 'set' | 'who'>(''), saved = useUi((s) => s.saved);
   return (
     <div className="screen title">
       <h1>Kingdoms<span>of</span>Ash</h1>
       <p className="chapter">{STORY.chapter}</p>
-      <nav><button type="button" className="main" autoFocus onClick={() => game.begin()}>Return home</button><button type="button" onClick={() => void game.train(true)}>Ashbound trial</button><button type="button" onClick={() => void game.train()}>Training ground</button><button type="button" onClick={() => setMore(more === 'set' ? '' : 'set')}>{more === 'set' ? 'Hide controls' : 'Controls and settings'}</button><button type="button" onClick={() => setMore(more === 'who' ? '' : 'who')}>Credits</button></nav>
+      <nav>{saved && <button type="button" className="main" autoFocus onClick={() => game.begin(true)}>Continue: {saved}</button>}<button type="button" className={saved ? '' : 'main'} autoFocus={!saved} onClick={() => game.begin()}>{saved ? 'Begin again' : 'Begin'}</button><button type="button" onClick={() => void game.train(true)}>Ashbound trial</button><button type="button" onClick={() => void game.train()}>Training ground</button><button type="button" onClick={() => setMore(more === 'set' ? '' : 'set')}>{more === 'set' ? 'Hide controls' : 'Controls and settings'}</button><button type="button" onClick={() => setMore(more === 'who' ? '' : 'who')}>Credits</button></nav>
       {more === 'set' && <div className="panel"><Controls /><Settings /></div>}
       {more === 'who' && <Credits />}
       <p className="foot">Mouse and keyboard or a gamepad. Best with headphones.</p>
@@ -91,6 +94,4 @@ export function DeadScreen() {
   return <div className="screen dead"><h1>Ash to ash</h1><p>The ancestors are not finished with you.</p><nav><button type="button" className="main" onClick={() => game.respawn()}><kbd>E</kbd>Rise again</button></nav></div>;
 }
 
-export function EndScreen() {
-  return <div className="screen ended">{STORY.ending.map((l, i) => <p key={l} style={{ animationDelay: `${0.8 + i * 3}s` }}>{l}</p>)}<h1 style={{ animationDelay: '7s' }}>{STORY.endingTitle}</h1><nav style={{ animationDelay: '8s' }}><button type="button" className="main" onClick={() => location.reload()}>Begin again</button></nav><Credits /></div>;
-}
+export const Ended = () => <EndScreen><Credits /></EndScreen>;

@@ -15,5 +15,9 @@ export const SCORES = {
   waking: { chords: ['strLow', 'strFall', 'strHome'], every: [7, 7.5], level: 0.6, hold: 0.45, voice: 0.3, throat: 0, bowl: 0.3, drum: 0 },
   /** The kingdom seen whole, and the sword taken up. */
   vow: { chords: ['strVow', 'strLift', 'strOpen', 'strVow'], every: [5.6, 6], level: 1.05, hold: 0.8, voice: 1, throat: 0.2, bowl: 0.5, drum: 1 },
+  /** A fight with somebody who has a name. */
+  boss: { chords: ['strDread', 'strLow', 'strDread', 'strFall'], every: [5.2, 5.6], level: 0.7, hold: 0.9, voice: 0.2, throat: 0.6, bowl: 0, drum: 1 },
+  /** The last of the Hollow General: everything at once. */
+  last: { chords: ['strVow', 'strDread', 'strLift', 'strFall'], every: [4.2, 4.5], level: 1, hold: 1, voice: 0.85, throat: 0.7, bowl: 0.2, drum: 1 },
 } as const satisfies Record<string, Score>;
 export type ScoreId = keyof typeof SCORES;

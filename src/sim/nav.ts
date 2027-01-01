@@ -22,14 +22,15 @@ export class Nav {
   }
 
   /** Corners to walk through, ending at `to`. Empty when the way is straight, null when there is none within reach of the search. */
-  path(from: Vec3, to: Vec3, r: number): Vec3[] | null {
+  path(from: Vec3, to: Vec3, r: number, most: number = NAV.nodes): Vec3[] | null {
     if (this.physics.clearWalk(from, to, r)) return [];
-    const cell = (p: Vec3) => { const x = Math.round(p.x / C), z = Math.round(p.z / C); if (this.ground(x, z, p.y) !== null) return [x, z]; for (const [a, b] of AROUND) if (this.ground(x + a, z + b, p.y) !== null) return [x + a, z + b]; return null; };
+    // At the foot of a wall the nearest cell may belong to the floor above it, so a start must lie at the height he stands at.
+    const cell = (p: Vec3) => { const x = Math.round(p.x / C), z = Math.round(p.z / C), fits = (i: number, j: number) => { const y = this.ground(i, j, p.y); return y !== null && Math.abs(y - p.y) < 0.8; }; if (fits(x, z)) return [x, z]; for (const [a, b] of AROUND) if (fits(x + a, z + b)) return [x + a, z + b]; return null; };
     const a = cell(from), b = cell(to); if (!a || !b) return null;
     const goal = key(b[0], b[1]), far = (x: number, z: number) => { const dx = Math.abs(x - b[0]), dz = Math.abs(z - b[1]); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
     interface Node { x: number; z: number; y: number; g: number; f: number; from: Node | null; done: boolean }
     const first: Node = { x: a[0], z: a[1], y: this.ground(a[0], a[1], from.y)!, g: 0, f: far(a[0], a[1]), from: null, done: false }, seen = new Map([[key(a[0], a[1]), first]]), open = [first];
-    for (let n = 0; open.length && n < NAV.nodes; n++) {
+    for (let n = 0; open.length && n < most; n++) {
       let i = 0; for (let j = 1; j < open.length; j++) if (open[j].f < open[i].f) i = j;
       const c = open[i]; open[i] = open[open.length - 1]; open.pop(); c.done = true;
       if (key(c.x, c.z) === goal) return this.pull(from, c, to, r);

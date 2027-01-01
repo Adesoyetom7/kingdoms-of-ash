@@ -78,7 +78,7 @@ export const PLAYER = {
   },
   /** While the ancestors' fire is in Oathkeeper. */
   awakening: { damage: 1.4, posture: 1.6 },
-  heal: { charges: 3, amount: 75, duration: 1.15, applyAt: 0.72, moveSpeed: 1.1 },
+  heal: { charges: 3, /** With what he finds on the way. */ most: 5, amount: 75, duration: 1.15, applyAt: 0.72, moveSpeed: 1.1 },
   execution: { range: 2.7, duration: 2.15, impactAt: 0.86, spacing: 1.2, healAmount: 25 },
   fall: { depth: 5.5, damage: 18 },
   /** `arise` is the climb back to the feet. A dodge can cut it short. */
@@ -135,15 +135,17 @@ export const ENEMY_AI = {
   /** After this many hits in one stagger an enemy hardens and answers back. */
   maxStunHits: 3,
   hardenedTime: 1.5,
+  /** Seconds before a blow can rock a captain, a brute or the General a second time. */
+  firm: 4.5,
   callForHelpRadius: 9,
 } as const;
 
 /** How several enemies share one fight. */
 export const GROUP = {
   /** Attack tokens by number of enemies in the fight (0, 1, 2, ...). Only a holder may attack. */
-  tokens: [0, 1, 1, 1, 2, 2],
+  tokens: [0, 1, 2, 2, 2, 2],
   /** Rest after an attacker finishes, and the least time between two attacks starting when two tokens are out. */
-  rest: 0.4, stagger: 1.05,
+  rest: 0.35, stagger: 1.1,
   /** A holder that cannot reach Ade within this many seconds gives the token up. */
   patience: 3.5,
   /** Enemies nearer than this steer apart. Beyond the first `inner`, those waiting stand `outer` metres further back. */
@@ -170,6 +172,11 @@ export const TIME = {
   /** Perfect dodge: enemies slow to `world` while Ade keeps moving at full speed. `rest` stops it being chained. */
   bend: { world: 0.2, time: 1.0, easeIn: 0.06, easeOut: 0.35, rest: 3.5 },
 } as const;
+
+/** A stone thrown to draw a guard away: how far it flies, how far it is heard, and seconds before the next. */
+export const STONE = { range: 12, heard: 9.5, rest: 1.6, speed: 15 } as const;
+/** Enemies further off than this, who know nothing of Ade, are not thought about at all. */
+export const SLEEP = 72;
 
 /** Over the shoulder while a bow is drawn. */
 export const AIM_VIEW = { distance: 1.72, shoulder: 0.56, height: 1.58, fov: 43, sensitivity: 0.62, near: 1.1, far: 90 } as const;

@@ -1,7 +1,7 @@
 import { Group, type AnimationClip, type Mesh, type MeshStandardMaterial, type Object3D, type WebGLRenderer } from 'three';
 import { HERO } from '../../../config/heroMotion';
 import { HERO_WEAPONS, WEAPONS, type WeaponId } from '../../../config/weapons';
-import { fetchAsset } from '../../../state/device';
+import { PHONE, fetchAsset } from '../../../state/device';
 import { gltf } from '../glb/gltf';
 import type { ArcherModels } from './archerGear';
 import { ClipBank } from './clipBank';
@@ -14,7 +14,7 @@ export const heroModel = () => model;
 export async function fetchGlb(url: string) { const r = await fetchAsset(url).catch(() => null), d = r?.ok ? await r.arrayBuffer() : null; return d && d.byteLength > 1000 && new DataView(d).getUint32(0, true) === 0x46546c67 ? d : null; }
 /** Keeps textures clear at a slant. */
 export function sharpen(gl: WebGLRenderer | null, ...roots: Object3D[]) {
-  const aniso = gl ? Math.min(8, gl.capabilities.getMaxAnisotropy()) : 4;
+  const aniso = gl ? Math.min(PHONE ? 2 : 8, gl.capabilities.getMaxAnisotropy()) : 4;
   for (const o of roots) o.traverse((m) => { const mat = (m as Mesh).material as MeshStandardMaterial | undefined; if (mat) for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) if (t) t.anisotropy = aniso; });
 }
 /** The weapon to show for an id: its own model, or its stand-in when the file is not here. */

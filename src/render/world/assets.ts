@@ -1,3 +1,5 @@
+import { LITE } from '../../config/quality';
+import { PHONE } from '../../state/device';
 import { distantCopy, lighten, lightenReady } from './lighten';
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Frustum, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Sphere, Vector3, type Camera, type WebGLRenderer } from 'three';
 import { ATMOSPHERE } from '../../config/atmosphere';
@@ -75,8 +77,8 @@ export function matrixOf(s: Placed, out = new Matrix4()) {
 export function single(id: AssetId, variant = 'whole'): Mesh | null { const a = loaded.get(id); if (!a) return null; const m = new Mesh(a.shapes.get(variant)![0], a.material); m.castShadow = m.receiveShadow = true; return m; }
 
 /** `near`: pieces this close are always drawn, because their shadow may fall into view. `detail` moves every switch nearer or farther. */
-export const FIELD = { near: 30, far: 190, every: 0.12, sway: 0.08, detail: 1 };
-const SHADED = ATMOSPHERE.shadow.extent * 1.5 + 6;
+export const FIELD = { near: 30, far: PHONE ? LITE.assets : 190, every: 0.12, sway: 0.08, detail: 1 };
+const SHADED = (PHONE ? LITE.shadow : ATMOSPHERE.shadow.extent) * 1.5 + 6;
 interface Copy { matrix: Matrix4; color: Color; ball: Sphere; lod: number[]; at: number }
 
 /**

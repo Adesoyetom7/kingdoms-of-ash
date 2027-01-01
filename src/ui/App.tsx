@@ -8,7 +8,7 @@ import { game } from '../game';
 import { cleanFrame } from '../render/effects/cleanFrame';
 import { PHONE } from '../state/device';
 import { setUi, useUi } from '../state/store';
-import { QUALITY } from '../config/quality';
+import { LITE, QUALITY } from '../config/quality';
 import { Hud } from './Hud';
 import { Touch } from './Touch';
 import { StoryScreen } from './Story';
@@ -27,9 +27,9 @@ function Loop() {
 
 /** The canvas never re-renders with the HUD. Resolution is fixed per quality setting, not scaled on the fly. */
 const View = memo(function View() {
-  const q = useUi((s) => s.quality), Q = QUALITY[q];
+  const q = useUi((s) => s.quality), Q = QUALITY[q], sharp = useUi((s) => s.sharp), dpr = Math.min(Q.dpr[1], Math.max(Q.dpr[0], window.devicePixelRatio)) * LITE.sharp[sharp];
   return (
-    <Canvas shadows frameloop={DEV ? 'never' : 'always'} dpr={Q.dpr} camera={{ fov: 52, near: 0.1, far: 900 }} gl={{ antialias: false, toneMapping: NoToneMapping, powerPreference: 'high-performance' }}>
+    <Canvas shadows frameloop={DEV ? 'never' : 'always'} dpr={PHONE ? dpr : Q.dpr} camera={{ fov: 52, near: 0.1, far: 900 }} gl={{ antialias: false, toneMapping: NoToneMapping, powerPreference: 'high-performance' }}>
       <Loop />
       <EffectComposer multisampling={Q.msaa} frameBufferType={HalfFloatType}>
         {/* First, so nothing broken in the 3D picture can reach bloom and spread. */}

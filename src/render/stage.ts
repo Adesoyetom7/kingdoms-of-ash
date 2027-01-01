@@ -34,13 +34,14 @@ import { createLeaves } from './world/trees';
 import { createVista } from './world/vista';
 import { Ways } from './world/ways';
 import { PHONE } from '../state/device';
-import { QUALITY, type Quality } from '../config/quality';
+import { LITE, QUALITY, type Quality } from '../config/quality';
 import { buildGate, buildStatics } from './world/kit';
 import { worldMaterial } from './world/materials';
 
 type RGB = [number, number, number];
 const HOT: [number, number, number] = [3.2, 1.7, 0.7], RED: [number, number, number] = [4.5, 0.25, 0.12], PALE: [number, number, number] = [2.4, 2.1, 1.7];
 
+const EXTENT = PHONE ? LITE.shadow : A.shadow.extent;
 /** Everything visible in the region. Built from level data, then only reads simulation state. */
 export class Stage {
   readonly root = new Group();
@@ -58,6 +59,7 @@ export class Stage {
 
   /** The name of a light from SCENE_MOODS while a cutscene shows another time. */
   scene = ''; private gold = new PointLight(0xffb44a, 0, 16, 1.5); private goldT = 0; readonly weather = new Weather(); private fog!: FogExp2; private hemi!: HemisphereLight; private tint = new Color();
+  private gl: WebGLRenderer | null = null; private turn = 0;
   private contact = new ContactShadows(); private arrows = new ArrowView(); private pickups = new PickupView();
 
   constructor(private sim: Simulation) {}
@@ -65,11 +67,11 @@ export class Stage {
   /** Shows another run of the game in the same place: the training ground, or the story again. */
   show(sim: Simulation) { this.sim = sim; this.arrows.clear(); this.pickups.group.visible = !sim.level.loadout; this.sync(); for (const v of this.views.values()) v.resetCloth(); }
   hero() { return this.views.get(this.sim.hero.id); }
-  setQuality(q: Quality) { this.assets?.setDetail(QUALITY[q].detail); const n = QUALITY[q].shadow, s = this.sun.shadow; if (s.mapSize.x === n) return; s.mapSize.setScalar(n); s.map?.dispose(); s.map = null as never; }
+  setQuality(q: Quality) { this.assets?.setDetail(QUALITY[PHONE ? 'phone' : q].detail); const n = QUALITY[q].shadow, s = this.sun.shadow; if (s.mapSize.x === n) return; s.mapSize.setScalar(n); s.map?.dispose(); s.map = null as never; }
 
   /** Construction is split into steps so the loading bar is honest and the page never freezes for long. */
   steps(scene: Scene, gl: WebGLRenderer): [string, () => void][] {
-    const { sim, root } = this, L = sim.level;
+    const { sim, root } = this, L = sim.level; this.gl = gl;
     return [
       ['Raising the sky', () => {
         gl.shadowMap.enabled = true; gl.shadowMap.type = PCFShadowMap;
@@ -77,8 +79,8 @@ export class Stage {
         scene.environment = skyEnvironment(gl); scene.environmentIntensity = 0.95;
         root.add(this.sky.mesh, this.vista.mesh);
         this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(A.shadow.size); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = A.shadow.soft; this.sun.shadow.intensity = A.shadow.strength;
-        const c = this.sun.shadow.camera, e = A.shadow.extent; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 1; c.far = 110;
-        root.add(this.contact.mesh, this.sun, this.sun.target, this.fill, this.fill.target, this.gold, (this.hemi = new HemisphereLight(A.skyFill, A.groundFill, A.fillIntensity)), new AmbientLight(0xffffff, A.ambient), this.weather.group);
+        const c = this.sun.shadow.camera, e = EXTENT; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 1; c.far = 110;
+        root.add(this.contact.mesh, this.sun, this.sun.target, this.fill, this.fill.target, ...(PHONE ? [] : [this.gold]), (this.hemi = new HemisphereLight(A.skyFill, A.groundFill, A.fillIntensity)), new AmbientLight(0xffffff, A.ambient), this.weather.group);
       }],
       ['Laying the ash', () => { root.add(createGround(L), this.water.group); }],
       ['Building the homeland', () => {
@@ -98,7 +100,7 @@ export class Stage {
         const sh = L.interactables.find((i) => i.kind === 'shrine')!; this.shrineFlame = this.flameList.length;
         this.flameList.push({ x: sh.x, y: (sh.y ?? terrainHeight(sh.x, sh.z)) + 1.52, z: sh.z - 1.7, size: 0.4 });
         this.flames = createFlames(this.flameList); root.add(this.flames.mesh);
-        for (let i = 0; i < 4; i++) { const p = new PointLight(A.fire.color, 0, A.fire.reach, 1.6); this.lamps.push(p); root.add(p); }
+        for (let i = 0; i < (PHONE ? LITE.lamps : 4); i++) { const p = new PointLight(A.fire.color, 0, A.fire.reach, 1.6); this.lamps.push(p); root.add(p); }
         this.grass = createGrass(PHONE ? QUALITY.phone.grass : 1, L); root.add(this.grass.group, (this.leaves = createLeaves(L)).group, createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, this.wrath.mesh, ...this.flares.meshes); this.pickups.sync(this.sim);
       }],
       ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), ...(['soldier', 'brute', 'general'] as const).filter((k) => !foeModel(k))] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
@@ -265,7 +267,8 @@ export class Stage {
     if ((this.glimmer -= dt) < 0 && !sim.cutscene) { this.glimmer = 0.32; for (const p of this.pickups.waiting(sim)) if (dist2D(p, h.pos) < 22) this.particles.burst({ at: p, n: p.great ? 3 : 1, color: 0xffcf86, intensity: p.great ? 2 : 1.5, speed: [0.05, 0.3], size: [0.012, 0.026], life: [0.8, 1.7], glow: 1, gravity: -0.35, jitter: p.great ? 0.9 : 0.5 }); }
 
     // Shadows cover the ground around Ade, snapped to texels so edges do not crawl.
-    const e = A.shadow.extent, texel = (e * 2) / A.shadow.size, f = this.sun.target.position, fx = cam.position.x * 0.35 + h.pos.x * 0.65, fz = cam.position.z * 0.35 + h.pos.z * 0.65;
+    if (PHONE && this.gl) { const m = this.gl.shadowMap; m.autoUpdate = false; if (this.turn++ % LITE.shadowEvery === 0) m.needsUpdate = true; }
+    const e = EXTENT, texel = (e * 2) / this.sun.shadow.mapSize.x, f = this.sun.target.position, fx = cam.position.x * 0.35 + h.pos.x * 0.65, fz = cam.position.z * 0.35 + h.pos.z * 0.65;
     f.set(Math.round(fx / texel) * texel, h.pos.y, Math.round(fz / texel) * texel - 6);
     if (sim.cutscene || !h) f.set(cam.position.x, cam.position.y - 1, cam.position.z - 10);
     this.sun.position.copy(f).addScaledVector(SUN, 55);
@@ -287,11 +290,13 @@ export class Stage {
     if (M) { this.weather.rain = M.rain; this.fog.density = A.fog.density * M.thick; this.fog.color.setRGB(A.fog.near[0] * M.fog[0], A.fog.near[1] * M.fog[1], A.fog.near[2] * M.fog[2]); this.sun.intensity = M.sun; this.sun.color.set(M.sunColor); this.hemi.intensity = A.fillIntensity * M.fill; this.hemi.color.set(M.fillColor); SKY.value.fromArray(M.sky as unknown as number[]); } else { this.hemi.color.set(A.skyFill); SKY.value.setScalar(1); }
     if (env) env.environmentIntensity = M ? 0.95 * M.fill : 0.95;
     this.goldT = Math.max(0, this.goldT - dt); this.gold.intensity += ((this.goldT > 0 ? 7 : 0) - this.gold.intensity) * Math.min(1, dt * 2.6); this.gold.position.set(h.pos.x + Math.sin(h.yaw) * 0.6, h.pos.y + 1.7, h.pos.z + Math.cos(h.yaw) * 0.6);
+    // One lamp on a phone: it fades between flames instead of jumping, and turns to gold when he is blessed.
+    if (PHONE) { const l = this.lamps[0]; if (this.gold.intensity > 0.3) { l.position.copy(this.gold.position); l.intensity = this.gold.intensity; } else if (fl.length > 1) l.intensity *= Math.min(1, (fl[1].d - fl[0].d) / 2.5); }
     if (this.goldT > 0 && Math.random() < dt * 40) this.particles.burst({ at: { x: h.pos.x, y: h.pos.y + 0.1 + Math.random() * 1.6, z: h.pos.z }, n: 2, color: 0xffc05a, intensity: 2.8, speed: [0.2, 1], size: [0.022, 0.055], life: [0.8, 1.9], glow: 1, gravity: -1.1, dir: { x: 0, y: 1, z: 0 }, spread: 0.6, drag: 1, jitter: 0.9 });
 
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.gate.position.y = this.gateY - sim.progress.gate * sim.level.gate.height * 1.02 + (sim.progress.gateMoving ? Math.sin(t * 50) * 0.008 : 0);
-    this.ways.update(sim, t, gameDt); for (const m of this.statics) { const q = m.geometry.boundingSphere!; m.visible = Math.hypot(q.center.x - cam.position.x, q.center.z - cam.position.z) - q.radius < 170; } this.sky.update(t); this.vista.update(t, cam.position.z); this.leaves.update(t); this.grass.update(t, cam.position.z); this.assets.update(cam, dt); this.water.update(t); this.flames.update(t);
+    this.ways.update(sim, t, gameDt); for (const m of this.statics) { const q = m.geometry.boundingSphere!; m.visible = Math.hypot(q.center.x - cam.position.x, q.center.z - cam.position.z) - q.radius < (PHONE ? LITE.statics : 170); } this.sky.update(t); this.vista.update(t, cam.position.z); this.leaves.update(t); this.grass.update(t, cam.position.z); this.assets.update(cam, dt); this.water.update(t); this.flames.update(t);
     this.ash.update(t, px); const slow = gameDt * sim.clock.world; this.particles.update(slow, px); this.flares.update(gameDt, cam);
   }
 }

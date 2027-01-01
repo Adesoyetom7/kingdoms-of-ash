@@ -25,13 +25,13 @@ export interface UiState {
   boss: { name: string; hp: number; posture: number; phase: number; /** Where each change comes, as shares of its health. */ marks: readonly number[] } | null;
   nameCard: { name: string; line: string } | null;
   letterbox: boolean; toast: string | null; hurt: number; fps: number; showFps: boolean;
-  quality: Quality; shake: number; levels: Record<Bus, number>; muted: boolean; /** Plays the person's own reference music instead of the game's, where there is any. */ references: boolean; /** How many of them there are. */ refCount: number; ownVoice: number; /** How dark a cutscene has gone, and whether it is waiting for a second press to skip. */ dark: number; skip: boolean; /** The narration being heard is a stand-in. */ standIn: boolean;
+  quality: Quality; /** Phones: which step of LITE.sharp is in use. */ sharp: number; shake: number; levels: Record<Bus, number>; muted: boolean; /** Plays the person's own reference music instead of the game's, where there is any. */ references: boolean; /** How many of them there are. */ refCount: number; ownVoice: number; /** How dark a cutscene has gone, and whether it is waiting for a second press to skip. */ dark: number; skip: boolean; /** The narration being heard is a stand-in. */ standIn: boolean;
   /** Practice in the training ground, its panel, and the read-out that can be opened anywhere. */
   training: boolean; bench: boolean; debug: boolean; lines: boolean;
   drills: { kind: EnemyKind; count: number; drill: Drill; endless: boolean; tireless: boolean; weakened: boolean; speed: number };
 }
 export const useUi = create<UiState>(() => ({
-  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, blessed: false, power: -1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', count: '', done: null, story: null, saved: null, narration: true, markers: true, subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: PHONE ? 'phone' : 'high', shake: 1, levels: DEFAULT_LEVELS, muted: false, references: false, refCount: 0, ownVoice: 0, dark: 1, skip: false, standIn: false,
+  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, blessed: false, power: -1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', count: '', done: null, story: null, saved: null, narration: true, markers: true, subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: PHONE ? 'phone' : 'high', sharp: 0, shake: 1, levels: DEFAULT_LEVELS, muted: false, references: false, refCount: 0, ownVoice: 0, dark: 1, skip: false, standIn: false,
   training: false, bench: false, debug: false, lines: false, drills: { kind: 'soldier', count: 1, drill: 'still', endless: true, tireless: false, weakened: false, speed: 1 },
 }));
 const cur = () => useUi.getState();

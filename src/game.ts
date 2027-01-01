@@ -2,6 +2,8 @@ import { HalfFloatType, Vector3, WebGLRenderTarget, type PerspectiveCamera, type
 import { GameAudio } from './audio/audio';
 import { skyEnvironment } from './render/world/backdrop';
 import { still } from './render/effects/cleanFrame';
+import { LITE } from './config/quality';
+import { PHONE } from './state/device';
 import { HINTS, LINES, LORE, NAME_CARDS, STORY_TEXTS, type Line } from './config/story';
 import { ENEMIES } from './config/enemies';
 import { ABILITIES } from './config/abilities';
@@ -201,16 +203,27 @@ export class Game {
     audio.setFire(this.ready && s.screen !== 'title' && !s.story ? this.stage.fireAt(sim.hero.pos) : 0);
   }
 
+  // ---- Phones: lowers the sharpness a step at a time until the picture runs evenly ----
+  private even = { wait: 4, sum: 0, n: 0, before: 0, done: false };
+  private settle(fps: number) {
+    const e = this.even, s = ui(); if (e.done || s.screen !== 'playing' || s.letterbox) { e.wait = Math.max(e.wait, 2); return; } if (e.wait-- > 0) return;
+    e.sum += fps; if (++e.n < 4) return; const now = e.sum / e.n; e.sum = e.n = 0;
+    // A step that bought nothing is taken back: the phone is held at that rate by something else, such as its battery saver.
+    if (e.before && now < e.before * 1.06) { setUi({ sharp: s.sharp - 1 }); e.done = true; return; }
+    if (now >= LITE.steady) { e.before = 0; return; } if (s.sharp >= LITE.sharp.length - 1) { e.done = true; return; }
+    e.before = now; e.wait = 3; setUi({ sharp: s.sharp + 1 });
+  }
+
   // ---- Frame ----
   update(dt: number, cam: PerspectiveCamera, viewportH: number) {
     if (!this.ready) return;
     const real = Math.min(dt, 0.6); dt = Math.min(dt, 0.1);
     const { sim, rig, stage } = this, s = ui();
     this.fpsT += dt; this.fpsN++; if (this.fpsT > 0.5) {
-      const fps = this.fpsN / this.fpsT; setUi({ fps: Math.round(fps) });
+      const fps = this.fpsN / this.fpsT; setUi({ fps: Math.round(fps) }); if (PHONE) this.settle(fps);
       // Never lowers sharpness by itself. It only tells the player where the setting is.
       this.slowT = fps < 42 && s.screen === 'playing' && !this.sim.cutscene ? this.slowT + this.fpsT : 0;
-      if (this.slowT > 5 && !this.advised && s.quality !== 'low') { this.advised = true; this.toast('Running slowly? Pause and set Graphics to Performance'); }
+      if (this.slowT > 5 && !this.advised && s.quality !== 'low' && (!PHONE || this.even.done)) { this.advised = true; this.toast('Running slowly? Pause and set Graphics to Performance'); }
       this.fpsT = 0; this.fpsN = 0; }
     this.music(dt);
 
@@ -257,7 +270,7 @@ export class Game {
     const cur = ui();
     const prompt = pr ? (cur.prompt?.text === pr.text && cur.prompt.blocked === !!pr.blocked ? cur.prompt : { text: pr.text, blocked: !!pr.blocked }) : null;
     setUi({
-      hp: h.hp / h.maxHp, stamina: p.stamina / p.maxStamina, blessed: p.blessed, power: sim.abilities.unlocked.has('ancestralWrath') && p.owned.has('oathkeeper') ? Math.ceil(sim.abilities.waiting('ancestralWrath') * 10) / 10 : -1, heals: p.heals, focus: p.focus > 0, exhausted: p.exhausted, prompt, weapon: p.weapon, owned: ARMS.filter((x) => p.owned.has(x)).join(), arrows: p.arrows, stance: p.crouching ? (inCover(sim) ? 'hidden' : 'low') : '', fighting: sim.inCombat, letterbox: !!sim.cutscene || h.state.name === 'execute', hurt: Math.max(0, cur.hurt - dt * 1.6),
+      hp: h.hp / h.maxHp, stamina: Math.round((p.stamina / p.maxStamina) * 200) / 200, blessed: p.blessed, power: sim.abilities.unlocked.has('ancestralWrath') && p.owned.has('oathkeeper') ? Math.ceil(sim.abilities.waiting('ancestralWrath') * 10) / 10 : -1, heals: p.heals, focus: p.focus > 0, exhausted: p.exhausted, prompt, weapon: p.weapon, owned: ARMS.filter((x) => p.owned.has(x)).join(), arrows: p.arrows, stance: p.crouching ? (inCover(sim) ? 'hidden' : 'low') : '', fighting: sim.inCombat, letterbox: !!sim.cutscene || h.state.name === 'execute', hurt: Math.max(0, cur.hurt - dt * 1.6),
       boss: boss && !sim.cutscene ? { name: boss.name, hp: boss.hp / boss.maxHp, posture: boss.posture / boss.maxPosture, phase: boss.brain!.phase, marks: (MARKS[boss.kind] ?? NONE).slice(boss.brain!.phase) } : null, count: n && !this.training ? `${n.n} of ${n.of}` : '',
     });
     this.audio.setIntensity(sim.inCombat && h.state.name !== 'dead' ? (boss ? 0.85 + 0.15 * Math.max(0, this.bossPhase) : 0.7) : 0, !!boss);

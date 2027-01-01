@@ -12,7 +12,19 @@ They appear only on devices without a mouse (`src/state/device.ts`; add `?touch`
 
 ## Lighter files
 
-`npm run phone` writes half-size pictures of every heavy file to `public/phone/` (git ignores it, since the official models are among them). Phones load those and start on the "Phone" graphics setting: less grass, nearer switches to simpler shapes, smaller shadows.
+`npm run phone` writes half-size pictures of every heavy file to `public/phone/` (git ignores it, since the official models are among them). Phones load those and start on the "Phone" graphics setting.
+
+## Keeping it smooth
+
+The person found the first phone version slow (2027-01-01). What changed, all only on phones and in `LITE` and `phone` of `src/config/quality.ts`:
+
+- Ground and stone read about a fifth of the texture samples (`solidLite`, `groundLite` in `src/render/world/materials.ts`).
+- One lamp follows the nearest fire instead of five. Shadows are redrawn every second frame and cover 17 m each way instead of 24.
+- Distant pieces stop at 115 to 120 m, inside the fog. Less grass.
+- One pixel for each point of the screen, where it was 1.25 each way: 36 % fewer pixels.
+- Below 48 frames a second it steps its own sharpness down (100, 85, 72, 60 %) and takes the last step back if it bought nothing (`settle` in `src/game.ts`).
+
+Measured with a software renderer at the same size, so only the proportion means anything: a frame took 1138, 1185 and 1244 ms in three places before, and 788, 733 and 718 now, without counting the fewer pixels.
 
 ## Putting it on Cloudflare
 

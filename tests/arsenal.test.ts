@@ -47,7 +47,7 @@ describe('the bow', () => {
     expect(d.saw('loose')).toBe(1); expect(d.sim.player.arrows).toBe(BOW.first - 1); expect(ENEMIES.soldier.hp - d.foe.hp).toBeCloseTo(30, 0);
   });
   it('strikes harder at the head, and far harder on someone unaware', async () => {
-    const shoot = async (h: number, asleep: boolean) => { const d = await duel('soldier', 10, 'bow'); if (asleep) calm(d, Math.PI); d.foe.maxHp = d.foe.hp = 1000; const aim = at(d, h); d.run(0.9, { blockHeld: true, aim }); d.run(0.02, { blockHeld: true, aim, pressed: { light: true } }); d.run(0.4, { blockHeld: true, aim }); return 1000 - d.foe.hp; };
+    const shoot = async (h: number, asleep: boolean) => { const d = await duel('soldier', 10, 'bow'); if (asleep) calm(d, Math.PI); d.foe.brain!.held = true; d.foe.maxHp = d.foe.hp = 1000; const aim = at(d, h); d.run(0.9, { blockHeld: true, aim }); d.run(0.02, { blockHeld: true, aim, pressed: { light: true } }); d.run(0.4, { blockHeld: true, aim }); return 1000 - d.foe.hp; };
     const body = await shoot(1.1, false), head = await shoot(1.68, false), sneak = await shoot(1.68, true); expect(body).toBeCloseTo(30, 0); expect(head).toBeCloseTo(48, 0); expect(sneak).toBeGreaterThan(ENEMIES.soldier.hp);
   });
   it('gives spent arrows back to whoever walks past them', async () => {

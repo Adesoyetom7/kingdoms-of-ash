@@ -68,7 +68,7 @@ Health lost is after Ade's armour. Times are seconds.
 | A parry ends his string | no | yes |
 | Health and draughts at the War Gate | at least 150 of 250, 3 | 250, 5, and again after every defeat |
 
-Found: no swing ever struck Ade twice. He and his guards could bring blows down together, and his shield answer ignored the spacing between attackers. Ade could not raise his guard until a stagger had fully ended. Unchanged: his armour (30%), firmness, shield and two guards.
+Found: no swing ever struck Ade twice. He and his guards could bring blows down together, and his shield answer ignored the spacing between attackers. Ade could not raise his guard until a stagger had fully ended. Unchanged: his armour (30%), firmness and two guards. His shield goes up a little less often (45% of the swings he sees, was 55%), rests 4 s (was 3.4) and answers half the time (was three quarters). An execution takes 60 health (was 95), because he has less of it.
 
 Scripted players, 12 fights each from 250 health, no draughts needed: `npx vitest run tests/commander.test.ts` holds the rules.
 

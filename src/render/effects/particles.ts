@@ -29,7 +29,7 @@ export class Particles {
           if(aB.z>0.0){ vec3 vel=aVel*exp(-dr*age); vel.y-=aLife.w*age; vec2 d=(modelViewMatrix*vec4(vel,0.0)).xy; float l=length(d); L=1.0+aB.z*min(1.0,l/6.0); vS=vec3(l>1e-3?d/l:vec2(1.0,0.0),L); }
           gl_PointSize=clamp(aLife.z*(aB.z>0.0?L:1.0+aB.y*k)*uPx/max(-mv.z,0.1),0.0,220.0); }`,
       fragmentShader: `varying vec4 vC; varying float vK; varying vec3 vS; void main(){ vec2 d=gl_PointCoord-0.5; if(vS.z>1.01){ d.y=-d.y; d=vec2(dot(d,vS.xy),dot(d,vec2(-vS.y,vS.x))*vS.z); } float r=length(d)*2.0; if(r>1.0) discard;
-          float s = vC.a>0.5 ? pow(1.0-r,1.6) : smoothstep(1.0,0.1,r)*0.42; float fade=(1.0-vK)*smoothstep(0.0,0.06,vK+0.03); float a=s*fade;
+          float s = vC.a>0.5 ? pow(max(1.0-r,0.0),1.6) : smoothstep(1.0,0.1,r)*0.42; float fade=(1.0-vK)*smoothstep(0.0,0.06,vK+0.03); float a=s*fade;
           gl_FragColor=vec4(vC.rgb*a, a*(1.0-vC.a)); }`,
     });
     this.points = new Points(this.geo, this.mat); this.points.frustumCulled = false; this.points.renderOrder = 5;
@@ -80,10 +80,10 @@ export function createFlames(list: Flame[]) {
   const attr = new InstancedBufferAttribute(at, 4); g.setAttribute('aAt', attr); g.instanceCount = list.length;
   const mat = new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, uniforms: { uTime: { value: 0 } },
-    vertexShader: `attribute vec4 aAt; varying vec2 vUv; varying float vI; void main(){ vUv=uv; vI=aAt.x*3.1+aAt.z; vec3 c=aAt.xyz; vec3 to=normalize(vec3(cameraPosition.x-c.x,0.0,cameraPosition.z-c.z)); vec3 r=vec3(to.z,0.0,-to.x); vec3 p=c+r*position.x*aAt.w*1.25+vec3(0.0,position.y*aAt.w*2.0,0.0); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`,
+    vertexShader: `attribute vec4 aAt; varying vec2 vUv; varying float vI; void main(){ vUv=uv; vI=aAt.x*3.1+aAt.z; vec3 c=aAt.xyz; vec3 to=normalize(vec3(cameraPosition.x-c.x+1e-4,0.0,cameraPosition.z-c.z)); vec3 r=vec3(to.z,0.0,-to.x); vec3 p=c+r*position.x*aAt.w*1.25+vec3(0.0,position.y*aAt.w*2.0,0.0); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`,
     fragmentShader: `varying vec2 vUv; varying float vI; uniform float uTime;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-      void main(){ vec2 u=vec2(vUv.x-0.5,vUv.y); float t=uTime*2.1+vI; float w=n(vec2(u.x*4.0+vI,u.y*2.6-t))*0.65+n(vec2(u.x*9.0,u.y*6.0-t*1.9))*0.35; u.x+=(w-0.5)*0.42*u.y; float body=1.0-smoothstep(0.0,0.36*(1.0-u.y*0.75),abs(u.x)); float f=body*smoothstep(1.0,0.1,u.y+w*0.55)*smoothstep(0.0,0.06,u.y); f=clamp(f*1.7,0.0,1.0);
+      void main(){ vec2 u=vec2(vUv.x-0.5,vUv.y); float t=uTime*2.1+vI; float w=n(vec2(u.x*4.0+vI,u.y*2.6-t))*0.65+n(vec2(u.x*9.0,u.y*6.0-t*1.9))*0.35; u.x+=(w-0.5)*0.42*u.y; float body=1.0-smoothstep(0.0,max(0.02,0.36*(1.0-u.y*0.75)),abs(u.x)); float f=body*smoothstep(1.0,0.1,u.y+w*0.55)*smoothstep(0.0,0.06,u.y); f=clamp(f*1.7,0.0,1.0);
         vec3 c=mix(vec3(1.0,0.16,0.02),vec3(1.0,0.62,0.18),smoothstep(0.35,0.95,f)); gl_FragColor=vec4(c*f*f*3.4,1.0); }`,
   });
   const mesh = new Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 4;
@@ -97,8 +97,8 @@ export function createSeal(width: number, height: number) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: `varying vec2 vUv; uniform float uTime,uA; uniform vec2 uSize; float h(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),g=fract(p); g=g*g*(3.0-2.0*g); return mix(mix(h(i),h(i+vec2(1,0)),g.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),g.x),g.y); }
       float f(vec2 p){ return n(p)*0.5+n(p*2.1+3.7)*0.3+n(p*4.3-1.9)*0.2; }
-      void main(){ vec2 q=vUv*uSize; float w=f(vec2(q.x*0.55,q.y*0.35-uTime*0.22)); vec2 k=vec2(q.x*1.1+w*2.2,q.y*0.55-uTime*0.42); float edge=uA*smoothstep(0.0,0.1,vUv.x)*smoothstep(1.0,0.9,vUv.x), fall=pow(1.0-vUv.y,1.35);
-        float smoke=smoothstep(0.3,0.75,f(k)+0.22*fall)*fall, vein=pow(1.0-abs(f(k*1.25+5.0)*2.0-1.0),14.0)*fall; vec3 c=vec3(0.055,0.014,0.014)*smoke+vec3(0.72,0.05,0.028)*vein*(0.35+0.65*w); gl_FragColor=vec4(c*edge,(smoke*0.62+vein*0.25)*edge); }` });
+      void main(){ vec2 q=vUv*uSize; float w=f(vec2(q.x*0.55,q.y*0.35-uTime*0.22)); vec2 k=vec2(q.x*1.1+w*2.2,q.y*0.55-uTime*0.42); float edge=uA*smoothstep(0.0,0.1,vUv.x)*smoothstep(1.0,0.9,vUv.x), fall=pow(clamp(1.0-vUv.y,0.0,1.0),1.35);
+        float smoke=smoothstep(0.3,0.75,f(k)+0.22*fall)*fall, vein=pow(clamp(1.0-abs(f(k*1.25+5.0)*2.0-1.0),0.0,1.0),14.0)*fall; vec3 c=vec3(0.055,0.014,0.014)*smoke+vec3(0.72,0.05,0.028)*vein*(0.35+0.65*w); gl_FragColor=vec4(c*edge,(smoke*0.62+vein*0.25)*edge); }` });
   const mesh = new Mesh(new PlaneGeometry(width, height), mat); mesh.visible = false;
   return { mesh, update: (t: number, dt: number, on: boolean) => { const u = mat.uniforms.uA; u.value += ((on ? 1 : 0) - u.value) * Math.min(1, dt * 3); mesh.visible = u.value > 0.01; mat.uniforms.uTime.value = t; } };
 }

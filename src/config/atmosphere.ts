@@ -55,4 +55,6 @@ export const SCENE_MOODS: Record<string, SceneMood> = {
   fall: { sky: [0.62, 0.2, 0.15], fog: [0.62, 0.2, 0.15], thick: 1.5, sun: 1.5, sunColor: 0xff6a3c, fill: 0.62, fillColor: 0x8a5a5e, rain: 0, ash: 1 },
   /** Years after, before it is properly light. */
   waking: { sky: [0.72, 0.8, 0.92], fog: [0.8, 0.86, 0.95], thick: 1, sun: 1.7, sunColor: 0xbfd0e6, fill: 1.15, fillColor: 0x9fb2cc, rain: 0.55, ash: 0.3 },
+  /** The same light under a roof, where no rain falls. */
+  shelter: { sky: [0.72, 0.8, 0.92], fog: [0.8, 0.86, 0.95], thick: 1, sun: 1.7, sunColor: 0xbfd0e6, fill: 1.15, fillColor: 0x9fb2cc, rain: 0, ash: 0 },
 };

@@ -65,6 +65,8 @@ Start in `config/tuning.ts` for movement, dodge, parry, hit-stop and camera, `co
 
 - It has been tested in headless Chromium with software rendering, and not on a physical graphics card. Frame rate on a real Mac is unmeasured. Pause to change Graphics or show the frame rate.
 - Difficulty was checked by an automated player, not by people. Expect to adjust it.
+- **The screen going black.** One broken pixel (NaN or infinity) in the 3D picture is enough for bloom to turn the whole screen black while the bars stay. `render/effects/cleanFrame.ts` runs before bloom and fills broken pixels from their neighbours; it tests the bits, because Mac drivers may remove `isnan`. In `#dev`, `koa.broken()` counts broken pixels in a frame. The camera also recovers by itself if it is ever given nonsense, and the game waits and says so if the browser takes the graphics card away. It was seen on the person's Mac and reproduced here only by putting a broken patch in the scene, so the exact source on the Mac is not proven.
+- **People in cutscenes.** A scene can borrow the level's own soldiers (`who` in a `SceneAct`); they go back to their posts when it ends or is skipped, and no trigger counts while a scene runs.
 - Sound is cut from recordings and was checked by measurement, not by ear. The opening's narration is a temporary synthetic reading ([AUDIO.md](AUDIO.md)).
 - Characters are built by script from a MakeHuman base body and sculpted armour. This is true of the Guardian, and of the brute, which is not in the level at the moment. Limits of the official Ade are in [ADE.md](ADE.md).
 - The brute and the Guardian still move with the built-in motion set.

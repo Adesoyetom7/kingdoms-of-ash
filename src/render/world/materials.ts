@@ -73,11 +73,11 @@ export function worldMaterial(opts: { ground?: boolean } = {}) {
         vec3 c0 = texture(uCol, vec3(g * 0.3, 6.0)).rgb, c1 = texture(uCol, vec3(g * 0.27, 8.0)).rgb, c2 = texture(uCol, vec3(g * 0.24, 10.0)).rgb, c3 = texture(uCol, vec3(g * 0.3, 4.0)).rgb;
         vec3 far = texture(uCol, vec3(g * 0.043, 8.0)).rgb;
         vec4 w = vec4(1.0, vSurf.x * 1.7, vSurf.y * 2.2, vSurf.z * 1.8) * (0.35 + vec4(c0.g, c1.g, c2.g * 1.3, c3.g) * 2.2) * vec4(1.0, 0.6 + 0.8 * big, 1.0, 0.5 + big);
-        float top = max(max(w.x, w.y), max(w.z, w.w)); w = max(w - top * 0.72, 0.0); w /= w.x + w.y + w.z + w.w;
+        float top = max(max(w.x, w.y), max(w.z, w.w)); w = max(w - top * 0.72, 0.0); w /= max(w.x + w.y + w.z + w.w, 1e-4);
         vec3 col = c0 * mix(vec3(0.43, 0.36, 0.30), vec3(0.40, 0.37, 0.33), wide) * w.x + c1 * mix(vec3(0.36, 0.35, 0.28), vec3(0.285, 0.305, 0.235), smoothstep(0.35, 0.7, wide)) * w.y + c2 * mix(vec3(0.49, 0.465, 0.43), vec3(0.42, 0.42, 0.41), big) * w.z + c3 * vec3(0.24, 0.23, 0.225) * w.w;
         vec3 n0 = texture(uNor, vec3(g * 0.3, 6.0)).rgb, n1 = texture(uNor, vec3(g * 0.27, 8.0)).rgb, n4 = texture(uNor, vec3(g * 0.24, 10.0)).rgb;
         vec2 nn = un(n0) * w.x * 1.4 + un(n1) * (w.y + w.w) * 1.3 + un(n4) * w.z * 1.2; gRough = n0.b * w.x + n1.b * (w.y + w.w) + n4.b * w.z * 0.85;
-        float steep = smoothstep(0.80, 0.62, wn.y + (big - 0.5) * 0.16); vec3 bw = pow(abs(wn), vec3(5.0)); bw /= bw.x + bw.y + bw.z;
+        float steep = smoothstep(0.80, 0.62, wn.y + (big - 0.5) * 0.16); vec3 bw = pow(abs(wn), vec3(5.0)); bw /= max(bw.x + bw.y + bw.z, 1e-4);
         vec3 rx = texture(uNor, vec3(vWp.zy * 0.15, 9.0)).rgb, rz = texture(uNor, vec3(vWp.xy * 0.15, 9.0)).rgb, ry = texture(uNor, vec3(g * 0.15, 9.0)).rgb;
         vec3 rc = texture(uCol, vec3(vWp.zy * 0.15, 9.0)).rgb * bw.x + texture(uCol, vec3(g * 0.15, 9.0)).rgb * bw.y + texture(uCol, vec3(vWp.xy * 0.15, 9.0)).rgb * bw.z;
         float strata = 0.72 + 0.5 * n2(vec2(vWp.y * 1.1 + big, 0.5)); rc *= 0.55 + 1.5 * (texture(uCol, vec3(vWp.zy * vec2(0.037, 0.05) + 0.3, 9.0)).g * bw.x + texture(uCol, vec3(vWp.xy * vec2(0.037, 0.05) + 0.3, 9.0)).g * (1.0 - bw.x)); col = mix(col, rc * mix(vec3(0.38, 0.345, 0.31), vec3(0.34, 0.335, 0.325), wide) * strata, steep);

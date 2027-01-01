@@ -5,6 +5,7 @@ import { memo, useEffect, useRef } from 'react';
 import { HalfFloatType, NoToneMapping, type PerspectiveCamera } from 'three';
 import { DEV, installDev } from '../dev';
 import { game } from '../game';
+import { cleanFrame } from '../render/effects/cleanFrame';
 import { setUi, useUi } from '../state/store';
 import { QUALITY } from '../config/quality';
 import { Hud } from './Hud';
@@ -28,6 +29,8 @@ const View = memo(function View() {
     <Canvas shadows frameloop={DEV ? 'never' : 'always'} dpr={Q.dpr} camera={{ fov: 52, near: 0.1, far: 900 }} gl={{ antialias: false, toneMapping: NoToneMapping, powerPreference: 'high-performance' }}>
       <Loop />
       <EffectComposer multisampling={Q.msaa} frameBufferType={HalfFloatType}>
+        {/* First, so nothing broken in the 3D picture can reach bloom and spread. */}
+        <primitive object={cleanFrame} dispose={null} />
         <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.25} intensity={0.38} radius={0.6} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <Vignette offset={0.22} darkness={0.5} />

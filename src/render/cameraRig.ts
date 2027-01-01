@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { BEND_LOOK, IMPACT, type Impact, type ImpactId } from '../config/impact';
 import { AIM, AIM_VIEW, CAMERA, LOW_VIEW } from '../config/tuning';
 import { segmentToCapsule } from '../sim/bladeSweep';
@@ -43,7 +43,16 @@ export class CameraRig {
   scene = { mood: '', dark: 0 };
   private setFov(f: number) { if (Math.abs(this.cam.fov - f) > 0.01) { this.cam.fov = f; this.cam.updateProjectionMatrix(); } }
 
+  private goodPos = new Vector3(); private goodTurn = new Quaternion();
+  /** One number that is not a number, anywhere in the chain, would leave the screen black for good. So a view that makes no sense is thrown away and the camera starts again behind Ade. */
   update(dt: number, alpha: number, sim: Simulation, input: Input) {
+    this.follows(dt, alpha, sim, input); const p = this.cam.position, q = this.cam.quaternion;
+    if (Number.isFinite(p.x + p.y + p.z + q.x + q.y + q.z + q.w + this.cam.fov)) { this.goodPos.copy(p); this.goodTurn.copy(q); return; }
+    console.warn('The camera lost its place and was put back.'); p.copy(this.goodPos); q.copy(this.goodTurn); this.cam.fov = this.fov = CAMERA.fov; this.cam.updateProjectionMatrix();
+    this.shoulder = CAMERA.shoulder; this.trauma = this.zoom = this.bend = this.leap = this.exec = this.duel = this.near = this.drift = this.draw = this.low = this.orbit = 0; this.kick.set(0, 0, 0); this.lookAt.copy(p); this.snap(sim);
+    if (!Number.isFinite(input.yaw)) input.yaw = sim.hero.yaw; if (!Number.isFinite(input.pitch)) input.pitch = 0.1;
+  }
+  private follows(dt: number, alpha: number, sim: Simulation, input: Input) {
     this.t += dt;
     const h = sim.hero, cs = sim.cutscene;
     const hx = lerp(h.prev.x, h.pos.x, alpha), hy = lerp(h.prev.y, h.pos.y, alpha), hz = lerp(h.prev.z, h.pos.z, alpha);

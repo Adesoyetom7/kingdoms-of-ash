@@ -32,7 +32,7 @@ nav{display:flex;flex-wrap:wrap;gap:12px}
 .hint{position:absolute;right:36px;top:32px;max-width:340px;padding:16px 20px;background:#120c0abf;border-radius:4px;animation:fade .5s both}.hint h3{font-size:20px;color:#e6b06c;margin-bottom:6px}.hint p{white-space:pre-line;font-size:16px;line-height:1.75}
 .toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-family:var(--display);font-size:22px;text-shadow:0 2px 12px #000;animation:inout 3.4s both}
 .place,.namecard{position:absolute;left:0;right:0;top:17%;text-align:center;text-shadow:0 2px 24px #000c;animation:inout 4.6s both}.place h1,.namecard h1{font-size:clamp(38px,6vw,76px)}.place p,.namecard p{font-size:20px;color:#e2c9a4;margin-top:8px}
-.namecard{top:auto;bottom:21%;text-align:left;padding-left:8vw;animation:inout 5s both}
+.namecard{top:auto;bottom:29%;text-align:left;padding-left:8vw;animation:inout 5s both}
 .subtitle{position:absolute;left:50%;bottom:13.5%;transform:translateX(-50%);width:min(760px,84vw);text-align:center;font-size:21px;line-height:1.4;text-shadow:0 0 6px #000,0 1px 3px #000,0 0 18px #000;animation:fade .3s both}.subtitle b{display:block;font:400 16px/1.4 var(--display);color:#e6b06c}.subtitle.ash{font-style:italic;color:#f4b58d}
 .hud:has(.boss) .objective{display:none}
 .fps{position:absolute;right:12px;bottom:8px;font-size:14px;color:var(--dim)}

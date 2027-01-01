@@ -49,7 +49,7 @@ export class Flares {
       transparent: true, depthWrite: false, depthTest: ring, blending: AdditiveBlending, side: DoubleSide, uniforms: { uC: { value: new Color() }, uK: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv-0.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: ring
-        ? 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ float r=length(vUv)*2.0; float w=min(0.28,uK*0.55); float e=smoothstep(uK-w,uK,r)*smoothstep(uK+0.03,uK,r); gl_FragColor=vec4(uC*e*e*(1.0-uK)*smoothstep(0.0,0.2,uK)*0.6,1.0); }'
+        ? 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ float r=length(vUv)*2.0; float w=min(0.28,max(uK,0.0)*0.55); float e=smoothstep(uK-w-1e-3,uK,r)*smoothstep(uK+0.03,uK,r); gl_FragColor=vec4(uC*e*e*(1.0-uK)*smoothstep(0.0,0.2,uK)*0.6,1.0); }'
         : 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ vec2 a=abs(vUv)*2.0; float s=0.012/(a.x*a.y*14.0+0.012)*max(0.0,1.0-length(a)); float core=pow(max(0.0,1.0-length(a)*2.4),3.0); gl_FragColor=vec4(uC*(s+core*0.7)*sin(uK*3.1416)*3.0,1.0); }',
     }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 8; this.meshes.push(m); return m;

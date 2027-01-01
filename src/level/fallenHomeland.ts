@@ -1,4 +1,4 @@
-import { OATHKEEPER, OPENING } from './scenes';
+import { FIRST_SOLDIER, OATHKEEPER, OPENING } from './scenes';
 import { terrainHeight } from './terrain';
 import type { LevelDef, Structure, StructureOf } from './types';
 
@@ -150,7 +150,7 @@ export const FALLEN_HOMELAND: LevelDef = {
   // Tall thorn and reed beside the road. Crouched in it, Ade is not seen until someone is almost on top of him.
   cover: [{ x: 0.2, z: -8.2, r: 1.7 }, { x: 6.6, z: -16.4, r: 1.6 }, { x: 1.2, z: -42.4, r: 1.7 }, { x: 7.6, z: -45.4, r: 1.8 }, { x: 2.2, z: -49, r: 1.6 }, { x: -1.6, z: -57.2, r: 1.7 }, { x: 7.2, z: -60.4, r: 1.7 }, { x: -7.6, z: -69.6, r: 1.6 }, { x: -8.8, z: -122.8, r: 1.5 }, { x: 9, z: -120.6, r: 1.6 }],
   spawns: [
-    { id: 'road-1', kind: 'soldier', x: 2.6, z: -14.5, yaw: Math.PI, behaviour: 'kneel', hp: 70 },
+    { id: 'road-1', kind: 'soldier', x: 1.4, z: -11.5, yaw: 0, behaviour: 'kneel', hp: 70 },
     { id: 'village-1', kind: 'soldier', x: 5.2, z: -53.6, yaw: Math.PI, behaviour: 'idle' },
     { id: 'market-1', kind: 'soldier', x: 6, z: -64.4, yaw: 0.4, behaviour: 'patrol', patrol: [[6.2, -62], [0.6, -62.4], [0.4, -68], [6.4, -68]] },
     { id: 'market-2', kind: 'soldier', x: -1, z: -68.4, yaw: 2.6, behaviour: 'idle' },
@@ -174,8 +174,8 @@ export const FALLEN_HOMELAND: LevelDef = {
   ],
   triggers: [
     { id: 't-start', minX: -20, maxX: 20, minZ: 4, maxZ: 20, actions: [{ type: 'objective', text: 'Leave the shelter' }, { type: 'hint', text: 'move' }] },
-    { id: 't-field', minX: -20, maxX: 20, minZ: -6, maxZ: 3.5, actions: [{ type: 'say', lines: 'ashfolk' }, { type: 'objective', text: 'Cross the Outer Field' }] },
-    { id: 't-first', minX: -20, maxX: 20, minZ: -12, maxZ: -6, actions: [{ type: 'say', lines: 'firstEnemy' }, { type: 'hint', text: 'fists' }] },
+    { id: 't-field', minX: -20, maxX: 20, minZ: -2.5, maxZ: 3.5, actions: [{ type: 'say', lines: 'ashfolk' }, { type: 'objective', text: 'Cross the Outer Field' }] },
+    { id: 't-first', minX: -20, maxX: 20, minZ: -12, maxZ: -2.5, actions: [{ type: 'cutscene', id: 'first-soldier' }, { type: 'objective', text: 'Defeat the Ashbound soldier' }, { type: 'hint', text: 'fists' }] },
     { id: 't-village', minX: -30, maxX: 30, minZ: -38, maxZ: -31, actions: [{ type: 'checkpoint', id: 'village' }, { type: 'place', title: 'The Ashen Village', subtitle: 'Below the Fallen Palace' }, { type: 'objective', text: 'Search the village for a weapon' }, { type: 'say', lines: 'village' }] },
     { id: 't-stealth', minX: -30, maxX: 30, minZ: -47, maxZ: -40.5, actions: [{ type: 'say', lines: 'alone' }, { type: 'hint', text: 'stealth' }] },
     { id: 't-market', minX: -30, maxX: 30, minZ: -62, maxZ: -56.5, actions: [{ type: 'place', title: 'The Royal Market', subtitle: 'Where the kingdom once traded' }, { type: 'hint', text: 'parry' }] },
@@ -186,7 +186,7 @@ export const FALLEN_HOMELAND: LevelDef = {
     { id: 't-court', minX: -8, maxX: 8, minZ: -172, maxZ: -166.5, actions: [{ type: 'cutscene', id: 'guardian-intro' }, { type: 'objective', text: 'Face the Exiled Guardian' }] },
   ],
   cutscenes: [
-    OPENING, OATHKEEPER,
+    OPENING, FIRST_SOLDIER, OATHKEEPER,
     { id: 'gate', shots: [{ from: at(-3.4, -135.5, 1.5), to: at(-2.6, -134.6, 1.9), look: at(0, -146, 3.0), lookTo: at(0, -146, 4.4), duration: 4.2 }], lines: 'gateOpen' },
     { id: 'guardian-intro', wakes: 'guardian', lines: 'guardianIntro', nameCard: 'guardian', shots: [
       { from: { x: 0.2, y: 11.4, z: -172 }, to: { x: 0.2, y: 11, z: -176.5 }, look: { x: 0, y: 11, z: -186.5 }, lookTo: { x: 0, y: 10.7, z: -186.5 }, duration: 5.2 },

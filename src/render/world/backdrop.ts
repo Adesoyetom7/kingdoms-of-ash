@@ -83,7 +83,7 @@ export function createWater() {
   const river = new ShaderMaterial({ transparent: true, fog: false, uniforms: { uTime: time, uSun: { value: SUN }, uFlash: FLASH, uSky: SKY }, vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec3 vW; uniform float uTime; uniform vec3 uSun; ${SKY_FN}
       void main(){ vec2 p=vW.xz*0.16; float a=sf(p+vec2(uTime*0.05,uTime*0.09)), b=sf(p*2.7-vec2(uTime*0.12,0.0)); vec3 v=normalize(cameraPosition-vW), n=normalize(vec3((a-0.5)*0.5,1.0,(b-0.5)*0.5));
-        float f=0.06+0.94*pow(1.0-max(dot(n,v),0.0),4.0); vec3 r=reflect(-v,n); r.y=abs(r.y)+0.02; vec3 c=mix(vec3(0.02,0.04,0.045),koaSky(normalize(r),uSun,uTime),f*0.7); c+=vec3(0.44,0.47,0.5)*smoothstep(0.62,0.74,b*0.6+a*0.5)*0.35;
+        float f=0.06+0.94*pow(clamp(1.0-max(dot(n,v),0.0),0.0,1.0),4.0); vec3 r=reflect(-v,n); r.y=abs(r.y)+0.02; vec3 c=mix(vec3(0.02,0.04,0.045),koaSky(normalize(r),uSun,uTime),f*0.7); c+=vec3(0.44,0.47,0.5)*smoothstep(0.62,0.74,b*0.6+a*0.5)*0.35;
         float d=length(cameraPosition-vW), h=1.0-exp(-d*0.0065); gl_FragColor=vec4(mix(c,koaSky(normalize(vec3(-v.x,0.05,-v.z)),uSun,uTime)*0.8,h),0.94); }` });
   /** Where the far wall of the valley starts to rise. */
   const terrainEdge = (z: number) => { let x = 60; while (x < 108 && terrainHeight(x, z) < -4) x += 0.5; return x - 0.5; };

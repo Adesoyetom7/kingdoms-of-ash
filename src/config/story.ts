@@ -61,6 +61,12 @@ export const LINES: Record<string, Line[]> = {
   ],
 };
 
+/** Who somebody is, shown once as they enter, `at` seconds into the scene of that name. */
+export const NAME_CARDS: Record<string, { at: number; name: string; line: string }> = {
+  'first-soldier': { at: 2.2, name: 'Ashbound Soldier', line: 'Once your father\'s guard. Now the Ash moves him.' },
+  'guardian-intro': { at: 5.4, name: 'The Exiled Guardian', line: 'Elite of the Fallen Palace' },
+};
+
 export const LORE: Record<string, { title: string; body: string[] }> = {
   plaque: {
     title: 'Plaque of the Last Census',

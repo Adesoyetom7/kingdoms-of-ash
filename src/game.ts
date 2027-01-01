@@ -1,6 +1,7 @@
 import { HalfFloatType, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { GameAudio } from './audio/audio';
-import { HINTS, LINES, LORE, type Line } from './config/story';
+import { skyEnvironment } from './render/world/backdrop';
+import { HINTS, LINES, LORE, NAME_CARDS, type Line } from './config/story';
 import { PLAYER } from './config/tuning';
 import { Input } from './input/input';
 import { FALLEN_HOMELAND } from './level/fallenHomeland';
@@ -60,6 +61,9 @@ export class Game {
     for (const [i, [text, run]] of steps.entries()) { setUi({ loadingText: text, progress: 0.15 + (0.65 * i) / steps.length }); await pause(); run(); }
     scene.add(this.stage.root, this.lines.lines); this.gl = gl; gl.info.autoReset = false; this.stage.setQuality(ui().quality);
     useUi.subscribe((a, b) => { if (a.quality !== b.quality) this.stage.setQuality(a.quality); });
+    // A browser may take the graphics card away (too many heavy tabs, the computer sleeping). Hold the game until it comes back, and remake the one light that only ever lived on the card.
+    gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.pause(); this.toast('The browser took the picture away. Waiting for it to come back'); });
+    gl.domElement.addEventListener('webglcontextrestored', () => { scene.environment = skyEnvironment(gl); this.toast('The picture is back. Setting Graphics to Performance helps if this repeats'); });
     this.input = new Input(gl.domElement); this.rig = new CameraRig(cam);
     this.input.onPause = () => (ui().bench ? this.bench(false) : this.pause());
     this.input.onTool = (t) => (t === 'debug' ? setUi({ debug: !ui().debug }) : this.training && this.bench(!ui().bench));
@@ -287,7 +291,7 @@ export class Game {
       case 'objective': setUi({ objective: e.text }); break;
       case 'place': { const p = { title: e.title, subtitle: e.subtitle }; setUi({ place: p }); this.after(4.6, () => { if (ui().place === p) setUi({ place: null }); }); break; }
       case 'hint': this.hint(e.text); break;
-      case 'cutscene': if (!e.on && e.skipped && e.id !== 'guardian-intro') { this.queue = []; this.lineT = 0; this.audio.hush(); setUi({ place: null }); } if (e.id === 'opening') setUi({ standIn: e.on && TEMPORARY_VOICE });  if (e.id === 'guardian-intro' && e.on) this.after(5.4, () => setUi({ nameCard: { name: 'The Exiled Guardian', line: 'Elite of the Fallen Palace' } })); if (e.id === 'guardian-intro' && !e.on) this.after(0.8, () => setUi({ nameCard: null })); break;
+      case 'cutscene': if (!e.on && e.skipped && e.id !== 'guardian-intro') { this.queue = []; this.lineT = 0; this.audio.hush(); setUi({ place: null }); } if (e.id === 'opening') setUi({ standIn: e.on && TEMPORARY_VOICE });  { const card = NAME_CARDS[e.id]; if (card && e.on) this.after(card.at, () => { if (this.sim.cutscene) setUi({ nameCard: card }); }); if (card && !e.on) this.after(0.8, () => setUi({ nameCard: null })); } break;
       case 'playerDeath': audio.died(); this.after(1.1, () => { if (sim.hero.state.name === 'dead') { setUi({ screen: 'dead', subtitle: null }); this.input.release(); this.input.enabled = false; } }); this.queue = []; break;
       case 'victory': audio.victory(); this.input.release(); this.input.enabled = false; setUi({ screen: 'ended' }); break;
     }

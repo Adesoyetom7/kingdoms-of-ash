@@ -18,4 +18,18 @@ describe('the opening', () => {
     const one = await play([120]); expect(one.seconds).toBeGreaterThan(60); one.sim.dispose();
     for (const at of [200, 2300, 3000, 3650]) { const r = await play([at, at + 40]); expect(r.seconds).toBeLessThan(at / 60 + 2); const h = r.sim.hero, end = r.def.leave!; expect(Math.hypot(h.pos.x - end.x, h.pos.z - end.z)).toBeLessThan(0.7); expect(h.state.name).toBe('move'); for (let i = 0; i < 90; i++) r.sim.step({ ...emptyInput(), moveZ: -1 }); expect(h.pos.z).toBeLessThan(end.z - 1); expect(r.sim.progress.objective).not.toBe(''); r.sim.dispose(); }
   });
+  it('sends the soldiers back to their posts and leaves no trace of the places it showed, watched or skipped', async () => {
+    for (const skip of [[], [200, 240], [1500, 1540], [1750, 1790]]) {
+      const { sim } = await play(skip);
+      for (const e of sim.actors) if (e.brain) { const s = e.brain.spawn; expect(Math.hypot(e.pos.x - s.x, e.pos.z - s.z), s.id).toBeLessThan(0.3); expect(e.state.name).toBe(s.behaviour === 'kneel' ? 'dormant' : 'move'); expect(e.brain.ember).toBeUndefined(); expect(e.hp).toBe(e.maxHp); }
+      expect(sim.progress.checkpoint.id).toBe('road'); sim.dispose();
+    }
+  });
+});
+describe('the first Ashbound soldier', () => {
+  it('kneels in the road in front of Ade, is shown getting up, and then fights', async () => {
+    const sim = await Simulation.create(L, 1), e = sim.actors.find((a) => a.brain?.spawn.id === 'road-1')!; let shown = false, struck = false;
+    for (let t = 0; t < 40 * 60; t++) { if (sim.cutscene?.def.id === 'first-soldier') { shown = true; expect(Math.hypot(e.pos.x - 1.4, e.pos.z + 11.5)).toBeLessThan(0.3); } sim.step({ ...emptyInput(), moveZ: sim.hero.pos.z > -7 ? -1 : 0, moveX: sim.hero.pos.x < 1 ? 0.3 : 0 }); if (e.state.name === 'attack') struck = true; }
+    expect(shown).toBe(true); expect(struck).toBe(true); sim.dispose();
+  });
 });

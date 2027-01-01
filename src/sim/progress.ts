@@ -29,7 +29,8 @@ export class Progress {
 
   update(dt: number) {
     const { sim } = this, p = sim.hero.pos;
-    for (const t of sim.level.triggers) {
+    // A cutscene walks people through places the player has not reached yet. Nothing there may count.
+    if (!sim.cutscene) for (const t of sim.level.triggers) {
       if (this.fired.has(t.id) || p.x < t.minX || p.x > t.maxX || p.z < t.minZ || p.z > t.maxZ) continue;
       this.fired.add(t.id);
       this.run(t);

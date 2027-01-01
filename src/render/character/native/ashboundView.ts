@@ -69,7 +69,7 @@ export class AshboundView extends NativeView {
   /** Calm on the road, brighter in a fight, a flare as a heavy blow gathers, guttering when his posture breaks, out when he dies. */
   private light(a: Actor, dt: number) {
     const s = a.state, G = CORRUPTION.glow, k = s.attack, heavy = !!k && k.reaction !== 'light' && s.t < k.windup + k.active, down = s.name === 'broken' || s.name === 'executed';
-    const want = s.name === 'dead' ? 0 : s.name === 'dormant' ? 0.12 : down ? G.broken * (0.7 + 0.3 * Math.sin(s.t * 21) * Math.sin(s.t * 8.3)) : heavy ? G.strike : engaged(a) || a.brain!.mode === 'alerted' ? G.fight : G.calm;
+    const want = s.name === 'dead' ? 0 : a.brain!.ember !== undefined ? a.brain!.ember : s.name === 'dormant' ? 0.12 : down ? G.broken * (0.7 + 0.3 * Math.sin(s.t * 21) * Math.sin(s.t * 8.3)) : heavy ? G.strike : engaged(a) || a.brain!.mode === 'alerted' ? G.fight : G.calm;
     this.ember.value += (want - this.ember.value) * ease(s.name === 'dead' ? 1.6 : 7, dt); const W = this.weapon.spec.glow; this.bladeGlow.value += ((s.name === 'dead' ? 0 : heavy ? W.heavy : W.rest) - this.bladeGlow.value) * ease(s.name === 'dead' ? 1.6 : 8, dt);
     const D = CORRUPTION.death; this.dissolve = s.name === 'dead' ? clamp((s.t - D.down[s.variant ?? 0] - D.lie) * D.rate, 0, 1.05) : 0; this.uniforms.uDissolve.value = this.dissolve; this.root.visible &&= this.dissolve < 1.02;
   }

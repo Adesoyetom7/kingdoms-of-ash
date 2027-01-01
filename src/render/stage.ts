@@ -195,7 +195,7 @@ export class Stage {
     this.wind.set(A.wind[0], t * 2.2, A.wind[1]);
     this.sync(); this.contact.begin();
     for (const a of sim.actors) {
-      const v = this.views.get(a.id)!, near = a === h || dist2D(a.pos, h.pos) < 48;
+      const v = this.views.get(a.id)!, near = a === h || dist2D(a.pos, sim.cutscene ? cam.position : h.pos) < 48;
       v.root.visible = near; v.worldParts.visible = near;
       if (!near) continue;
       // Enemies live in bent time; Ade does not.

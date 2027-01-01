@@ -1,5 +1,6 @@
 import { ShaderChunk } from 'three';
 import { ATMOSPHERE } from '../config/atmosphere';
+import { BROKEN } from './effects/cleanFrame';
 
 const f = (n: number) => n.toFixed(5), v3 = (a: readonly number[]) => `vec3(${a.map(f).join(',')})`;
 let done = false;
@@ -27,7 +28,8 @@ export function installShaderChunks() {
     }
   #endif`;
   ShaderChunk.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = koaFog(gl_FragColor.rgb, vFogView);\n#endif';
+  ShaderChunk.common += BROKEN;
   ShaderChunk.opaque_fragment += `
-    if (any(isnan(gl_FragColor)) || any(isinf(gl_FragColor))) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+    if (koaBroken(gl_FragColor)) gl_FragColor = vec4(0.1, 0.11, 0.12, 1.0);
     gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 40.0);`;
 }

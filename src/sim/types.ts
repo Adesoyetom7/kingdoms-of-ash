@@ -75,7 +75,7 @@ export interface EnemyBrain {
   phase: number;
   stuck: number;
   /** 0 unaware to 1 certain. Seconds since it last had a clear view of Ade, and where that was. */
-  awareness: number; unseen: number; seen: Vec3 | null;
+  /** Set while a cutscene decides how brightly the Ash shows in him. */ ember?: number; awareness: number; unseen: number; seen: Vec3 | null;
   sees: boolean; seesT: number; /** Hears him, which is not the same as knowing where he is. */ hears?: boolean;
   /** Shield: seconds until it may go up again, seconds it stays up, blows stopped so far, and the last swing it made up its mind about. */
   shieldRest: number; shieldT: number; blocks: number; answered?: ActorState;

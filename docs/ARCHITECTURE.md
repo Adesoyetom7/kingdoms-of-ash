@@ -65,8 +65,8 @@ Start in `config/tuning.ts` for movement, dodge, parry, hit-stop and camera, `co
 
 - It has been tested in headless Chromium with software rendering, and not on a physical graphics card. Frame rate on a real Mac is unmeasured. Pause to change Graphics or show the frame rate.
 - Difficulty was checked by an automated player, not by people. Expect to adjust it.
-- Sound is synthesised and was checked for function, not by ear.
-- Characters are built by script from a MakeHuman base body and sculpted armour. This is true of the brute and the Guardian. Limits of the official Ade are in [ADE.md](ADE.md).
+- Sound is cut from recordings and was checked by measurement, not by ear. The opening's narration is a temporary synthetic reading ([AUDIO.md](AUDIO.md)).
+- Characters are built by script from a MakeHuman base body and sculpted armour. This is true of the Guardian, and of the brute, which is not in the level at the moment. Limits of the official Ade are in [ADE.md](ADE.md).
 - The brute and the Guardian still move with the built-in motion set.
 - General Tayo Odafe is not built. The slice ends with the Exiled Guardian.
 - There are two executions: one for ordinary enemies, one for the Guardian.
@@ -76,7 +76,7 @@ Start in `config/tuning.ts` for movement, dodge, parry, hit-stop and camera, `co
 
 ## What to build next
 
-1. **Tune with players.** Watch a few people play the first soldier, the brute and the Guardian, then adjust parry window, damage and camera before adding content.
+1. **Tune with players.** Watch a few people play the opening, the market fight and the Guardian, then adjust parry window, damage and camera before adding content.
 2. **Spiritual abilities.** The hooks are in place. Add a spirit resource beside stamina, decide what Ancestral Awakening does, and unlock it in the story.
 3. **Amara.** An `Actor` with a companion brain beside the enemy one. Targeting assumes a single hero (`sim.hero`), and that is the first thing to generalise.
 4. **Save and load.** Progress is already one small object.

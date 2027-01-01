@@ -131,7 +131,8 @@ export class Game {
   /** Plays a cue from where it happened, relative to the way the camera looks. */
   private hear(at: { x: number; z: number }, mine: boolean, play: () => void) { const h = this.sim.hero.pos, dx = at.x - h.x, dz = at.z - h.z, d = Math.hypot(dx, dz), y = this.input.yaw; this.audio.from(d < 0.3 ? 0 : ((-Math.cos(y) * dx + Math.sin(y) * dz) / d) * Math.min(1, d / 2.5), d, mine, play); }
   private say(key: string) { this.queue.push(...LINES[key].map((l, i) => (i ? l : { ...l, voice: key }))); }
-  private hint(key: string) { if (this.hintsSeen.has(key)) return; this.hintsSeen.add(key); setUi({ hint: HINTS[key] }); const h = HINTS[key]; this.after(9, () => { if (ui().hint === h) setUi({ hint: null }); }); }
+  /** One thing at a time: advice waits until the name of a place has gone. */
+  private hint(key: string) { if (this.hintsSeen.has(key)) return; if (ui().place) { this.after(1, () => this.hint(key)); return; } this.hintsSeen.add(key); setUi({ hint: HINTS[key] }); const h = HINTS[key]; this.after(9, () => { if (ui().hint === h) setUi({ hint: null }); }); }
 
   /** What the music should be saying right now. */
   private mood(): ScoreId {
@@ -272,7 +273,7 @@ export class Game {
       case 'crouch': audio.cloth(); break; case 'takedown': audio.grab(); break;
       case 'glow': audio.glow(); break; case 'surge': audio.surge(); rig.shake(0.5 * K); break; case 'ward': audio.wardBurns(); rig.shake(0.6 * K); break;
       case 'takedownImpact': audio.takedown(e.blade); rig.impact('takedown', 0, 0, K); break;
-      case 'armed': audio.taken(true); if (!this.training) this.toast(ARSENAL[e.arm].name); break;
+      case 'armed': audio.taken(true); if (!this.training && !ui().place) this.toast(ARSENAL[e.arm].name); break;
       case 'death': this.hear(e.at, false, () => audio.death()); break;
       case 'alerted': audio.growl(sim.actor(e.actor)?.kind === 'guardian'); break;
       case 'suspicious': this.hear(at(e.actor), false, () => audio.wonder()); break;
@@ -286,7 +287,7 @@ export class Game {
       case 'objective': setUi({ objective: e.text }); break;
       case 'place': { const p = { title: e.title, subtitle: e.subtitle }; setUi({ place: p }); this.after(4.6, () => { if (ui().place === p) setUi({ place: null }); }); break; }
       case 'hint': this.hint(e.text); break;
-      case 'cutscene': if (!e.on && e.skipped && e.id !== 'guardian-intro') { this.queue = []; this.lineT = 0; this.audio.hush(); setUi({ place: null }); } if (e.id === 'opening' && e.on) if (e.id === 'opening') setUi({ standIn: e.on && TEMPORARY_VOICE });  if (e.id === 'guardian-intro' && e.on) this.after(5.4, () => setUi({ nameCard: { name: 'The Exiled Guardian', line: 'Elite of the Fallen Palace' } })); if (e.id === 'guardian-intro' && !e.on) this.after(0.8, () => setUi({ nameCard: null })); break;
+      case 'cutscene': if (!e.on && e.skipped && e.id !== 'guardian-intro') { this.queue = []; this.lineT = 0; this.audio.hush(); setUi({ place: null }); } if (e.id === 'opening') setUi({ standIn: e.on && TEMPORARY_VOICE });  if (e.id === 'guardian-intro' && e.on) this.after(5.4, () => setUi({ nameCard: { name: 'The Exiled Guardian', line: 'Elite of the Fallen Palace' } })); if (e.id === 'guardian-intro' && !e.on) this.after(0.8, () => setUi({ nameCard: null })); break;
       case 'playerDeath': audio.died(); this.after(1.1, () => { if (sim.hero.state.name === 'dead') { setUi({ screen: 'dead', subtitle: null }); this.input.release(); this.input.enabled = false; } }); this.queue = []; break;
       case 'victory': audio.victory(); this.input.release(); this.input.enabled = false; setUi({ screen: 'ended' }); break;
     }

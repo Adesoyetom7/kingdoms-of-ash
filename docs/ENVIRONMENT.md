@@ -26,17 +26,16 @@ Use `single(id)` for a copy that moves or reacts by itself. The bronze gate door
 - `QUALITY.detail` brings the lighter meshes closer on Balanced and Performance.
 - Lighter meshes keep the texture seams whole, so the wall cannot go far below 10,000 triangles.
 
-## Measured on 2026-12-31, 1280 x 720, High
+## Measured on 2027-01-01, 1280 x 720, High
 
 | View | Draw calls | Triangles |
 | --- | --- | --- |
-| Road to the gate | 97 | 1.29 M |
-| Fallen Gate | 109 | 1.44 M |
-| Market | 116 | 1.42 M |
-| Courtyard | 108 | 1.10 M |
-| Courtyard, looking back | 131 | 1.45 M |
-| Throne Court | 110 | 1.26 M |
-| Ashbound trial, last wave | 96 | 1.25 M |
+| Shelter, looking out | 90 | 1.11 M |
+| Fallen Gate | 87 | 0.97 M |
+| Village and market | 99 | 1.08 M |
+| Warfield | 98 | 1.06 M |
+| Warfield, looking back | 95 | 1.04 M |
+| Throne Court | 106 | 1.06 M |
+| Trial, five soldiers | 123 | 1.32 M |
 
-All passes are counted, shadows included. The page downloads 40.3 MB in 22 files. Nothing compiles during play: 41 shader
-programs at the start of a full run and 41 at the end. Frame rate has to be read on a real graphics card (Settings, Frame rate).
+All passes are counted, shadows included. The version before this one needed 97 to 131 draw calls and 1.10 to 1.45 M triangles. No shader for the world or the characters compiles during play. Frame rate has to be read on a real graphics card (Settings, Frame rate): the build machine has none.

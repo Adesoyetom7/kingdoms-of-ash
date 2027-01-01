@@ -236,7 +236,7 @@ export class Stage {
     if ((this.smokeT -= dt) < 0) {
       this.smokeT = 0.16;
       for (const q of fl.slice(0, 4)) { const s = this.flameList[q.i]; if (q.d > 40) continue;
-        this.particles.burst({ at: { x: s.x, y: s.y + s.size * 1.6, z: s.z }, n: 1, color: 0x2b2624, speed: [0.3, 0.8], size: [0.5 * s.size + 0.2, 1.1 * s.size + 0.2], life: [2, 4], glow: 0, gravity: -0.35, dir: { x: 0.5, y: 1, z: 0.2 }, spread: 0.2, drag: 0.4, grow: 2.4 });
+        this.particles.burst({ at: { x: s.x, y: s.y + s.size * 1.6, z: s.z }, n: 1, color: 0x57524e, speed: [0.3, 0.8], size: [0.4 * s.size + 0.15, 0.8 * s.size + 0.15], life: [2, 4], glow: 0, gravity: -0.35, dir: { x: 0.5, y: 1, z: 0.2 }, spread: 0.2, drag: 0.4, grow: 2.4 });
         if (Math.random() < 0.6) this.particles.burst({ at: { x: s.x, y: s.y + 0.3, z: s.z }, n: 1, color: 0xff7a30, intensity: 2.6, speed: [0.5, 1.6], size: [0.015, 0.035], life: [1, 2.4], glow: 1, gravity: -0.7, dir: { x: 0.3, y: 1, z: 0.1 }, spread: 0.4, drag: 0.7, jitter: 0.3 });
       }
     }

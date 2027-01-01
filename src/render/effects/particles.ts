@@ -92,10 +92,13 @@ export function createFlames(list: Flame[]) {
 
 /** Ash wall that closes the Throne Court. */
 export function createSeal(width: number, height: number) {
-  const mat = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { uTime: { value: 0 }, uA: { value: 0 } },
+  // Dark smoke standing off the ground with thin threads of crimson in it. Measured in metres, so a wide curtain is not a stretched one.
+  const mat = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { uTime: { value: 0 }, uA: { value: 0 }, uSize: { value: [width, height] } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `varying vec2 vUv; uniform float uTime,uA; float h(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-      void main(){ vec2 u=vUv*vec2(6.0,5.0); float a=n(u+vec2(0.0,-uTime*0.9))*0.6+n(u*2.3+vec2(uTime*0.3,-uTime*1.7))*0.4; float m=smoothstep(0.25,0.65,a+0.25-vUv.y*0.45)*uA*smoothstep(0.0,0.12,vUv.x)*smoothstep(1.0,0.88,vUv.x)*smoothstep(1.0,0.55,vUv.y); vec3 c=mix(vec3(0.10,0.02,0.018),vec3(2.4,0.16,0.05),smoothstep(0.5,0.85,a)); gl_FragColor=vec4(c*m*0.8,m*0.62); }` });
+    fragmentShader: `varying vec2 vUv; uniform float uTime,uA; uniform vec2 uSize; float h(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),g=fract(p); g=g*g*(3.0-2.0*g); return mix(mix(h(i),h(i+vec2(1,0)),g.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),g.x),g.y); }
+      float f(vec2 p){ return n(p)*0.5+n(p*2.1+3.7)*0.3+n(p*4.3-1.9)*0.2; }
+      void main(){ vec2 q=vUv*uSize; float w=f(vec2(q.x*0.55,q.y*0.35-uTime*0.22)); vec2 k=vec2(q.x*1.1+w*2.2,q.y*0.55-uTime*0.42); float edge=uA*smoothstep(0.0,0.1,vUv.x)*smoothstep(1.0,0.9,vUv.x), fall=pow(1.0-vUv.y,1.35);
+        float smoke=smoothstep(0.3,0.75,f(k)+0.22*fall)*fall, vein=pow(1.0-abs(f(k*1.25+5.0)*2.0-1.0),14.0)*fall; vec3 c=vec3(0.055,0.014,0.014)*smoke+vec3(0.72,0.05,0.028)*vein*(0.35+0.65*w); gl_FragColor=vec4(c*edge,(smoke*0.62+vein*0.25)*edge); }` });
   const mesh = new Mesh(new PlaneGeometry(width, height), mat); mesh.visible = false;
   return { mesh, update: (t: number, dt: number, on: boolean) => { const u = mat.uniforms.uA; u.value += ((on ? 1 : 0) - u.value) * Math.min(1, dt * 3); mesh.visible = u.value > 0.01; mat.uniforms.uTime.value = t; } };
 }

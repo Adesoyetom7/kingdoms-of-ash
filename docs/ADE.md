@@ -4,14 +4,14 @@
 
 | | Ade | Oathkeeper |
 | --- | --- | --- |
-| Master (never changed) | `ade_exile_animated.glb`, 18.9 MB | `oathkeeper.glb`, 7.6 MB |
-| Runtime copy | `public/models/private/ade-exile.glb`, 4.6 MB | `public/models/private/oathkeeper.glb`, 1.8 MB |
+| Master (never changed) | `ade_exile_animated_v2.glb` (version 1 kept as a backup) | `oathkeeper.glb`, 7.6 MB |
+| Runtime copy | `public/models/private/ade-exile-v2.glb`, 6.4 MB | `public/models/private/oathkeeper.glb`, 1.8 MB |
 | Geometry | 7,188 triangles, 64 joints | 668 triangles, 527 vertices |
 | Made by | `npm run optimize:ade -- <master>` | `npm run optimize:oathkeeper -- <master>` |
 
 `public/models/private` is ignored by git, because this repository is public. The masters are in the project's shared files. Without the runtime copies the game uses an older body and sword, and nothing else changes.
 
-The Ade step keeps all 32 clips, 3 textures and 64 joints. It checks itself by comparing every joint in every clip with the master: the largest difference is 0.02 mm. The Oathkeeper step leaves the geometry alone, compresses the textures, and adds one new texture, the engraving mask.
+The Ade step keeps all 50 clips, 3 textures and 64 joints. It checks itself by comparing every joint in every clip with the master: the largest difference is 0.02 mm. The Oathkeeper step leaves the geometry alone, compresses the textures, and adds one new texture, the engraving mask.
 
 **Licence.** Ade was first made on Meshy's free plan, so the credits screen carries the CC BY 4.0 line. Keep it while that model is used, unless its licence is changed to Private in the Meshy account. Oathkeeper was made on a paid plan with a Private licence and needs no credit.
 
@@ -28,31 +28,43 @@ sim (60 Hz): state, attack, time ─► HeroAnimator: which clip, which second �
 - A foot that carries weight is held still on the real ground and follows stairs and slopes. Typical (median) slip on flat ground while a foot is planted: 0.001 m/s walking, 0.03 m/s running and 0.36 m/s sprinting, where top speed is 6.7 m/s.
 - The three.js loader strips the colon from bone names (`mixamorig:RightHand` becomes `mixamorigRightHand`). Config uses the original names and the code handles it.
 
-## Animation mapping
+## Animation mapping (version 2, 50 clips)
+
+Each clip was viewed frame by frame before it was given a job. Times are in `config/heroMotion.ts`.
 
 | Clip | Used for |
 | --- | --- |
-| Idle | Standing out of combat |
-| Walking, Running, RunFast | Walk, jog, sprint, blended by speed. Strafing turns the legs under a level torso |
+| Idle, Walking, Running | Standing, walking (the default), running (Shift) |
 | Unsteady_Walk | Walking below 25% health |
-| Sword_and_Shield_Alert_Turn_Left | Combat stance (its first quarter second, a still low guard) |
-| Right_Hand_Sword_Slash | Light attack 1 |
-| Triple_Combo_Attack | Light attacks 2, 3 and 4, and the counter after a perfect dodge |
-| Reaping_Swing | Heavy, the wide heavy inside a chain, the riposte after a parry, and kneeling at the shrine |
-| Sword_Judgment | Fully charged heavy, and the execution of the Guardian |
-| Attack | Sprinting lunge, and the ordinary execution |
-| Sword_Parry | Holding guard |
-| Sword_Parry_Backward | The deflection, and taking a blow on the guard |
-| Dodge_and_Counter | The weave that opens the counter |
-| Roll_Dodge, Quick_Step_and_Spin_Dodge, Stand_Dodge | Forward roll, sidestep, backstep |
-| Hit_Reaction, Hit_Reaction_1, Hit_Reaction_to_Waist | Hit from the side, from the front, heavy hit |
-| Knock_Down, then Arise | Knocked to the ground and getting up |
-| Dead | Death, once, then the checkpoint. Its first second is also the guard break |
-| Basic_Jump, Jump_Run | Jump and leap, running landing |
-| Jump_and_Grab_Wall, climbing_up_wall, Jumping_Down | Climbing and dropping |
-| Sword_Shout | Ancestral Awakening |
-| victory | Mapped, not used: a cheer does not suit the ending |
-| Jump_Down_from_Wall, Jump_Over_Obstacle_inplace | Not used. The level has no place for them yet |
+| CrouchLookAroundBow, Cautious_Crouch_Walk_Forward, Cautious_Crouch_Walk_Left | Crouching still, forward and sideways |
+| Punch_Combo_5 | Punches 1, 2 and 3, the hard punch, the answer to a perfect dodge, the bare-handed takedown |
+| Punch_Combo_4 | Fourth punch (the uppercut) and the bare-handed finisher |
+| Punch_Combo | Bare-handed stance and guard |
+| Spartan_Kick | Heavy attack without a sword, standing and running |
+| Archery_Shot_1, _2, _3 | Nocking, holding at full draw, loosing |
+| Walk_Forward_with_Bow_Aimed | Walking with the bow drawn |
+| Male_Bend_Over_Pick_Up | Taking the bow and the Ashbound Blade |
+| Wake_Up_and_Look_Up, then Arise | The awakening. Arise is also getting up from a knockdown |
+| Sword_and_Shield_Alert_Turn_Left | Sword stance (its still first quarter second) |
+| Right_Hand_Sword_Slash, Triple_Combo_Attack | The light chain of four, and the sword answer to a perfect dodge |
+| Reaping_Swing | Heavy, wide heavy, riposte, kneeling, and raising the Oathkeeper |
+| Sword_Judgment | Fully charged heavy, and the Guardian's execution |
+| Attack | Running lunge, execution, and the blade takedown |
+| Sword_Parry, Sword_Parry_Backward | Guard, and the deflection |
+| Dodge_and_Counter | The weave that opens a counter |
+| Roll_Dodge, Quick_Step_and_Spin_Dodge, Stand_Dodge | Dodge forward, sideways, back |
+| Hit_Reaction, Hit_Reaction_1, Hit_Reaction_to_Waist, Knock_Down, Dead | Being hit, thrown down, killed |
+| Basic_Jump, Jump_Run, Jump_and_Grab_Wall, climbing_up_wall, Jumping_Down | Jump, running landing, marked climbs, drops |
+| Sword_Shout | Ancestral Awakening, and the shrine |
+
+Inspected and left out: Jumping_Head_Scissor_Takedown (kept for a future finisher, as asked), RunFast (exaggerated for this pace), Sneaky_Walk (the cautious crouch walks match it and come in two directions), Draw_and_Shoot_from_Back_1 and _2 and Archery_Shot (too long to feel responsive), Archery_Aim_with_Lateral_Scan, Boxing_Practice, Punch_Combo_2, Sit_and_Drink, Walk_to_Sit, victory, Jump_Down_from_Wall, Jump_Over_Obstacle_inplace.
+
+**Limits.**
+
+- There is no clip of Ade walking or running with a sword. The arm is fitted to the sword by code (`CARRY`): blade angle, a limited wrist and a calmer swing. Armed walk, run and strafe clips would replace it.
+- There is no paired stealth takedown. It is temporary: his attack clip and the soldier's own hit and death clips, lined up by code.
+- The waist cloth still shares joints with the legs. Clips that stretched it most were cut or avoided. The skin weights themselves have not been repaired.
+- The arrows in the quiver are fused to its mesh, so the count is shown on screen and not in the quiver.
 
 Long clips are cut to the part that matters, so no attack makes the player wait. For example, the heavy is 1.1 s of a 5.9 s clip.
 

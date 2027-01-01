@@ -5,10 +5,10 @@ export const STORY = {
   title: 'Kingdoms of Ash',
   chapter: 'Chapter I: The Fallen Homeland',
   ending: [
-    'The Guardian kept a throne with no king, for a general with no heart.',
-    'Somewhere above the falls, Tayo Odafe is waiting for his little prince.',
+    'The Guardian kept his oath to a throne with no king.',
+    'Beyond the falls, in a hall of ash, Obarun has heard the Oathkeeper wake.',
   ],
-  endingTitle: 'End of the first slice',
+  endingTitle: 'Chapter I continues',
 };
 
 export const LINES: Record<string, Line[]> = {
@@ -44,9 +44,9 @@ export const LINES: Record<string, Line[]> = {
   ],
   causeway: [{ who: 'ADE', text: 'The king\'s aqueduct. It took forty years to raise.', time: 3.8 }],
   yard: [
-    { who: 'ADE', text: 'The gate is whole. No ram ever touched it.', time: 4 },
+    { who: 'ADE', text: 'They shut the gate and held it. It was not enough.', time: 4 },
   ],
-  gateOpen: [{ who: 'THE ASH', text: 'It opened just as easily for us.', time: 3.8 }],
+  gateOpen: [{ who: 'THE ASH', text: 'Obarun came this way too, little heir.', time: 3.8 }],
   procession: [{ who: 'ADE', text: 'My father walked me up these steps. They were taller then.', time: 3.8 }],
   guardianIntro: [
     { who: 'THE GUARDIAN', text: 'The General ordered me to hold this court. No one is left to relieve me.', time: 4.2 },
@@ -56,8 +56,8 @@ export const LINES: Record<string, Line[]> = {
     { who: 'THE GUARDIAN', text: 'The Ash will not let me fall. Strike harder!', time: 4.2 },
   ],
   guardianDeath: [
-    { who: 'THE GUARDIAN', text: 'I opened the gate... because Tayo Odafe asked me to.', time: 4.6 },
-    { who: 'ADE', text: 'Rest. I will ask my master myself.', time: 4.2 },
+    { who: 'THE GUARDIAN', text: 'I held this court for your father. Then Obarun\'s ash held it through me.', time: 4.6 },
+    { who: 'ADE', text: 'Rest. I will carry the rest of it to Obarun.', time: 4.2 },
   ],
 };
 

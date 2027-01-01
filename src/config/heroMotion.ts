@@ -38,6 +38,8 @@ export const ATTACK_CLIPS: Record<string, AttackSegment> = {
   riposte: { clip: 'Reaping_Swing', from: 3.04, hit: 3.2, through: 3.34, to: 3.74, aim: 0.2 },
   lunge: { clip: 'Attack', from: 0.84, hit: 1.035, through: 1.13, to: 1.5, aim: -0.62 },
   judgment: { clip: 'Sword_Judgment', from: 0.48, hit: 0.97, through: 1.07, to: 1.95 },
+  // The same rising cut as the heavy, held back a little longer while the gold gathers.
+  wrath: { clip: 'Reaping_Swing', from: 2.16, hold: 2.36, snap: 0.12, hit: 2.52, through: 2.68, to: 3.0, aim: -0.25 },
   // Dodge_and_Counter was performed bare-handed, so its punch cannot cut. Its weave under the blow opens the counter instead.
   counter: { clip: 'Triple_Combo_Attack', from: 0.6, hit: 0.705, through: 0.82, to: 1.06, aim: 0.22, lead: { clip: 'Dodge_and_Counter', from: 1.72, to: 2.0, until: 0.13 } },
   // Bare hands. Punch_Combo_5 keeps its feet planted and alternates left and right, so it is the chain. The uppercut is from Punch_Combo_4.

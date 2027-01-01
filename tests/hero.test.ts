@@ -91,8 +91,8 @@ describe('body', () => {
   });
   it('powers stay locked in the story and work once unlocked', async () => {
     const { sim, run, events } = await duel('soldier', 9); run(0.1, { pressed: { ability: true } }); expect(sim.hero.state.name).toBe('move');
-    sim.abilities.unlocked.add('ancestralAwakening'); run(1.2, { pressed: { ability: true } }); expect(sim.abilities.active('ancestralAwakening')).toBe(true); run(10);
-    expect(events.flatMap((e) => (e.type === 'ability' ? [e.phase] : []))).toEqual(['start', 'peak', 'end']);
+    sim.abilities.unlocked.add('ancestralWrath'); run(1.2, { pressed: { ability: true } }); expect(sim.abilities.waiting('ancestralWrath')).toBeGreaterThan(20); run(3);
+    expect(events.flatMap((e) => (e.type === 'ability' ? [e.phase] : []))).toEqual(['start', 'peak']);
   });
 });
 

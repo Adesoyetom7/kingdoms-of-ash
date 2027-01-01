@@ -4,6 +4,7 @@ import { skyEnvironment } from './render/world/backdrop';
 import { still } from './render/effects/cleanFrame';
 import { HINTS, LINES, LORE, NAME_CARDS, STORY_TEXTS, type Line } from './config/story';
 import { ENEMIES } from './config/enemies';
+import { ABILITIES } from './config/abilities';
 import { PLAYER } from './config/tuning';
 import { Input } from './input/input';
 import { FALLEN_HOMELAND } from './level/fallenHomeland';
@@ -86,7 +87,7 @@ export class Game {
     gl.setRenderTarget(target); gl.render(scene, cam); gl.setRenderTarget(null); target.dispose();
     hidden.forEach((o) => { o.visible = false; });
     this.ready = true;
-    const old = kept<Save>(), at = old?.v === 2 && FALLEN_HOMELAND.checkpoints.find((c) => c.id === old.checkpoint);
+    const old = kept<Save>(), at = (old?.v === 2 || old?.v === 3) && FALLEN_HOMELAND.checkpoints.find((c) => c.id === old.checkpoint);
     setUi({ progress: 1, screen: 'title', saved: at ? at.name ?? 'The Fallen Homeland' : null });
   }
 
@@ -162,7 +163,7 @@ export class Game {
   private mood(): ScoreId {
     const { sim } = this, s = ui(), cs = sim.cutscene; if (s.screen === 'title') return 'title'; if (s.screen === 'dead' || s.screen === 'ended' || this.training) return 'silent';
     if (s.story) { const k = s.story; return k.id === 'opening' ? (k.title || k.shown > 7 ? 'vow' : k.shown < 3 ? 'before' : 'fall') : k.id === 'sanctuary' || k.title ? 'vow' : k.id === 'silent' || k.id === 'commander' ? 'wary' : 'waking'; }
-    if (cs?.def.id === 'oathkeeper') return 'vow'; if (cs?.def.id === 'general-falls') return 'waking'; if (cs) return 'wary';
+    if (cs?.def.id === 'oathkeeper' || cs?.def.id === 'blessing') return 'vow'; if (cs?.def.id === 'general-falls') return 'waking'; if (cs) return 'wary';
     if (this.bossPhase === 2) return 'last'; if (this.bossPhase >= 0) return 'boss';
     if (sim.inCombat) return 'fight'; return sim.actors.some((a) => a.brain && alive(a) && a.brain.awareness > 0.25 && dist2D(a.pos, sim.hero.pos) < 24) ? 'wary' : 'explore';
   }
@@ -223,7 +224,7 @@ export class Game {
     const cur = ui();
     const prompt = pr ? (cur.prompt?.text === pr.text && cur.prompt.blocked === !!pr.blocked ? cur.prompt : { text: pr.text, blocked: !!pr.blocked }) : null;
     setUi({
-      hp: h.hp / h.maxHp, stamina: p.stamina / PLAYER.maxStamina, heals: p.heals, focus: p.focus > 0, exhausted: p.exhausted, prompt, weapon: p.weapon, owned: ARMS.filter((x) => p.owned.has(x)).join(), arrows: p.arrows, stance: p.crouching ? (inCover(sim) ? 'hidden' : 'low') : '', fighting: sim.inCombat, letterbox: !!sim.cutscene || h.state.name === 'execute', hurt: Math.max(0, cur.hurt - dt * 1.6),
+      hp: h.hp / h.maxHp, stamina: p.stamina / p.maxStamina, blessed: p.blessed, power: sim.abilities.unlocked.has('ancestralWrath') && p.owned.has('oathkeeper') ? Math.ceil(sim.abilities.waiting('ancestralWrath') * 10) / 10 : -1, heals: p.heals, focus: p.focus > 0, exhausted: p.exhausted, prompt, weapon: p.weapon, owned: ARMS.filter((x) => p.owned.has(x)).join(), arrows: p.arrows, stance: p.crouching ? (inCover(sim) ? 'hidden' : 'low') : '', fighting: sim.inCombat, letterbox: !!sim.cutscene || h.state.name === 'execute', hurt: Math.max(0, cur.hurt - dt * 1.6),
       boss: boss && !sim.cutscene ? { name: boss.name, hp: boss.hp / boss.maxHp, posture: boss.posture / boss.maxPosture, phase: boss.brain!.phase, marks: MARKS[boss.kind] ?? NONE } : null, count: n && !this.training ? `${n.n} of ${n.of}` : '',
     });
     this.audio.setIntensity(sim.inCombat && h.state.name !== 'dead' ? (boss ? 0.85 + 0.15 * Math.max(0, this.bossPhase) : 0.7) : 0, !!boss);
@@ -287,7 +288,7 @@ export class Game {
     const open = [p.riposte > 0 && `riposte ${n(p.riposte)}`, p.counter > 0 && `counter ${n(p.counter)}`, p.focus > 0 && `focus ${n(p.focus)}`, p.invuln > 0 && `untouchable ${n(p.invuln)}`].filter(Boolean).join(', ') || 'none';
     this.readout.textContent = [
       ['State', `${s.name}${a ? ` / ${a.id}` : ''}  ${n(s.t)}${Number.isFinite(s.dur) ? ` of ${n(s.dur)}` : ''} s`], ['Phase', part], ['Clip', v ? v.clip : 'older body'], ['Playback', v ? `${n(v.time)} of ${n(v.length)} s, blend ${Math.round(v.fade * 100)}%` : ''],
-      ['Stamina', `${Math.round(p.stamina)} of ${PLAYER.maxStamina}${p.exhausted ? ', spent' : ''}`], ['Health', `${Math.round(h.hp)} of ${h.maxHp}`], ['Openings', open], ['Speed', `${n(Math.hypot(h.vx, h.vz), 1)} m/s${h.grounded ? '' : ', airborne'}`],
+      ['Stamina', `${Math.round(p.stamina)} of ${p.maxStamina}${p.exhausted ? ', spent' : ''}`], ['Health', `${Math.round(h.hp)} of ${h.maxHp}`], ['Openings', open], ['Speed', `${n(Math.hypot(h.vx, h.vz), 1)} m/s${h.grounded ? '' : ', airborne'}`],
       ['Target', foe ? `${foe.name}, ${n(dist2D(foe.pos, h.pos), 1)} m, health ${Math.round(foe.hp)}, posture ${Math.round(foe.posture)} of ${foe.maxPosture}` : 'none'], ['Its mind', foe ? `${foe.brain!.mode}${foe.brain!.hasToken ? ', may attack' : ''}, ${foe.state.name}${foe.state.attack ? ` / ${foe.state.attack.id}` : ''}` : ''], ['Fighting', `${sim.actors.filter((x) => engaged(x) && alive(x)).length} in the fight, ${sim.actors.filter((x) => x.brain?.hasToken).length} may attack`], ['Time', `all ${n(sim.timeScale)}, enemies ${n(sim.clock.world)}${sim.frozen ? ', held' : ''}`],
       ['Picture', `${ui().fps} fps, ${n(this.frameMs, 1)} ms, ${i.calls} draws, ${Math.round(i.triangles / 1000)}k triangles`],
     ].map(([k, x]) => `${k.padEnd(10)}${x}`).join('\n');
@@ -299,7 +300,7 @@ export class Game {
       case 'swing': this.hear(at(e.actor), e.actor === me, () => (e.actor === me && /^(punch|kick)/.test(e.attack) ? audio.throwFist(e.attack.startsWith('kick')) : audio.swing(e.heavy, e.actor === me))); break;
       case 'hit': {
         const id = hitImpact(e, e.target === me); rig.impact(id, e.dirX, e.dirZ, K);
-        if (e.target === me) { this.hear(at(e.attacker), true, () => audio.hurt()); setUi({ hurt: 1 }); this.hurtFrom = { ...at(e.attacker) }; this.hurtT = 1; } else this.hear(e.at, true, () => { const soft = id === 'fist' || id === 'fistHard', shot = id === 'arrow' || id === 'arrowHead', p = id === 'light' || id === 'fist' || id === 'arrow' ? 0 : id === 'heavy' || soft || shot ? 1 : 2; if (soft) audio.fist(p > 0, e.attack.startsWith('kick')); else if (shot) audio.arrowIn(true); else audio.hit(p); const foe = sim.actor(e.target); if (foe?.brain && foe.kind !== 'straggler') audio.armour(p); if (foe?.state.name === 'hit' && p) audio.stagger(); });
+        if (e.target === me) { this.hear(at(e.attacker), true, () => audio.hurt()); setUi({ hurt: 1 }); this.hurtFrom = { ...at(e.attacker) }; this.hurtT = 1; } else this.hear(e.at, true, () => { const soft = id === 'fist' || id === 'fistHard', shot = id === 'arrow' || id === 'arrowHead', p = id === 'light' || id === 'fist' || id === 'arrow' ? 0 : id === 'heavy' || soft || shot ? 1 : 2; if (soft) audio.fist(p > 0, e.attack.startsWith('kick')); else if (shot) audio.arrowIn(true); else audio.hit(p); if (sim.player.awakened && !shot && !soft && p) audio.blessedHit(id === 'wrath'); const foe = sim.actor(e.target); if (foe?.brain && foe.kind !== 'straggler') audio.armour(p); if (foe?.state.name === 'hit' && p) audio.stagger(); });
         break;
       }
       case 'blocked': this.hear(at(e.attacker), true, () => (e.shield ? audio.shield() : audio.block())); { const f = at(e.attacker), h = at(e.target), n = dist2D(f, h) || 1; rig.impact(e.shield ? 'shield' : 'block', (h.x - f.x) / n, (h.z - f.z) / n, K); } break;
@@ -309,7 +310,8 @@ export class Game {
       case 'perfectDodge': audio.perfect(e.slowed); break;
       case 'dodge': case 'traverse': case 'jump': audio.dodge(); break;
       case 'land': audio.land(e.hard); rig.impact('land', 0, 0, e.hard ? K * 2 : K); break;
-      case 'ability': if (e.phase !== 'end') audio.awaken(e.phase === 'peak'); if (e.phase === 'peak') rig.impact('execute', 0, 0, K * 0.7); break;
+      case 'notReady': this.toast(`${ABILITIES[e.id].name} returns in ${Math.ceil(e.left)} s`); break;
+      case 'ability': if (e.id === 'ancestralWrath') { audio.wrath(e.phase === 'peak'); if (e.phase === 'peak') rig.impact('shock', Math.sin(sim.hero.yaw), Math.cos(sim.hero.yaw), K * 0.55); break; } if (e.phase !== 'end') audio.awaken(e.phase === 'peak'); if (e.phase === 'peak') rig.impact('execute', 0, 0, K * 0.7); break;
       case 'shock': this.hear(e.at, true, () => audio.shock()); rig.impact('shock', 0, 0, K / (1 + dist2D(e.at, sim.hero.pos) * 0.06)); break;
       case 'executeImpact': audio.execute(e.final); rig.impact(e.final ? 'finalBlow' : 'execute', 0, 0, K); break;
       case 'loose': audio.loose(); break; case 'draw': audio.drawBow(); break; case 'dry': this.toast(this.sim.progress.quest.current?.refill ? 'No arrows left. The marker shows where there are more' : 'No arrows left'); audio.ui(); break;
@@ -329,7 +331,7 @@ export class Game {
       case 'heal': audio.heal(); break;
       case 'fell': audio.fall(); setUi({ hurt: 1 }); rig.snap(sim); break;
       case 'gate': audio.gate(e.phase === 'done'); if (e.phase === 'done') rig.shake(0.7 * K); break;
-      case 'checkpoint': if (this.training) break; if (e.rest) { audio.shrine(); this.toast('The ancestors keep your place'); } else this.toast('Checkpoint'); this.after(0.1, () => this.store()); break;
+      case 'checkpoint': if (this.training) break; if (e.rest) { audio.shrine(); if (!sim.cutscene) this.toast('The ancestors keep your place'); } else this.toast('Checkpoint'); this.after(0.1, () => this.store()); break;
       case 'lore': audio.lore(); this.input.release(); this.input.enabled = false; if (this.bot) break; setUi({ lore: LORE[e.id] }); break;
       case 'say': this.say(e.lines); break;
       case 'objective': setUi({ objective: e.text }); this.goalT = 0; break;

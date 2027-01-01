@@ -10,7 +10,7 @@ import { EndScreen } from './Story';
 
 const CONTROLS: [string, string][] = [
   ['Move', '[W] [A] [S] [D]'], ['Look', '[Mouse] or arrow keys'], ['Run', 'Hold [Shift]'], ['Crouch', '[C]'], ['Dodge', '[Space] with a direction'], ['Light attack', '[Left mouse] or [J]'], ['Heavy, hold to charge', '[R] or [K]'],
-  ['Block, tap to parry', '[Right mouse] or [L]'], ['Bow: aim, then loose', 'Hold [Right mouse], [Left mouse]'], ['Weapons', '[1] [2] [3] [4]'], ['Ancestral power', '[G]'], ['Switch target', '[Wheel]'], ['Hard lock', '[Q]'], ['Throw a stone', '[X]'], ['Take, finish, climb', '[E]'], ['Jump', '[V]'], ['Drink', '[F]'], ['Pause', '[Esc] or [P]'], ['Read-out', '[F3]'],
+  ['Block, tap to parry', '[Right mouse] or [L]'], ['Bow: aim, then loose', 'Hold [Right mouse], [Left mouse]'], ['Weapons', '[1] [2] [3] [4]'], ['Ancestral Wrath', '[G]'], ['Switch target', '[Wheel]'], ['Hard lock', '[Q]'], ['Throw a stone', '[X]'], ['Take, finish, climb', '[E]'], ['Jump', '[V]'], ['Drink', '[F]'], ['Pause', '[Esc] or [P]'], ['Read-out', '[F3]'],
 ];
 const Controls = () => <dl className="controls">{CONTROLS.map(([k, c]) => <div key={k}><dt>{k}</dt><dd><Keys text={c} /></dd></div>)}</dl>;
 

@@ -1,5 +1,5 @@
 import { ABILITIES } from '../config/abilities';
-import { ARMS, ARSENAL, BOW, TAKEDOWN, type Arm } from '../config/arsenal';
+import { ARMS, ARSENAL, BOW, TAKEDOWN, type Arm, type Awakened } from '../config/arsenal';
 import { ATTACKS, HEAVY_BRANCH_FROM, type AttackDef } from '../config/attacks';
 import { AIM, PLAYER, STONE } from '../config/tuning';
 import { alive, isElite, isHostile } from './combat';
@@ -12,6 +12,11 @@ import type { ActionName, Actor, InputFrame } from './types';
 
 /** Player-only resources and timers. The body itself is an ordinary Actor. */
 export class PlayerControl {
+  /** The ancestors' blessing. A yes or a no, never a sum, so it cannot be had twice. */
+  blessed = false;
+  get maxStamina(): number { return this.blessed ? PLAYER.blessing.maxStamina : PLAYER.maxStamina; }
+  /** The awakened sword, when it is the one in his hand. */
+  get awakened(): Awakened | null { return this.blessed ? ARSENAL[this.weapon].awakened ?? null : null; }
   stamina: number = PLAYER.maxStamina;
   staminaDelay = 0;
   heals: number = PLAYER.heal.charges;
@@ -54,7 +59,7 @@ export class PlayerControl {
 
   give(a: Arm) { this.owned.add(a); this.weapon = a; this.swap = 0.35; if (a === 'bow') this.arrows = Math.max(this.arrows, BOW.first); }
   /** Keeps what was earned when a new life begins. */
-  inherit(o: PlayerControl) { for (const a of o.owned) this.owned.add(a); this.weapon = o.weapon; this.arrows = o.owned.has('bow') ? Math.max(o.arrows, BOW.rest) : 0; return this; }
+  inherit(o: PlayerControl) { this.blessed = o.blessed; this.stamina = this.maxStamina; for (const a of o.owned) this.owned.add(a); this.weapon = o.weapon; this.arrows = o.owned.has('bow') ? Math.max(o.arrows, BOW.rest) : 0; return this; }
 
   tick(dt: number, p: Actor) {
     for (const [k, v] of this.buffer) v - dt <= 0 ? this.buffer.delete(k) : this.buffer.set(k, v - dt);
@@ -67,12 +72,12 @@ export class PlayerControl {
     this.stone = Math.max(0, this.stone - dt); this.sinceBlock += dt; this.swap = Math.max(0, this.swap - dt); if (p.state.name !== 'aim' || !p.state.fired) this.nock = Math.max(0, this.nock - dt);
     this.staminaDelay -= dt;
     if (this.staminaDelay <= 0) {
-      this.stamina = Math.min(PLAYER.maxStamina, this.stamina + (p.state.name === 'block' ? PLAYER.staminaRegenBlocking : PLAYER.staminaRegen) * dt);
+      this.stamina = Math.min(this.maxStamina, this.stamina + (p.state.name === 'block' ? PLAYER.staminaRegenBlocking : PLAYER.staminaRegen) * dt);
       if (this.stamina > 25) this.exhausted = false;
     }
   }
   spend(n: number) {
-    this.stamina = Math.max(0, this.stamina - n);
+    this.stamina = Math.max(0, this.stamina - n * (this.awakened?.stamina ?? 1));
     this.staminaDelay = PLAYER.staminaRegenDelay;
     if (this.stamina <= 0) this.exhausted = true;
   }
@@ -337,9 +342,19 @@ function tryActions(sim: Simulation, input: InputFrame, mag: number): boolean {
       sim.emit({ type: 'jump', actor: p.id }); return true;
     }
   }
-  if (pc.take('ability') && sim.abilities.tryUse()) return true;
+  if (tryPower(sim, input, mag)) return true;
   if (pc.has('interact') && sim.progress.tryInteract()) { pc.take('interact'); return true; }
   return false;
+}
+
+/** Ancestral Wrath and whatever follows it. A power that is a blow is struck with the Oathkeeper, which comes to his hand for it. */
+function tryPower(sim: Simulation, input: InputFrame, mag: number): boolean {
+  const pc = sim.player, id = sim.abilities.selected, atk = ABILITIES[id].attack; if (!sim.hero.grounded || !pc.take('ability')) return false;
+  if (atk && !pc.owned.has('oathkeeper')) return false; if (!sim.abilities.tryUse(id)) return false; if (!atk) return true;
+  if (pc.weapon !== 'oathkeeper') { pc.weapon = 'oathkeeper'; pc.swap = 0.35; }
+  startAttack(sim, atk, input, mag); sim.hero.state.ability = id;
+  // Nothing can stop him while the gold gathers and goes.
+  pc.invuln = Math.max(pc.invuln, ATTACKS[atk].windup + ATTACKS[atk].active + 0.1); return true;
 }
 
 function tryDodge(sim: Simulation, input: InputFrame, mag: number): boolean {
@@ -405,14 +420,16 @@ function updateAttack(sim: Simulation, input: InputFrame, mag: number, target: A
     if (off > AIM.wait.angle && s.t > atk.windup * 0.45 && (s.held ?? 0) < AIM.wait.most) { s.held = (s.held ?? 0) + dt; s.t -= dt; }
   }
   lungeMotion(sim, p, atk, dt);
+  if (s.ability && !s.fired && s.t >= atk.windup) { s.fired = true; sim.clock.play('wrath'); sim.abilities.release(s.ability); }
   if (!s.variant && s.t >= (atk.id === 'heavy' ? atk.windup - 0.05 : atk.windup * 0.72)) { s.variant = 1; sim.emit({ type: 'swing', actor: p.id, attack: atk.id, heavy: atk.reaction === 'heavy' }); }
 
   const after = s.t - atk.windup - atk.active;
   // Early windup and late recovery can be abandoned; the middle of a swing is a commitment.
-  if ((s.t < atk.windup * 0.5 || after > 0.01) && tryDodge(sim, input, mag)) return;
+  if (((s.t < atk.windup * 0.5 && !s.ability) || after > 0.01) && tryDodge(sim, input, mag)) return;
   // A guard may come up as soon as the edge has passed, which is what makes a parry out of an attack possible.
   if (after > 0.04 && pc.weapon !== 'bow' && pc.parryTimer > 0) return setState(p, 'block');
   if (after >= atk.comboAt) {
+    if (tryPower(sim, input, mag)) return;
     const victimNow = sim.executable();
     if (victimNow && (pc.has('interact') || pc.has('light'))) { pc.take('light'); pc.take('interact'); return startExecution(sim, victimNow); }
     if (!pc.exhausted && pc.take('light')) return startAttack(sim, pc.riposte > 0 || pc.counter > 0 ? lightAttack(pc) : M.light[pc.combo % M.light.length], input, mag);

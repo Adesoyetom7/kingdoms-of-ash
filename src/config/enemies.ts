@@ -123,7 +123,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { id: 'bruteHammer', min: 1.4, max: 4.0, weight: 3 },
       { id: 'bruteSlam', min: 0, max: 4.6, weight: 2 },
     ],
-    cooldown: [0.6, 1.2], armored: true, brokenTime: 4, knockbackTaken: 0.15, blade: 'ashbreakerMaul', parried: 34, executeDamage: 130, poise: 0.5, temper: 0.35, plate: 0.3,
+    cooldown: [0.6, 1.2], armored: true, brokenTime: 4, knockbackTaken: 0.15, blade: 'ashbreakerMaul', parried: 34, executeDamage: 130, poise: 0.5, temper: 0.35, plate: 0.35,
   },
   /** The king's general. Three changes of mind in one fight; the numbers are the brief's. */
   general: {
@@ -138,16 +138,16 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { id: 'genReap', min: 1.0, max: 4.4, weight: 3 },
       { id: 'genKick', min: 0, max: 2.1, weight: 2 },
     ],
-    cooldown: [0.55, 1.15], armored: true, brokenTime: 4.2, knockbackTaken: 0.15, blade: 'crownslayer', parried: 34, executeDamage: 130, poise: 0.45, temper: 0.35, plate: 0.4,
+    cooldown: [0.45, 0.9], armored: true, brokenTime: 4.2, knockbackTaken: 0.15, blade: 'crownslayer', parried: 34, executeDamage: 130, poise: 0.45, temper: 0.35, plate: 0.35,
     guard: { chance: 0.22, postureTaken: 0.5, counter: 'genAnswer' },
     phases: [],
     stages: [
       // II. The Corruption Awakens: slams, rising cuts, shock through the ground.
-      { at: 0.7, shout: 3.4, speed: 1.08, cooldown: [0.45, 1.0], says: 'generalChange', burst: true, attacks: [
+      { at: 0.7, shout: 3.4, speed: 1.08, cooldown: [0.35, 0.8], says: 'generalChange', burst: true, attacks: [
         { id: 'genCut', min: 0, max: 3.9, weight: 3 }, { id: 'genRise', min: 0, max: 4.2, weight: 3 }, { id: 'genSlam', min: 0, max: 4.8, weight: 3 }, { id: 'genReap', min: 1.0, max: 4.4, weight: 2 }, { id: 'genKick', min: 0, max: 2.1, weight: 1 }, { id: 'genJudgment', min: 3.4, max: 7.5, weight: 4 },
       ] },
       // III. The Hollow Kingmaker: closer, angrier, and a little quicker to recover.
-      { at: 0.3, shout: 2.8, speed: 1.16, cooldown: [0.25, 0.7], says: 'generalLast', burst: true, attacks: [
+      { at: 0.3, shout: 2.8, speed: 1.16, cooldown: [0.2, 0.55], says: 'generalLast', burst: true, attacks: [
         { id: 'genFury', min: 0, max: 3.9, weight: 4 }, { id: 'genRise', min: 0, max: 4.2, weight: 3 }, { id: 'genSlam', min: 0, max: 4.8, weight: 2 }, { id: 'genCleave', min: 0, max: 4.0, weight: 2 }, { id: 'genKick', min: 0, max: 2.1, weight: 1 }, { id: 'genJudgment', min: 3.0, max: 8, weight: 4 },
       ] },
     ],

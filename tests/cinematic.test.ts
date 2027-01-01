@@ -18,7 +18,7 @@ describe('words', () => {
   it('never tells what Kael will do, and keeps Obarun as the one to blame', () => { const all = JSON.stringify([LINES, STORY_TEXTS]); expect(all).not.toMatch(/Kael/i); expect(all).toMatch(/Obarun/); });
 });
 describe('scenes', () => {
-  it('films only the great moments', () => { expect(L.cutscenes.map((c) => c.id).sort()).toEqual(['commander-falls', 'commander-intro', 'gate', 'general-falls', 'general-intro', 'oathkeeper']); });
+  it('films only the great moments', () => { expect(L.cutscenes.map((c) => c.id).sort()).toEqual(['blessing', 'commander-falls', 'commander-intro', 'gate', 'general-falls', 'general-intro', 'oathkeeper']); });
   it('introduces the Commander and the General briefly, wakes them, and hands control straight back', async () => {
     for (const [id, who] of [['commander-intro', 'commander'], ['general-intro', 'general']]) for (const skip of [[], [60, 100]]) {
       const { sim, seconds, said } = await play(id, skip); expect(seconds, id).toBeLessThan(skip.length ? 3.5 : 22); if (!skip.length) expect(said.length).toBeGreaterThan(0); expect(sim.hero.state.name).toBe('move'); expect(sim.foe(who)!.state.name).not.toBe('dormant'); sim.dispose();

@@ -42,7 +42,7 @@ export const CITADEL: Act = {
     ]),
     ...deck(13.5, -420, 4.3, 12, ['s', 'n'], WALK), ...ring(),
   ],
-  checkpoints: [{ id: 'field', name: 'The Warfield', x: 0, z: -406.5, yaw: Math.PI }, { id: 'court', name: 'The palace stair', x: 0, z: -442, yaw: Math.PI }],
+  checkpoints: [{ id: 'field', name: 'The Warfield', x: 0, z: -406.5, yaw: Math.PI }, { id: 'court', stocked: true, name: 'The palace stair', x: 0, z: -442, yaw: Math.PI }],
   interactables: [
     { id: 'winch', kind: 'winch', x: -9.4, z: -432.6, radius: 2.3, prompt: 'Turn the gate winch' },
     { id: 'gourd-7', kind: 'supply', heals: 2, arrows: 10, x: 13.6, z: -420, y: WALK, radius: 2, prompt: 'Take the last of the garrison\'s stores' },
@@ -63,7 +63,7 @@ export const CITADEL: Act = {
   ],
   cutscenes: [
     { id: 'gate', shots: [{ from: at(-3.4, -425.5, 1.5), to: at(-2.6, -424.6, 1.9), look: at(0, -436, 3), lookTo: at(0, -436, 4.4), duration: 4.2 }], lines: 'gateOpen' },
-    { id: 'general-intro', wakes: 'general', lines: 'generalIntro', nameCard: 'general', acts: [{ at: 0, x: 0, z: -462, yaw: Math.PI }, { at: 4.6, who: 'general', rise: true }], shots: [
+    { id: 'general-intro', wakes: 'general', lines: 'generalIntro', nameCard: 'general', acts: [{ at: 0, x: 0, z: -462, yaw: Math.PI }, { at: 4.6, who: 'general', rise: true }], then: [{ type: 'hint', text: 'general' }], shots: [
       { even: true, fov: 46, duration: 4.4, from: at(0.4, -459, 2.6), to: at(0.3, -464.5, 2.2), look: at(0, -476.5, 1.6) },
       { even: true, fov: 34, duration: 3.4, from: at(2.2, -473, 0.9), to: at(1.9, -473.2, 1.3), look: at(0, -476.5, 1.3), lookTo: at(0, -476.5, 2.2) },
       { even: true, fov: 44, duration: 3, from: at(-1.9, -460, 1.5), to: at(-1.7, -460.4, 1.5), look: at(0, -476.5, 1.9) },

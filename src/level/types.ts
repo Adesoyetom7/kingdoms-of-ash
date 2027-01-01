@@ -105,6 +105,8 @@ export interface Interactable {
   gives?: Arm;
   /** A spawn whose body this lies beside. It cannot be taken while that one stands. */
   from?: string;
+  /** A shrine that blesses him the first time he kneels at it, and the scene that shows it. */
+  blesses?: string;
   /** Said and set when it is taken. */
   then?: TriggerAction[];
   /** Its arrows never run out. For places where the way on needs a shot. */

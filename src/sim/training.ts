@@ -31,7 +31,7 @@ export class Training {
   private wait = 0; private gone = 0;
   constructor(private sim: Simulation) {
     sim.afterStep = (dt) => this.update(dt);
-    sim.abilities.unlocked.add('ancestralAwakening');
+    sim.abilities.unlocked.add('ancestralWrath');
     this.reset();
   }
   private get foes() { return this.sim.actors.filter((a) => a.brain); }
@@ -45,7 +45,7 @@ export class Training {
       setMode(e, 'positioning'); e.brain!.awareness = 1; e.brain!.seen = { ...sim.hero.pos };
     }
   }
-  startTrial() { const { sim } = this; this.wave = 0; if (sim.hero.state.name === 'dead') sim.respawn(); sim.hero.hp = PLAYER.maxHp; sim.player.stamina = PLAYER.maxStamina; sim.player.heals = PLAYER.heal.charges; this.reset(); }
+  startTrial() { const { sim } = this; this.wave = 0; if (sim.hero.state.name === 'dead') sim.respawn(); sim.hero.hp = PLAYER.maxHp; sim.player.stamina = sim.player.maxStamina; sim.player.heals = PLAYER.heal.charges; this.reset(); }
   /** Brings a wave on in a loose arc at the far side of the court, already on their way. */
   private muster() {
     const { sim } = this, { x, z } = sim.level.arena, n = TRIAL[this.wave];
@@ -77,7 +77,7 @@ export class Training {
   private update(dt: number) {
     const { sim } = this, h = sim.hero;
     if (this.endless && h.state.name !== 'dead') h.hp = Math.max(h.hp, this.weakened ? PLAYER.maxHp * 0.2 : PLAYER.maxHp);
-    if (this.tireless) { sim.player.stamina = PLAYER.maxStamina; sim.player.exhausted = false; }
+    if (this.tireless) { sim.player.stamina = sim.player.maxStamina; sim.player.exhausted = false; }
     if (this.endless) sim.player.heals = PLAYER.heal.charges;
     if (this.wave >= 0) return this.trial(dt);
     const busy = this.foes.some((e) => e.state.name === 'attack');

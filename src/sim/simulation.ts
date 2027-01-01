@@ -260,7 +260,7 @@ export class Simulation {
     if (spread) for (const o of this.actors) if (o !== e && o.brain && alive(o) && !o.brain.def.phases && !(o.state.name === 'dormant' && !this.stirs(o)) && dist2D(o.pos, e.pos) < ENEMY_AI.callForHelpRadius) this.alert(o, false);
   }
   /** May a kneeling one get up yet? */
-  stirs(e: Actor) { const w = e.brain!.spawn.waits; return !w || this.progress.quest.holds(w); }
+  stirs(e: Actor) { if (this.cutscene) return false; const w = e.brain!.spawn.waits; return !w || this.progress.quest.holds(w); }
   wake(e: Actor) {
     if (e.state.name !== 'dormant') return;
     setState(e, 'rise', e.brain!.def.phases ? 1.7 : 1.15);
@@ -286,11 +286,10 @@ export class Simulation {
   executable(): Actor | null { return this.actors.find((e) => e.faction === 'enemy' && canExecute(this.hero, e)) ?? null; }
 
   executeImpact(p: Actor, t: Actor) {
-    const final = isElite(t) && t.brain!.phase >= t.brain!.def.phases!.length && !(t.brain!.def.executeDamage && t.hp > t.brain!.def.executeDamage);
-    const D = t.brain!.def.executeDamage, spared = !!D && t.hp > D; t.hp = spared ? t.hp - D : 0;
+    const D = t.brain!.def.executeDamage, spared = !!D && t.hp > D, final = isElite(t) && t.brain!.phase >= t.brain!.def.phases!.length && !spared; t.hp = spared ? t.hp - D : 0;
     this.clock.freeze(TIME.hold.execute); this.clock.play(final ? 'finalBlow' : 'execute');
     p.hp = Math.min(p.maxHp, p.hp + PLAYER.execution.healAmount);
-    this.player.stamina = PLAYER.maxStamina; this.player.exhausted = false;
+    this.player.stamina = this.player.maxStamina; this.player.exhausted = false;
     this.emit({ type: 'executeImpact', attacker: p.id, target: t.id, at: { x: t.pos.x, y: t.pos.y + t.height * 0.55, z: t.pos.z }, final });
   }
 

@@ -1,7 +1,7 @@
 import { TIME } from '../config/tuning';
 import { clamp, smoothstep } from './math';
 
-export type TimeCue = 'parry' | 'postureBreak' | 'kill' | 'execute' | 'finalBlow' | 'death';
+export type TimeCue = 'parry' | 'postureBreak' | 'kill' | 'execute' | 'finalBlow' | 'death' | 'wrath';
 
 /**
  * The only owner of the speed of time. Three separate things can happen to it:

@@ -40,7 +40,7 @@ React draws the interface only. The 3D frame, floating enemy bars and lock-on ma
 
 **Impact.** `config/impact.ts` is one table for shake, camera push, sparks, dust, debris, flash and recoil per kind of contact. `stage.ts`, `cameraRig.ts` and `game.ts` read it.
 
-**Abilities.** `sim/abilities.ts` holds hooks for Ancestral Awakening, Veil Shift, Spirit Breaker, Ancestral Echo and a shared attack with Amara. Only Ancestral Awakening has a performance, and none is unlocked in the story.
+**Abilities.** `sim/abilities.ts` holds Ancestral Wrath (struck as the attack `wrath`, unlocked by `progress.bless()`) and hooks for Veil Shift, Spirit Breaker, Ancestral Echo and a shared attack with Amara. Only Ancestral Wrath has a performance; the rest are not unlocked in the story.
 
 **Enemies.** One state machine in `sim/enemy.ts` runs every enemy: idle, patrol, suspicious, alerted, pursuit, positioning, preparing, attacking, guarding, staggered, recovering, returning, dead. `config/enemies.ts` gives each kind its temperament, `GROUP` in `config/tuning.ts` shares out permission to attack, and `sim/nav.ts` finds a way round walls. See [ASHBOUND.md](ASHBOUND.md).
 - *Ashbound Soldier*: quick, readable cuts, breaks easily.
@@ -79,7 +79,7 @@ Start in `config/tuning.ts` for movement, dodge, parry, hit-stop and camera, `co
 ## What to build next
 
 1. **Tune with players.** Watch a few people play the opening, the market fight and the Guardian, then adjust parry window, damage and camera before adding content.
-2. **Spiritual abilities.** The hooks are in place. Add a spirit resource beside stamina, decide what Ancestral Awakening does, and unlock it in the story.
+2. **Spiritual abilities.** The hooks are in place. Add a spirit resource beside stamina, and give the powers after Ancestral Wrath their rules.
 3. **Amara.** An `Actor` with a companion brain beside the enemy one. Targeting assumes a single hero (`sim.hero`), and that is the first thing to generalise.
 4. **Save and load.** Progress is already one small object.
 5. **Larger regions.** The level is a data file, so the next step is loading and unloading chunks, plus navigation.

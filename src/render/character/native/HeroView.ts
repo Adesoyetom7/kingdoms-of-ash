@@ -1,7 +1,6 @@
 import { Quaternion, Vector3, type Object3D } from 'three';
 import { ARSENAL, type Arm } from '../../../config/arsenal';
 import { CARRY, HERO } from '../../../config/heroMotion';
-import { PLAYER } from '../../../config/tuning';
 import { WEAPONS } from '../../../config/weapons';
 import { clamp, lerp, smoothstep, wrap } from '../../../sim/math';
 import type { Simulation } from '../../../sim/simulation';
@@ -48,7 +47,7 @@ export class HeroView extends NativeView {
     this.archer?.update({ owned: pc.owned.has('bow'), inHand: this.shownArm === 'bow', nocked: shooting && !s.fired && c > 0.3, pull: clamp((c - 0.45) / 0.55, 0, 1), left: pc.arrows, loosed }, adt);
     this.uniforms.uFlash.value *= Math.exp(-15 * dt);
     const G = WEAPONS[this.weapon.id].glow, atk = a.state.attack, mighty = a.state.name === 'execute' || (a.state.name === 'attack' && atk!.reaction !== 'light' && a.state.t < atk!.windup + atk!.active + 0.1), charge = clamp((a.state.charge ?? 0) / 0.7, 0, 1);
-    const power = Math.max(sim.abilities.active('ancestralAwakening') ? G.awake : 0, sim.player.focus > 0 ? G.focus : 0, mighty ? G.heavy * (1 + (a.state.name === 'attack' ? charge : 0)) : 0, G.rest); this.bladeGlow.value += (power - this.bladeGlow.value) * ease(6, dt);
+    const power = Math.max(a.state.ability && a.state.t < atk!.windup + atk!.active ? G.awake : 0, pc.awakened ? G.blessed ?? 0 : 0, sim.player.focus > 0 ? G.focus : 0, mighty ? G.heavy * (1 + (a.state.name === 'attack' ? charge : 0)) : 0, G.rest); this.bladeGlow.value += (power - this.bladeGlow.value) * ease(6, dt);
   }
 
   /** Weight: he leans into speed and turns. */
@@ -64,7 +63,7 @@ export class HeroView extends NativeView {
   private pose(a: Actor, sim: Simulation, dt: number, yaw: number) {
     const M = this.motion, live = a.state.name !== 'dead' ? 1 : 0, side = v.set(Math.cos(yaw), 0, -Math.sin(yaw)).clone();
     // Breath, deeper when winded.
-    const tired = 1 - sim.player.stamina / PLAYER.maxStamina; this.breath += dt * (1.5 + tired * 2.6);
+    const tired = 1 - sim.player.stamina / sim.player.maxStamina; this.breath += dt * (1.5 + tired * 2.6);
     const b = Math.sin(this.breath) * (0.012 + tired * 0.02) * live * (1 - M.stride * 0.6); turnInWorld(this.spine[1], q.setFromAxisAngle(side, -b)); turnInWorld(this.neck, q.setFromAxisAngle(side, b * 0.8));
     this.fold(dt);
     const foe = aimTarget(sim), watch = foe && M.upright > 0.5 && live && !['attack', 'execute', 'deflect', 'hit', 'dodge', 'aim', 'takedown'].includes(a.state.name);

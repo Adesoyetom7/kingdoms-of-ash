@@ -1,4 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3, AdditiveBlending } from 'three';
+import type { AttackDef } from '../../config/attacks';
+import { waveFront } from '../../sim/combat';
 
 const KEEP = 16, SUB = 4, SEG = (KEEP - 1) * SUB;
 const spline = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -37,6 +39,30 @@ export class SlashTrail {
     }
     this.mesh.visible = any;
     if (any) { this.geo.attributes.position.needsUpdate = true; this.geo.attributes.aA.needsUpdate = true; }
+  }
+}
+
+/** Ancestral Wrath: a crescent of gold that leaves the blade and crosses the ground ahead. It is where the rules say it is, and then thins out. */
+export class WrathWave {
+  readonly mesh: Mesh; private t = 9; private atk: AttackDef | null = null; private m: ShaderMaterial;
+  constructor(half: number) {
+    // Two sheets on one arc: one lying flat behind the edge, one standing on it, so it reads from any height of the camera.
+    const N = 56, p: number[] = [], idx: number[] = [];
+    for (const sheet of [0, 1]) for (let i = 0; i <= N; i++) for (const w of [0, 1]) { p.push((i / N) * 2 - 1, w, sheet); if (i < N && !w) { const o = p.length / 3 - 1; idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(idx);
+    this.m = new ShaderMaterial({
+      transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { uR: { value: 1 }, uK: { value: 0 }, uT: { value: 0 }, uH: { value: half } },
+      vertexShader: 'uniform float uR,uH; varying vec3 vP; void main(){ vP=position; float u=position.x,w=position.y,taper=1.0-u*u; float a=u*uH, r=uR-(position.z<0.5?(1.0-w)*(0.5+uR*0.22)*taper:0.0); float y=u*0.55+taper*0.5-0.35+(position.z<0.5?-(1.0-w)*0.9*taper:(w-0.42)*1.7*taper); gl_Position=projectionMatrix*modelViewMatrix*vec4(sin(a)*r,y,cos(a)*r,1.0); }',
+      fragmentShader: 'uniform float uK,uT; varying vec3 vP; float h(float n){ return fract(sin(n*91.7)*4375.5); } float ns(float x){ float i=floor(x); return mix(h(i),h(i+1.0),smoothstep(0.0,1.0,fract(x))); } void main(){ float w=vP.y,tip=pow(1.0-vP.x*vP.x,0.8); float streak=0.45+0.75*ns(vP.x*26.0+w*2.0-uT*5.0)*ns(vP.x*61.0+uT*3.0+4.0); float e; if(vP.z<0.5) e=pow(w,1.5)*0.62; else { float c=w-0.42; e=(exp(-abs(c)*(c>0.0?5.5:9.0))*0.55+exp(-abs(c)*17.0)*0.8)*(1.0-smoothstep(0.7,1.0,w))*smoothstep(0.0,0.12,w); } float a=e*tip*streak*(1.0-uK); vec3 col=mix(vec3(1.0,0.42,0.08),vec3(1.7,1.15,0.5),smoothstep(0.25,0.95,e*tip)); gl_FragColor=vec4(col*a*1.5,a*0.25); }',
+    });
+    this.mesh = new Mesh(g, this.m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.visible = false;
+  }
+  cast(atk: AttackDef, at: { x: number; y: number; z: number }, yaw: number) { this.atk = atk; this.t = 0; this.mesh.position.set(at.x, at.y + 1.05, at.z); this.mesh.rotation.y = yaw; }
+  /** Returns how far it has come while it is still travelling, for the dust and sparks under it. */
+  update(dt: number): number | null {
+    const A = this.atk; if (!A) return null; this.t += dt; const over = this.t - A.active, U = this.m.uniforms, fade = Math.max(0, over / 0.34);
+    if (fade >= 1) { this.atk = null; this.mesh.visible = false; return null; }
+    this.mesh.visible = true; U.uR.value = waveFront(A, this.t) + Math.max(0, over) * 3; U.uK.value = fade; U.uT.value = this.t; return over < 0 ? U.uR.value : null;
   }
 }
 

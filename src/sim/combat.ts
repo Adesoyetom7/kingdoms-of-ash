@@ -21,6 +21,7 @@ export function resolveAttacks(sim: Simulation, dt: number) {
     const s = a.state, atk = s.attack;
     if (s.name !== 'attack' || !atk) continue;
     const into = s.t - atk.windup;
+    if (atk.wave) { if (into >= 0 && into <= atk.active + dt) resolveWave(sim, a, atk, into); continue; }
     if (into < 0 || into > atk.active + (hasBlade(atk.id) ? dt : 0)) continue;
     if (atk.shock && !s.fired) {
       s.fired = true;
@@ -45,6 +46,29 @@ export function resolveAttacks(sim: Simulation, dt: number) {
       if (a.state !== s) break;
     }
   }
+}
+
+/** How far a wave has come, `into` seconds after it left the blade. The picture draws it from the same number. */
+export const waveFront = (atk: AttackDef, into: number) => 1.5 + (atk.range - 1.5) * clamp(into / atk.active, 0, 1);
+/** The light strikes each foe once, as it reaches them, if nothing solid stands between. */
+function resolveWave(sim: Simulation, a: Actor, atk: AttackDef, into: number) {
+  const reach = waveFront(atk, into);
+  for (const t of sim.actors) {
+    if (t === a || !alive(t) || a.hitIds.has(t.id) || !isHostile(a, t) || untouchable(t)) continue; const d = dist2D(a.pos, t.pos);
+    if (d > reach + t.radius || Math.abs(a.pos.y - t.pos.y) > 2 || (d > a.radius + t.radius + 0.4 && Math.abs(wrap(yawTo(a.pos, t.pos) - a.yaw)) > atk.arc) || !sim.physics.lineOfSight(chest(a), chest(t))) continue;
+    a.hitIds.add(t.id); strikeWave(sim, a, t, atk);
+  }
+}
+function strikeWave(sim: Simulation, a: Actor, t: Actor, atk: AttackDef) {
+  const b = t.brain!; if (!engaged(t)) sim.alert(t, true);
+  t.hp = Math.max(0, t.hp - atk.damage); t.sinceHurt = 0;
+  sim.emit({ type: 'hit', attacker: a.id, target: t.id, at: contactPoint(a, t), dirX: Math.sin(a.yaw), dirZ: Math.cos(a.yaw), damage: atk.damage, heavy: true, attack: atk.id });
+  sim.clock.freeze(atk.hitstop); push(t, a, atk.knockback * Math.max(0.3, b.def.knockbackTaken));
+  if (t.hp <= 0) { if (!isElite(t)) sim.killEnemy(t, a, false, true); else if (t.state.name !== 'broken') breakPosture(sim, t); return; }
+  if (t.state.name === 'broken' || addPosture(sim, t, atk.posture)) return; if (t.state.name === 'knockdown' || t.state.name === 'arise') return;
+  // Whatever he was doing, he stops doing it.
+  b.hardened = 0; b.stunHits = 0; b.nextAttack = null; b.cooldown = Math.max(b.cooldown, 0.5); sim.releaseToken(t);
+  const rel = wrap(yawTo(t.pos, a.pos) - t.yaw); setState(t, 'hit', 1.1, { dirX: Math.sin(rel), dirZ: Math.cos(rel), variant: 1 });
 }
 
 /** Blows are decided by where the steel really goes. One target is struck once per swing at most. */
@@ -98,7 +122,7 @@ function strikePlayer(sim: Simulation, a: Actor, p: Actor, atk: AttackDef) {
     if (sim.player.parryTimer > 0) {
       sim.player.parryTimer = Math.max(sim.player.parryTimer, 0.08);
       sim.player.riposte = PLAYER.parry.riposteTime;
-      sim.player.stamina = Math.min(PLAYER.maxStamina, sim.player.stamina + PLAYER.parry.staminaGain);
+      sim.player.stamina = Math.min(sim.player.maxStamina, sim.player.stamina + PLAYER.parry.staminaGain);
       p.yaw = yawTo(p.pos, a.pos);
       setState(p, 'deflect', 0.34, { variant: (sim.player.parryCount++) % 2 });
       push(p, a, 1.4);
@@ -140,13 +164,16 @@ function strikeEnemy(sim: Simulation, a: Actor, t: Actor, atk: AttackDef, touch:
   const b = t.brain!, at = touch.at ?? contactPoint(a, t), pc = sim.player;
   if (!engaged(t)) sim.alert(t, true);
 
+  const awake = a.faction === 'player' && touch.scale === undefined ? pc.awakened : null;
   let damage = atk.damage, posture = atk.posture;
   if (touch.scale !== undefined) { damage *= touch.scale; posture *= touch.scale; }
   const charge = touch.scale === undefined ? a.state.charge ?? 0 : 0;
-  if (charge > 0) { const c = 1 + clamp(charge / 0.7, 0, 1) * 0.55; damage *= c; posture *= c; }
+  if (charge > 0) { const c = 1 + clamp(charge / 0.7, 0, 1) * (awake?.charge ?? 0.55); damage *= c; posture *= c; }
   if (a.faction === 'player' && touch.scale === undefined) {
-    const W = ARSENAL[pc.weapon], awake = sim.abilities.active('ancestralAwakening') && pc.weapon === 'oathkeeper' ? PLAYER.awakening : null; damage *= W.damage * (awake?.damage ?? 1); posture *= W.posture * (awake?.posture ?? 1);
-    if (pc.focus > 0) { damage *= PLAYER.focus.damage; posture *= PLAYER.focus.posture; }
+    const W = ARSENAL[pc.weapon], M = W.moves, critical = !!awake && (atk.id === M.riposte || atk.id === M.counter);
+    damage *= awake ? (awake.damage[atk.id] ?? atk.damage) / (atk.damage || 1) : W.damage; posture *= awake?.posture ?? W.posture;
+    // An awakened answer is already doubled, so the focus of a perfect dodge is not laid on top of it.
+    if (pc.focus > 0) { if (!critical) damage *= PLAYER.focus.damage; posture *= PLAYER.focus.posture; }
     if (pc.riposte > 0) { damage *= PLAYER.parry.riposteDamage; posture *= PLAYER.parry.ripostePosture; pc.riposte = 0; }
   }
 

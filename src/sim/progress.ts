@@ -12,7 +12,7 @@ import { ledgeClear, startLink } from './traversal';
 
 export interface Prompt { text: string; key: 'E'; blocked?: boolean }
 /** Everything a saved game keeps. Plain data, so it can go anywhere. */
-export interface Save { v: 2; checkpoint: string; quest: number; taken: string[]; shot: string[]; fired: string[]; scenes: string[]; opened: string[]; fallen: string[]; lore: string[]; owned: Arm[]; weapon: Arm; arrows: number; gate: boolean }
+export interface Save { v: 2 | 3; checkpoint: string; quest: number; taken: string[]; shot: string[]; fired: string[]; scenes: string[]; opened: string[]; fallen: string[]; lore: string[]; owned: Arm[]; weapon: Arm; arrows: number; gate: boolean }
 
 /** Everything about the level that changes as Ade moves through it. Driven entirely by level data. */
 export class Progress {
@@ -59,6 +59,10 @@ export class Progress {
   }
 
   private run(t: Trigger) { for (const a of t.actions) this.act(a); }
+  /** The ancestors' blessing. It is kept as one entry in `taken`, and what it gives is set rather than added, so kneeling, dying or loading a save again can never give more. */
+  bless() {
+    const { sim } = this, h = sim.hero, pc = sim.player; this.taken.add('blessing'); pc.blessed = true; h.maxHp = PLAYER.blessing.maxHp; sim.abilities.unlocked.add('ancestralWrath'); this.shrineLit = true;
+  }
   act(a: TriggerAction) {
     const { sim } = this;
     if (a.type === 'checkpoint') return this.setCheckpoint(a.id, false);
@@ -151,16 +155,17 @@ export class Progress {
     const { sim } = this;
     if (i.kind === 'lore') { this.readLore.add(i.loreId!); sim.emit({ type: 'lore', id: i.loreId! }); }
     if (i.kind === 'shrine') {
-      this.shrineLit = true;
-      sim.hero.hp = sim.hero.maxHp; sim.player.stamina = PLAYER.maxStamina;
-      this.setCheckpoint(i.id, true);
+      const first = !!i.blesses && !this.taken.has('blessing'); this.shrineLit = true;
+      if (first) { this.bless(); if (sim.player.owned.has('oathkeeper')) sim.player.weapon = 'oathkeeper'; }
+      sim.hero.hp = sim.hero.maxHp; sim.player.stamina = sim.player.maxStamina; sim.player.exhausted = false;
+      this.setCheckpoint(i.id, true); if (first) this.playCutscene(i.blesses!);
     }
     if (i.kind === 'supply') {
       const pc = sim.player, heals = this.taken.has(i.id) ? 0 : Math.min(PLAYER.heal.most - pc.heals, i.heals ?? 0), arrows = pc.owned.has('bow') ? Math.min(BOW.most - pc.arrows, i.arrows ?? 0) : 0;
       if (heals + arrows > 0) this.taken.add(i.id); pc.heals += heals; pc.arrows += arrows; sim.emit({ type: 'supply', heals, arrows, at: { x: i.x, y: terrainHeight(i.x, i.z), z: i.z } });
     }
     if (i.kind === 'pickup' || i.kind === 'altar') {
-      this.taken.add(i.id); if (i.gives) sim.give(i.gives); if (i.kind === 'altar') { sim.abilities.unlocked.add('ancestralAwakening'); sim.hero.hp = sim.hero.maxHp; sim.player.heals = PLAYER.heal.charges; this.shrineLit = true; }
+      this.taken.add(i.id); if (i.gives) sim.give(i.gives); if (i.kind === 'altar') { sim.hero.hp = sim.hero.maxHp; sim.player.heals = PLAYER.heal.charges; this.shrineLit = true; }
     }
     if (i.kind === 'winch') {
       this.gateMoving = true; this.taken.add(i.id);
@@ -173,7 +178,7 @@ export class Progress {
   onRespawn() { if (this.checkpoint.stocked) this.resupply(); this.seal(null); for (const a of this.sim.level.arenas) if (!this.sim.fallen.has(a.boss)) this.fired.delete(`t-${a.id}`); }
 
   save(): Save {
-    const pc = this.sim.player; return { v: 2, checkpoint: this.checkpoint.id, quest: this.quest.index, taken: [...this.taken], shot: [...this.shot], fired: [...this.fired], scenes: [...this.seenCutscenes], opened: [...this.opened], fallen: [...this.sim.fallen], lore: [...this.readLore], owned: [...pc.owned], weapon: pc.weapon, arrows: pc.arrows, gate: this.gate > 0 };
+    const pc = this.sim.player; return { v: 3, checkpoint: this.checkpoint.id, quest: this.quest.index, taken: [...this.taken], shot: [...this.shot], fired: [...this.fired], scenes: [...this.seenCutscenes], opened: [...this.opened], fallen: [...this.sim.fallen], lore: [...this.readLore], owned: [...pc.owned], weapon: pc.weapon, arrows: pc.arrows, gate: this.gate > 0 };
   }
   /** Puts a fresh simulation where a saved one was. */
   restore(s: Save) {
@@ -182,7 +187,10 @@ export class Progress {
     for (const b of L.barriers) if (s.opened.includes(b.id)) this.open(b, true);
     if (s.gate) { this.gate = 1; sim.physics.setMover('gate', sim.gateY - L.gate.height * 1.02); }
     for (const id of s.fallen) { sim.fallen.add(id); const e = sim.foe(id); if (e && alive(e)) sim.removeEnemy(e); }
-    for (const a of s.owned) sim.player.give(a); sim.player.weapon = s.weapon; sim.player.swap = 0; sim.player.arrows = s.arrows; if (this.taken.has('oathkeeper')) { sim.abilities.unlocked.add('ancestralAwakening'); this.shrineLit = true; }
-    sim.respawn(); this.quest.to(Math.min(s.quest, L.objectives.length), true); this.resupply();
+    for (const a of s.owned) sim.player.give(a); sim.player.weapon = s.weapon; sim.player.swap = 0; sim.player.arrows = s.arrows; if (this.taken.has('oathkeeper')) this.shrineLit = true;
+    // Journeys saved before there was a blessing: its objective is now in the list, and whoever is already past the shrine has earned it.
+    let quest = s.quest; const kneel = L.objectives.findIndex((o) => o.id === 'kneel'); if (s.v === 2 && kneel >= 0 && quest > kneel) { quest++; this.taken.add('blessing'); }
+    if (this.taken.has('blessing')) this.bless();
+    sim.respawn(); this.quest.to(Math.min(quest, L.objectives.length), true); this.resupply();
   }
 }

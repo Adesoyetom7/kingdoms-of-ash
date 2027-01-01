@@ -55,7 +55,7 @@ Each clip was viewed frame by frame before it was given a job. Times are in `con
 | Roll_Dodge, Quick_Step_and_Spin_Dodge, Stand_Dodge | Dodge forward, sideways, back |
 | Hit_Reaction, Hit_Reaction_1, Hit_Reaction_to_Waist, Knock_Down, Dead | Being hit, thrown down, killed |
 | Basic_Jump, Jump_Run, Jump_and_Grab_Wall, climbing_up_wall, Jumping_Down | Jump, running landing, marked climbs, drops |
-| Sword_Shout | Ancestral Awakening, and the shrine |
+| Sword_Shout | The blessing at the shrine |
 
 Inspected and left out: Jumping_Head_Scissor_Takedown (kept for a future finisher, as asked), RunFast (exaggerated for this pace), Sneaky_Walk (the cautious crouch walks match it and come in two directions), Draw_and_Shoot_from_Back_1 and _2 and Archery_Shot (too long to feel responsive), Archery_Aim_with_Lateral_Scan, Boxing_Practice, Punch_Combo_2, Sit_and_Drink, Walk_to_Sit, victory, Jump_Down_from_Wall, Jump_Over_Obstacle_inplace.
 

@@ -111,6 +111,9 @@ export class GameAudio {
   /** The gold waking in the sword: one struck bowl, then the chant. */
   glow() { this.play('bowl', { vary: 0, gain: 1.6, wet: 0.5 }); this.play('awakenRise', { vary: 0, gain: 0.7, delay: 1.2, wet: 0.5 }); }
   surge() { this.play('awaken', { vary: 0, wet: 0.5 }); this.play('voice', { vary: 0, gain: 1.3, wet: 0.5 }); }
+  /** Ancestral Wrath: the chant gathering, then the blow and the ground under it. Where it lands, one struck bowl over the steel. */
+  wrath(cast: boolean) { if (!cast) { this.play('awakenRise', { vary: 0, rate: 1.5, gain: 1.1, wet: 0.4 }); return; } this.play('swingHeavy', { vary: 0, gain: 2, rate: 0.8, wet: 0.2 }); this.play('awaken', { vary: 0, rate: 1.15, gain: 0.8, wet: 0.45 }); this.play('shock', { vary: 0, gain: 0.7, rate: 1.1, wet: 0.35 }); }
+  blessedHit(great: boolean) { this.play('bowl', { vary: 0.03, rate: great ? 1 : 1.5, gain: great ? 1.1 : 0.4, wet: 0.4 }); }
   wardBurns() { this.play('shock', { vary: 0, rate: 0.85, wet: 0.5 }); this.play('death', { gain: 2, rate: 0.75, wet: 0.4, delay: 0.15 }); }
   fallen() { this.play('bodyfall', { vary: 0.08 }); }
   wonder() { this.play('wonder', { vary: 0.08 }); }

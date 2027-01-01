@@ -127,6 +127,8 @@ export type SimEvent =
   | { type: 'guardBreak'; actor: number }
   | { type: 'jump'; actor: number } | { type: 'land'; actor: number; hard: boolean }
   | { type: 'ability'; id: AbilityId; phase: 'start' | 'peak' | 'end' }
+  /** A power was asked for too soon: seconds left. */
+  | { type: 'notReady'; id: AbilityId; left: number }
   | { type: 'postureBreak'; actor: number; at: Vec3 }
   | { type: 'perfectDodge'; actor: number; /** False when time was bent too recently to bend again. */ slowed: boolean }
   | { type: 'dodge'; actor: number }

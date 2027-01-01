@@ -76,8 +76,8 @@ export const PLAYER = {
     damage: 1.3,
     posture: 1.7,
   },
-  /** While the ancestors' fire is in Oathkeeper. */
-  awakening: { damage: 1.4, posture: 1.6 },
+  /** What the ancestors give him at the shrine, once and for good. These replace maxHp and maxStamina; nothing is ever added to them. */
+  blessing: { maxHp: 300, maxStamina: 180 },
   heal: { charges: 3, /** With what he finds on the way. */ most: 5, amount: 75, duration: 1.15, applyAt: 0.72, moveSpeed: 1.1 },
   execution: { range: 2.7, duration: 2.15, impactAt: 0.86, spacing: 1.2, healAmount: 25 },
   fall: { depth: 5.5, damage: 18 },
@@ -167,6 +167,7 @@ export const TIME = {
   execute: { scale: 0.22, time: 0.38 },
   finalBlow: { scale: 0.16, time: 0.9 },
   death: { scale: 0.3, time: 0.8 },
+  wrath: { scale: 0.4, time: 0.2 },
   /** Seconds the world holds still on contact. Attacks carry their own value. */
   hold: { parry: 0.1, block: 0.045, execute: 0.14 },
   /** Perfect dodge: enemies slow to `world` while Ade keeps moving at full speed. `rest` stops it being chained. */

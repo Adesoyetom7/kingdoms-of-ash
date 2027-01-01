@@ -14,7 +14,11 @@ export interface ArmDef {
   damage: number; posture: number;
   /** Something sharp: it decides the sounds, the sparks and how a stealth attack looks. */
   blade: boolean;
+  /** What it becomes once the ancestors have blessed it. */
+  awakened?: Awakened;
 }
+/** Damage is given blow by blow, as it lands on an unarmoured foe. `posture` multiplies what each blow does; `stamina` what it costs him to fight with it in hand. */
+export interface Awakened { damage: Record<string, number>; posture: number; stamina: number; /** The blows that answer a parry or a perfect dodge strike this much harder than a light cut. It is already in `damage`. */ critical: number; /** Extra from a heavy held back, at its most. */ charge: number }
 
 const SWORD: Moves = { light: ['light1', 'light2', 'light3', 'light4'], heavy: 'heavy', branch: 'heavyBranch', lunge: 'lunge', riposte: 'riposte', counter: 'counter' };
 const HANDS: Moves = { light: ['punch1', 'punch2', 'punch3', 'punch4'], heavy: 'kick', branch: 'kick', lunge: 'kickRun', riposte: 'punchHard', counter: 'punchCounter' };
@@ -26,7 +30,8 @@ export const ARSENAL: Record<Arm, ArmDef> = {
   /** With the bow in hand the heavy button still kicks. Shooting is a state of its own, see BOW. */
   bow: { name: 'Hunter\'s Bow', moves: HANDS, cut: { thickness: 0.16, reach: 0.2, stretch: 1 }, damage: 1, posture: 1, blade: false },
   ashboundBlade: { name: 'Ashbound Blade', moves: SWORD, cut: cutOf('ashboundBlade'), damage: 1, posture: 1, blade: true },
-  oathkeeper: { name: 'The Oathkeeper', moves: { ...SWORD, held: 'judgment' }, cut: cutOf('oathkeeper'), damage: 1.2, posture: 1.2, blade: true },
+  oathkeeper: { name: 'The Oathkeeper', moves: { ...SWORD, held: 'judgment' }, cut: cutOf('oathkeeper'), damage: 1.2, posture: 1.2, blade: true,
+    awakened: { damage: { light1: 45, light2: 45, light3: 45, light4: 55, heavy: 75, heavyBranch: 75, lunge: 50, riposte: 90, counter: 90, judgment: 115 }, posture: 1.5, stamina: 0.85, critical: 2, charge: 0.4 } },
 };
 
 export const BOW = {

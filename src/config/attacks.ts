@@ -34,6 +34,8 @@ export interface AttackDef {
   topples?: boolean;
   /** Distance from a foe's middle at which it lands best, when that is not the usual one for a sword. */
   close?: number;
+  /** A wave of light that leaves the blade and crosses `range` in the active frames. Armour, guard and balance count for nothing against it. */
+  wave?: boolean;
   /** Ground shock centred ahead of the attacker: damages all round, visual only on the ground. */
   shock?: boolean;
 }
@@ -61,6 +63,9 @@ const list: AttackDef[] = [
   def({ id: 'riposte', windup: 0.14, active: 0.1, recovery: 0.4, damage: 36, posture: 26, stamina: 5, lunge: 1.0, comboAt: 0.1, hitstop: 0.13, knockback: 3, reaction: 'heavy' }),
   def({ topples: true, id: 'counter', windup: 0.28, active: 0.1, recovery: 0.4, damage: 38, posture: 30, stamina: 0, lunge: 2.2, comboAt: 0.1, hitstop: 0.14, knockback: 3, reaction: 'heavy' }),
   def({ topples: true, id: 'judgment', windup: 0.42, active: 0.1, recovery: 0.82, damage: 80, posture: 70, stamina: 16, lunge: 2.4, range: 2.6, arc: 1.2, comboAt: 0.46, hitstop: 0.17, knockback: 6, reaction: 'knockdown', shock: true }),
+
+  // ---- Ancestral Wrath: 120 to everyone in front of him out to `range`, and 80 to their balance, whatever they are made of. ----
+  def({ id: 'wrath', windup: 0.5, active: 0.2, recovery: 0.5, damage: 120, posture: 80, stamina: 0, lunge: 0.7, range: 6, arc: 0.8, comboAt: 0.22, hitstop: 0.13, knockback: 5, reaction: 'heavy', wave: true }),
 
   // ---- Ade bare-handed: quicker than steel and weaker. The kick is what breaks a guard and buys room. ----
   def({ id: 'punch1', close: 0.98, windup: 0.12, active: 0.08, recovery: 0.28, damage: 12, posture: 8, stamina: 5, lunge: 0.8, range: 1.7, comboAt: 0.05, hitstop: 0.045, knockback: 1 }),
@@ -110,7 +115,7 @@ const list: AttackDef[] = [
   def({ id: 'bruteSlam', windup: 1.55, active: 0.12, recovery: 1.7, damage: 40, posture: 0, lunge: 1.2, range: 3.6, arc: 1.2, knockback: 6, reaction: 'knockdown', guardDamage: 100, blockable: false, hitstop: 0.15, track: 0.6, shock: true }),
 
   // ---- Hollow General: 18 to 25 for an ordinary blow, 30 to 40 for a heavy one, 45 for the leap. Red light means a guard will not help. ----
-  def({ id: 'genCut', windup: 0.74, active: 0.14, recovery: 0.2, damage: 20, posture: 0, lunge: 1.5, range: 3.2, guardDamage: 30, knockback: 2.6, hitstop: 0.08, chain: 'genCut2', parryRecoil: false }),
+  def({ id: 'genCut', windup: 0.74, active: 0.14, recovery: 0.2, damage: 20, posture: 0, lunge: 1.5, range: 3.2, guardDamage: 30, knockback: 2.6, hitstop: 0.08, chain: 'genCut2' }),
   def({ id: 'genCut2', windup: 0.52, active: 0.13, recovery: 1.05, damage: 22, posture: 0, lunge: 1.3, range: 3.2, guardDamage: 34, knockback: 3, hitstop: 0.09 }),
   def({ id: 'genCleave', windup: 0.78, active: 0.14, recovery: 1.05, damage: 24, posture: 0, lunge: 1.7, range: 3.2, guardDamage: 38, knockback: 3.4, hitstop: 0.09 }),
   def({ id: 'genReap', windup: 0.96, active: 0.14, recovery: 1.1, damage: 25, posture: 0, lunge: 1.5, range: 3.5, arc: 1.5, guardDamage: 42, knockback: 4, reaction: 'heavy', hitstop: 0.1, track: 0.7 }),
@@ -118,9 +123,9 @@ const list: AttackDef[] = [
   def({ id: 'genRise', windup: 0.9, active: 0.14, recovery: 1.1, damage: 32, posture: 0, lunge: 2.0, range: 3.4, guardDamage: 56, knockback: 5, reaction: 'heavy', hitstop: 0.11, track: 0.78 }),
   def({ id: 'genSlam', windup: 1.45, active: 0.12, recovery: 1.5, damage: 38, posture: 0, lunge: 1.4, range: 4.2, arc: 1.3, guardDamage: 100, blockable: false, knockback: 6, reaction: 'knockdown', hitstop: 0.14, track: 0.62, shock: true }),
   def({ id: 'genJudgment', windup: 1.2, active: 0.12, recovery: 1.35, damage: 45, posture: 0, lunge: 4.8, range: 3.4, arc: 0.8, guardDamage: 100, blockable: false, knockback: 7, reaction: 'knockdown', hitstop: 0.16, track: 0.72, shock: true }),
-  def({ id: 'genAnswer', windup: 0.46, active: 0.13, recovery: 0.85, damage: 20, posture: 0, lunge: 1.4, range: 3.2, guardDamage: 30, hitstop: 0.08 }),
+  def({ id: 'genAnswer', windup: 0.58, active: 0.13, recovery: 0.85, damage: 20, posture: 0, lunge: 1.4, range: 3.2, guardDamage: 30, hitstop: 0.08 }),
   def({ id: 'genFury', windup: 0.62, active: 0.13, recovery: 0.16, damage: 20, posture: 0, lunge: 1.6, range: 3.2, guardDamage: 30, knockback: 2.4, hitstop: 0.08, chain: 'genFury2', parryRecoil: false }),
-  def({ id: 'genFury2', windup: 0.42, active: 0.13, recovery: 0.16, damage: 20, posture: 0, lunge: 1.3, range: 3.2, guardDamage: 30, knockback: 2.4, hitstop: 0.08, chain: 'genFury3', parryRecoil: false }),
+  def({ id: 'genFury2', windup: 0.52, active: 0.13, recovery: 0.16, damage: 20, posture: 0, lunge: 1.3, range: 3.2, guardDamage: 30, knockback: 2.4, hitstop: 0.08, chain: 'genFury3', parryRecoil: false }),
   def({ id: 'genFury3', windup: 0.72, active: 0.14, recovery: 1.2, damage: 30, posture: 0, lunge: 1.7, range: 3.3, guardDamage: 50, knockback: 4.6, reaction: 'heavy', hitstop: 0.11 }),
 
   // ---- Exiled Guardian: the exam. Quick strings, a delayed cut and a perilous thrust. ----

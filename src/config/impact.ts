@@ -23,6 +23,7 @@ export const IMPACT = {
   heavy:        { shake: 0.42, push: 0.1, zoom: 1.6, sparks: 30, speed: 10, dust: 12, debris: 8, flare: 0.55, flash: 0.32, rattle: 0.07, jolt: 1.15 },
   answer:       { shake: 0.5, push: 0.12, zoom: 2.6, sparks: 44, speed: 12, dust: 14, debris: 8, flare: 0.7, flash: 0.42, rattle: 0.08, jolt: 1.3 },
   judgment:     { shake: 0.75, push: 0.16, zoom: 3.4, sparks: 70, speed: 14, dust: 22, debris: 26, flare: 0.9, flash: 0.55, rattle: 0.1, jolt: 1.6 },
+  wrath:        { shake: 0.8, push: 0.18, zoom: 4, sparks: 64, speed: 12, dust: 20, debris: 16, flare: 0.7, flash: 0.4, rattle: 0.1, jolt: 1.6 },
   /** A fist or a foot: no steel, so no sparks. Weight, dust and a shudder instead. */
   fist:         { shake: 0.13, push: 0.03, dust: 9, flash: 0.08, rattle: 0.035, jolt: 0.75 },
   fistHard:     { shake: 0.34, push: 0.09, zoom: 1.4, dust: 18, debris: 3, flash: 0.14, rattle: 0.07, jolt: 1.25 },
@@ -48,7 +49,10 @@ export type ImpactId = keyof typeof IMPACT;
 const ANSWERS = ['riposte', 'counter'];
 /** Which entry an ordinary hit belongs to. */
 export const hitImpact = (e: Extract<SimEvent, { type: 'hit' }>, onPlayer: boolean): ImpactId =>
-  onPlayer ? (e.heavy ? 'hurtHeavy' : 'hurt') : e.attack === 'arrow' ? (e.heavy ? 'arrowHead' : 'arrow') : /^(punch|kick)/.test(e.attack) ? (e.heavy ? 'fistHard' : 'fist') : e.attack === 'judgment' ? 'judgment' : ANSWERS.includes(e.attack) ? 'answer' : e.heavy ? 'heavy' : 'light';
+  onPlayer ? (e.heavy ? 'hurtHeavy' : 'hurt') : e.attack === 'arrow' ? (e.heavy ? 'arrowHead' : 'arrow') : /^(punch|kick)/.test(e.attack) ? (e.heavy ? 'fistHard' : 'fist') : e.attack === 'judgment' ? 'judgment' : e.attack === 'wrath' ? 'wrath' : ANSWERS.includes(e.attack) ? 'answer' : e.heavy ? 'heavy' : 'light';
+
+/** What the awakened blade adds to each of its cuts: slow motes of gold, and for a heavy one a ring where it landed. */
+export const BLESSED_HIT = { motes: [9, 22], ring: 2.1 } as const;
 
 /** What the player notices while a perfect dodge bends time, beyond the enemies slowing. */
 export const BEND_LOOK = {
@@ -59,7 +63,7 @@ export const BEND_LOOK = {
 } as const;
 /** Ordinary cuts leave a pale streak. Powerful ones leave the ancestors' gold. */
 export const TRAILS = {
-  steel: [0.5, 0.46, 0.38], gold: [1.15, 0.62, 0.15], awake: [2.0, 1.1, 0.28], enemy: [1.7, 0.72, 0.32], perilous: [3.4, 0.35, 0.15],
+  steel: [0.5, 0.46, 0.38], gold: [1.15, 0.62, 0.15], awake: [1.5, 0.86, 0.26], enemy: [1.7, 0.72, 0.32], perilous: [3.4, 0.35, 0.15],
   /** Seconds a streak lasts. */
-  fade: { steel: 0.13, gold: 0.24 },
+  fade: { steel: 0.13, gold: 0.24, awake: 0.2, awakeHeavy: 0.34 },
 } as const;

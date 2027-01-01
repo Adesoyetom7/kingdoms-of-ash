@@ -29,7 +29,7 @@ export interface WeaponSpec {
   /** Half thickness of the edge for hit tests, and a little unseen reach, so blows that look close enough count. */
   thickness: number; reach: number;
   /** Brightness of the engravings: at rest, on a powerful blow, after a perfect dodge, and while a power is awake. */
-  glow: { rest: number; heavy: number; focus: number; awake: number };
+  glow: { rest: number; heavy: number; focus: number; awake: number; /** At rest, once the ancestors have woken it. */ blessed?: number };
 }
 const hand: Omit<SocketSpec, 'position'> = { bone: 'mixamorig:RightHand', blade: [0.72, 0.1, -0.68], flat: [0, -1, 0] };
 const back: SocketSpec = { bone: 'mixamorig:Spine2', position: [-0.15, 0.3, -0.2], blade: [0.42, -0.9, 0], flat: [0, 0, -1] };
@@ -44,7 +44,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     url: 'models/private/oathkeeper.glb', name: 'The Oathkeeper', standIn: 'temporary',
     points: { grip: [0, 0.315, 0], bladeBase: [0, 0.13, 0], bladeTip: [0, -0.475, 0], flat: [0, 0, 1] },
     hand: { ...hand, position: [0.022, 0.098, 0.024] }, sheath: back,
-    thickness: 0.15, reach: 0.35, glow: { rest: 0.15, heavy: 2.2, focus: 3, awake: 7 },
+    thickness: 0.15, reach: 0.35, glow: { rest: 0.15, heavy: 2.2, focus: 3, awake: 7, blessed: 1.5 },
   },
   temporary: {
     url: 'models/ade-oathkeeper.glb', name: 'The Oathkeeper',

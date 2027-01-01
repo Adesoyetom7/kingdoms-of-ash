@@ -83,6 +83,8 @@ export class Bot {
     const best = sim.player.owned.has('oathkeeper') ? 4 : sim.player.owned.has('ashboundBlade') ? 3 : 1; if (sim.player.weapon !== ARMS[best - 1] && h.state.name !== 'attack' && this.tick % 10 === 0) { i.pressed[`arm${best}` as 'arm1'] = true; return i; }
     if (sim.player.lockId === null && this.tick % 20 === 0) i.pressed.lock = true;
     if (sim.executable()) { i.pressed.interact = true; return i; }
+    // The gold goes out whenever it is ready and there is someone worth it in front.
+    if (d < 4 && sim.abilities.unlocked.has('ancestralWrath') && sim.player.owned.has('oathkeeper') && !sim.abilities.waiting('ancestralWrath') && f.maxHp >= 150 && ['move', 'block'].includes(h.state.name) && this.tick % 15 === 0) { i.pressed.ability = true; return i; }
     const threat = foes.find((e) => e.state.name === 'attack' && e.state.attack && e.state.t < e.state.attack.windup + 0.05 && dist2D(e.pos, h.pos) < e.state.attack.range + e.state.attack.lunge + 1);
     if (threat) {
       const atk = threat.state.attack!, left = atk.windup - threat.state.t;

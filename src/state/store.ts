@@ -11,7 +11,7 @@ export interface LockInfo { x: number; y: number; visible: boolean }
 /** Only what the interface draws. The game never reads its own state from here. */
 export interface UiState {
   screen: Screen; progress: number; loadingText: string;
-  hp: number; stamina: number; heals: number; focus: boolean; exhausted: boolean;
+  hp: number; stamina: number; /** Blessed: both bars are longer. */ blessed: boolean; /** Seconds until Ancestral Wrath returns, 0 when it is ready, -1 before he has it. */ power: number; heals: number; focus: boolean; exhausted: boolean;
   prompt: { text: string; blocked: boolean } | null;
   objective: string; /** How many of how many, when the objective is a number of things. */ count: string; /** The objective that has just been met. */ done: { text: string; id: number } | null; subtitle: Subtitle | null;
   /** The page of story being read: which one, how many of its lines have come, and whether its title is up. */
@@ -29,7 +29,7 @@ export interface UiState {
   drills: { kind: EnemyKind; count: number; drill: Drill; endless: boolean; tireless: boolean; weakened: boolean; speed: number };
 }
 export const useUi = create<UiState>(() => ({
-  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', count: '', done: null, story: null, saved: null, narration: true, markers: true, subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: 'high', shake: 1, volume: 0.8, dark: 1, skip: false, standIn: false, music: 0.8,
+  screen: 'loading', progress: 0, loadingText: '', hp: 1, stamina: 1, blessed: false, power: -1, heals: 3, focus: false, exhausted: false, prompt: null, objective: '', count: '', done: null, story: null, saved: null, narration: true, markers: true, subtitle: null, place: null, hint: null, lore: null, boss: null, nameCard: null, letterbox: false, toast: null, weapon: 'fists', owned: 'fists', arrows: 0, stance: '', fighting: false, hurt: 0, fps: 0, showFps: false, quality: 'high', shake: 1, volume: 0.8, dark: 1, skip: false, standIn: false, music: 0.8,
   training: false, bench: false, debug: false, lines: false, drills: { kind: 'soldier', count: 1, drill: 'still', endless: true, tireless: false, weakened: false, speed: 1 },
 }));
 const cur = () => useUi.getState();

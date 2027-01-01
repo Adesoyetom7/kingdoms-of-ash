@@ -32,7 +32,7 @@ npm run bake:blade          # records where the blade travels in every attack
 | Execute, interact, climb, leap | E |
 | Drink | F |
 | Jump | V |
-| Ancestral Awakening (training ground only) | G |
+| Ancestral Wrath (after the shrine) | G |
 | Read-out | F3 or ` |
 | Drills and sword fitting (training ground) | T |
 | Pause | Esc or P |

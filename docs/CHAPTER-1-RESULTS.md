@@ -6,7 +6,7 @@
 2. Forgotten Hunter: camp, bow, three gourds to strike. The way on stays barred until all three are hit.
 3. Silent Approach: guarded passage, then a lone guard whose Ashbound Blade is earned.
 4. The Ashbound Commander, then the Royal Passage and the Corrupted Brute (only after the first sword).
-5. Ancestral Sanctuary, the Oathkeeper, Ancestral Awakening and barriers that need it.
+5. Ancestral Sanctuary, the Oathkeeper, the blessing with Ancestral Wrath, and barriers that need it.
 6. Warfield, Bronze Gate, Throne Court, the Hollow General, his last words, end of the chapter.
 
 Levels live in `src/level/acts/`, objectives in `src/sim/quest.ts`, story text in `src/config/story.ts`.
@@ -79,3 +79,41 @@ Scripted players, 12 fights each from 250 health, no draughts needed: `npx vites
 | Average, defends half the time | 5 of 12, 17, 264 | 12 of 12, 8, 121 |
 | Only attacks, without pause | 3 of 12, 16, 246 | 12 of 12, 7, 88 |
 | Defends almost perfectly | 12 of 12, 4, 72 | 12 of 12, 2, 37 |
+
+## Ancestral awakening and the Hollow General (2027-01-01)
+
+Kneeling at the shrine with the Oathkeeper blesses Ade once. It is one entry, `blessing`, in the saved `taken` list. What it gives is set, never added, so kneeling again, dying or loading cannot stack it.
+
+| | Before | After the shrine |
+|---|---|---|
+| Health, stamina | 250, 150 | 300, 180, both filled, with all 5 draughts |
+| Oathkeeper light, heavy | 24, 46 | 45 (fourth blow 55), 75 (held back a little, up to 105; held to the full, 115) |
+| Riposte and perfect-dodge counter | 43, 46 | 90 |
+| Posture damage (against the plain sword) | x1.2 | x1.5 |
+| Stamina spent with it in hand | full | 15 % less |
+| G | a short buff that wore off | Ancestral Wrath: 120 damage and 80 posture to everyone within 6 m in front, through guard, armour and shield. 25 s rest |
+
+The sword is unawakened only between taking it and kneeling. The way to the General stays shut until he has knelt and freed the risen guard. Saves from before this (version 2) are carried over: whoever was past the shrine is given the blessing.
+
+The General: 900 health and 250 posture, as before, and the same damage.
+
+| | Before | Now |
+|---|---|---|
+| Share of a blow his armour takes | 40 % | 35 % |
+| Parrying the first cut of his two-cut string | the second came anyway | ends it |
+| Wind-up of the second blow of the fury | 0.42 s | 0.52 s |
+| Wind-up of his answer to a guarded blow | 0.46 s | 0.58 s |
+| Wait between attacks (calm, second, third stage) | 0.55-1.15, 0.45-1.0, 0.25-0.7 s | 0.45-0.9, 0.35-0.8, 0.2-0.55 s |
+| Wrath | none | staggers him 1.1 s in the middle of any blow |
+
+Simulated fights, not people. Before: 8 each, 250 health. Now: 12 each, blessed.
+
+| Player | Before: won, seconds, health lost | Now |
+|---|---|---|
+| Hesitant, never defends | 0 of 8, 50, 345 | 6 of 12, 51, 305 |
+| Hesitant, defends about a third of the time | 0 of 8, 57, 332 | 11 of 12, 52, 256 |
+| Average, defends half the time | 3 of 8, 67, 326 | 11 of 12, 42, 181 |
+| Only attacks, perfect aim, never defends | 0 of 8, 46, 266 | 12 of 12, 35, 163 |
+| Near perfect | 8 of 8, 47, 31 | 12 of 12, 29, 8 |
+
+No swing registered twice and no two hits came closer than 0.75 s in any of these. Tests: `tests/awakening.test.ts`.

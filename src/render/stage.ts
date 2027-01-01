@@ -1,5 +1,5 @@
 import { AmbientLight, Color, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PCFShadowMap, PointLight, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
-import { hitImpact, IMPACT, TRAILS, type Impact, type ImpactId } from '../config/impact';
+import { BLESSED_HIT, hitImpact, IMPACT, TRAILS, type Impact, type ImpactId } from '../config/impact';
 import { ATMOSPHERE as A, SCENE_MOODS } from '../config/atmosphere';
 import { SKY, Weather } from './effects/weather';
 import { CORRUPTION } from '../config/ashbound';
@@ -21,9 +21,10 @@ import { AshboundView } from './character/native/ashboundView';
 import type { ActorView } from './character/view';
 import { CONTACT, ContactShadows } from './effects/contact';
 import { createAshfall, createFlames, Particles, type Flame } from './effects/particles';
-import { Flares, SlashTrail } from './effects/slash';
+import { Flares, SlashTrail, WrathWave } from './effects/slash';
 import { ArrowView, PickupView } from './effects/arrows';
 import { ARSENAL } from '../config/arsenal';
+import { ATTACKS } from '../config/attacks';
 import { AssetField } from './world/assets';
 import { createGround, groundMix, createSky, createWater, skyEnvironment, SUN } from './world/backdrop';
 import { createBanners, createGrass } from './world/foliage';
@@ -40,7 +41,7 @@ const HOT: [number, number, number] = [3.2, 1.7, 0.7], RED: [number, number, num
 /** Everything visible in the region. Built from level data, then only reads simulation state. */
 export class Stage {
   readonly root = new Group();
-  readonly particles = new Particles(); readonly flares = new Flares();
+  readonly particles = new Particles(); readonly flares = new Flares(); private wrath = new WrathWave(ATTACKS.wrath.arc);
   readonly views = new Map<number, ActorView>();
   onStep?: (actor: Actor, speed: number) => void;
   onGlint?: (perilous: boolean) => void;
@@ -95,7 +96,7 @@ export class Stage {
         this.flameList.push({ x: sh.x, y: (sh.y ?? terrainHeight(sh.x, sh.z)) + 1.52, z: sh.z - 1.7, size: 0.4 });
         this.flames = createFlames(this.flameList); root.add(this.flames.mesh);
         for (let i = 0; i < 4; i++) { const p = new PointLight(A.fire.color, 0, A.fire.reach, 1.6); this.lamps.push(p); root.add(p); }
-        this.grass = createGrass(1, L); root.add(this.grass.group, (this.leaves = createLeaves(L)).group, createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, ...this.flares.meshes); this.pickups.sync(this.sim);
+        this.grass = createGrass(1, L); root.add(this.grass.group, (this.leaves = createLeaves(L)).group, createBanners(L), this.ash.points, this.particles.points, this.arrows.group, this.pickups.group, this.wrath.mesh, ...this.flares.meshes); this.pickups.sync(this.sim);
       }],
       ['Waking the dead', () => { for (const k of [...(heroModel() ? [] : ['ade' as const]), ...(['soldier', 'brute', 'general'] as const).filter((k) => !foeModel(k))] as const) new CharacterView(k, 1).dispose(); this.sync(); }],
     ];
@@ -143,12 +144,18 @@ export class Stage {
   groundAt(p: { x: number; y: number; z: number }): 'earth' | 'stone' { return p.y > terrainHeight(p.x, p.z) + 0.3 || groundMix(p.x, p.z, [])[1] > 0.45 ? 'stone' : 'earth'; }
   /** How near the closest flame is, 0 to 1. */
   fireAt(p: { x: number; z: number }) { let k = 0; for (const f of this.flameList) k = Math.max(k, f.size * (1 - Math.hypot(f.x - p.x, f.z - p.z) / 11)); return Math.min(1, k); }
-    onEvent(e: SimEvent) {
+  /** A blow of the awakened Oathkeeper. */
+  private golden(e: Extract<SimEvent, { type: 'hit' }>) { return e.attacker === this.sim.hero.id && !!this.sim.player.awakened && e.attack !== 'arrow'; }
+  private bless(at: Vec3, heavy: boolean) {
+    this.particles.burst({ at, n: BLESSED_HIT.motes[heavy ? 1 : 0], color: 0xffc866, intensity: 2.2, speed: [0.3, heavy ? 2.6 : 1.6], size: [0.012, 0.03], life: [0.5, 1.3], glow: 1, gravity: -1.1, drag: 2.4, jitter: 0.18 });
+    if (heavy) this.flares.spawn('ring', { ...at, y: this.sim.hero.pos.y }, BLESSED_HIT.ring, 0.34, [1.3, 0.8, 0.28]);
+  }
+  onEvent(e: SimEvent) {
     const P = this.particles, v = (id: number) => this.views.get(id);
     switch (e.type) {
       case 'hit': {
         const t = v(e.target), player = this.sim.hero.id === e.target, id = hitImpact(e, player), i: Impact = IMPACT[id];
-        this.impact(id, e.at, e.cut ?? { x: e.dirX, y: 0, z: e.dirZ }, t, player ? 0xff6a38 : 0xffa550); t?.animator.jolt(i.jolt ?? 0.7, e.dirX, e.dirZ);
+        this.impact(id, e.at, e.cut ?? { x: e.dirX, y: 0, z: e.dirZ }, t, player ? 0xff6a38 : this.golden(e) ? 0xffbe52 : 0xffa550); if (this.golden(e)) this.bless(e.at, e.heavy); t?.animator.jolt(i.jolt ?? 0.7, e.dirX, e.dirZ);
         break;
       }
       case 'blocked': case 'parried': {
@@ -175,7 +182,7 @@ export class Stage {
       case 'targetHit': P.burst({ at: e.at, n: 16, color: 0x8a5f34, speed: [1, 4.5], size: [0.03, 0.09], life: [0.5, 1.1], glow: 0, gravity: 11, spread: 1, drag: 0.8 }); P.burst({ at: e.at, n: 12, color: 0x8c8274, speed: [0.4, 1.6], size: [0.12, 0.3], life: [0.4, 0.9], glow: 0, gravity: 0.4, drag: 3, grow: 1.5 }); break;
       case 'stone': this.ways.throwStone(e.from, e.at, e.time); break;
       case 'stoneLand': this.puff(e.at, 6, 0.6); break;
-      case 'ability': { const h = this.sim.hero.pos; if (e.phase === 'peak') { this.flares.spawn('ring', h, 9, 0.8, [2.4, 1.5, 0.5]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 130, color: 0xffc05a, intensity: 2.6, speed: [1, 7], size: [0.018, 0.045], life: [0.5, 1.6], glow: 1, gravity: -1.5, drag: 2.2, jitter: 0.6 }); } break; }
+      case 'ability': { const h = this.sim.hero.pos; if (e.id === 'ancestralWrath') { if (e.phase === 'peak') this.wrath.cast(ATTACKS.wrath, h, this.sim.hero.yaw); break; } if (e.phase === 'peak') { this.flares.spawn('ring', h, 9, 0.8, [2.4, 1.5, 0.5]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 130, color: 0xffc05a, intensity: 2.6, speed: [1, 7], size: [0.018, 0.045], life: [0.5, 1.6], glow: 1, gravity: -1.5, drag: 2.2, jitter: 0.6 }); } break; }
       case 'phase': P.burst({ at: { ...e.at, y: e.at.y + 1.2 }, n: 240, color: 0xff5a18, intensity: 3.2, speed: [3, 14], size: [0.03, 0.09], life: [0.5, 1.6], glow: 1, gravity: 2 }); this.flares.spawn('ring', e.at, 13, 0.8, RED); { const t = v(e.actor); if (t) { t.uniforms.uCrack.value = 1.5; t.uniforms.uFlash.value = 1.2; } } break;
       case 'perfectDodge': { const h = this.sim.hero.pos; this.flares.spawn('ring', h, e.slowed ? 4.2 : 2.6, 0.5, [0.75, 0.68, 0.56]); P.burst({ at: { x: h.x, y: h.y + 1, z: h.z }, n: 26, color: 0xcfd8ff, intensity: 1.6, speed: [0.5, 3], size: [0.02, 0.05], life: [0.4, 1], glow: 1, gravity: -1, jitter: 0.9 }); break; }
       case 'takedownImpact': this.impact('takedown', e.at, { x: 0, y: 0.3, z: 0 }, v(e.target)); break;
@@ -210,10 +217,10 @@ export class Stage {
       const s = a.state, atk = s.name === 'attack' ? s.attack! : null;
       const on = atk ? s.t > atk.windup * 0.72 && s.t < atk.windup + atk.active + 0.05 : s.name === 'execute' && s.t > 0.72 && s.t < 0.95;
       const tr = this.trails.get(a.id)!, steel = a !== h || ARSENAL[sim.player.weapon].blade;
-      if (a === h) { const might = (atk && atk.reaction !== 'light') || s.name === 'execute' || sim.player.focus > 0; if (on) { tr.color.setRGB(...((sim.abilities.active('ancestralAwakening') ? TRAILS.awake : might ? TRAILS.gold : TRAILS.steel) as RGB)); tr.fade = might ? TRAILS.fade.gold : TRAILS.fade.steel; } }
+      if (a === h) { const might = (atk && atk.reaction !== 'light') || s.name === 'execute' || sim.player.focus > 0; if (on) { tr.color.setRGB(...((sim.player.awakened ? TRAILS.awake : might ? TRAILS.gold : TRAILS.steel) as RGB)); tr.fade = sim.player.awakened ? (might ? TRAILS.fade.awakeHeavy : TRAILS.fade.awake) : might ? TRAILS.fade.gold : TRAILS.fade.steel; } }
       else tr.color.setRGB(...((atk && !atk.blockable ? TRAILS.perilous : TRAILS.enemy) as RGB));
       if (a === h && on && steel && atk && atk.reaction !== 'light' && !sim.frozen) this.particles.burst({ at: v.tip, n: 1, color: 0xffc05a, intensity: 2, speed: [0.1, 0.8], size: [0.012, 0.026], life: [0.3, 0.8], glow: 1, gravity: -0.4, jitter: 0.16 });
-      if (a === h && sim.abilities.active('ancestralAwakening') && Math.random() < gameDt * 30) { const u = Math.random(); this.particles.burst({ at: { x: v.base.x + (v.tip.x - v.base.x) * u, y: v.base.y + (v.tip.y - v.base.y) * u, z: v.base.z + (v.tip.z - v.base.z) * u }, n: 1, color: 0xffb84a, intensity: 2.2, speed: [0.05, 0.4], size: [0.012, 0.028], life: [0.5, 1.2], glow: 1, gravity: -1, jitter: 0.05 }); }
+      if (a === h && sim.player.awakened && Math.random() < gameDt * (s.ability && s.t < atk!.windup ? 130 : atk ? 14 : sim.inCombat ? 4 : 1.5)) { const u = Math.random(); this.particles.burst({ at: { x: v.base.x + (v.tip.x - v.base.x) * u, y: v.base.y + (v.tip.y - v.base.y) * u, z: v.base.z + (v.tip.z - v.base.z) * u }, n: 1, color: 0xffb84a, intensity: 2.2, speed: [0.05, 0.4], size: [0.012, 0.028], life: [0.5, 1.2], glow: 1, gravity: -1, jitter: 0.05 }); }
       tr.update(sim.frozen ? 0 : own, v.base, v.tip, on && steel);
       if (a.brain && atk) {
         // Tells: perilous attacks burn red for the whole windup; the rest flash steel just before they land.
@@ -226,6 +233,7 @@ export class Stage {
     }
 
     this.contact.end();
+    const front = this.wrath.update(gameDt); if (front !== null) for (let i = 0; i < 3; i++) { const u = (Math.random() * 2 - 1) * ATTACKS.wrath.arc * 0.9, y = this.wrath.mesh.rotation.y + u, o = this.wrath.mesh.position, at = { x: o.x + Math.sin(y) * front, y: o.y - 0.95, z: o.z + Math.cos(y) * front }; this.puff(at, 2, 0.9); this.particles.burst({ at: { ...at, y: o.y + u * 0.3 }, n: 3, color: 0xffc05a, intensity: 2.6, speed: [0.5, 4], size: [0.012, 0.03], life: [0.3, 1], glow: 1, gravity: 0.6, drag: 2, dir: { x: Math.sin(y), y: 0.4, z: Math.cos(y) }, jitter: 0.25 }); }
     this.arrows.update(sim, this.views, alpha, (at, dir) => { if (!sim.frozen) this.particles.burst({ at, n: 1, color: 0xb9b2a6, intensity: 0.7, speed: [0, 0.05], size: [0.012, 0.02], life: [0.08, 0.16], glow: 0.6, dir, streak: 0 }); });
     if ((this.glimmer -= dt) < 0 && !sim.cutscene) { this.glimmer = 0.32; for (const p of this.pickups.waiting(sim)) if (dist2D(p, h.pos) < 22) this.particles.burst({ at: p, n: p.great ? 3 : 1, color: 0xffcf86, intensity: p.great ? 2 : 1.5, speed: [0.05, 0.3], size: [0.012, 0.026], life: [0.8, 1.7], glow: 1, gravity: -0.35, jitter: p.great ? 0.9 : 0.5 }); }
 

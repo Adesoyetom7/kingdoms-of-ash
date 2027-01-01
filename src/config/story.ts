@@ -1,8 +1,8 @@
 /** All words the player reads. Keys are referenced from level data. A recording of line n of a key is public/audio/voice/<key><n>.mp3. */
-export type Speaker = 'NARRATOR' | 'ADE' | 'THE ASH' | 'THE COMMANDER' | 'THE HOLLOW GENERAL' | 'THE GUARDIAN';
+export type Speaker = 'NARRATOR' | 'ADE' | 'THE ASH' | 'THE ANCESTORS' | 'THE COMMANDER' | 'THE HOLLOW GENERAL' | 'THE GUARDIAN';
 export interface Line { who?: Speaker; text: string; time: number; /** The recording of it, if there is one. */ voice?: string }
 /** What a speaker is called under the line. The narrator has no name. */
-export const SPEAKERS: Record<Speaker, string> = { NARRATOR: '', ADE: 'Ade', 'THE ASH': 'The Ash', 'THE COMMANDER': 'Ashbound Commander', 'THE HOLLOW GENERAL': 'Hollow General', 'THE GUARDIAN': 'The Exiled Guardian' };
+export const SPEAKERS: Record<Speaker, string> = { NARRATOR: '', ADE: 'Ade', 'THE ASH': 'The Ash', 'THE ANCESTORS': '', 'THE COMMANDER': 'Ashbound Commander', 'THE HOLLOW GENERAL': 'Hollow General', 'THE GUARDIAN': 'The Exiled Guardian' };
 
 export const STORY = { title: 'Kingdoms of Ash', chapter: 'Chapter I: The Fallen Homeland', completeTitle: 'Chapter I complete', complete: 'The Fallen Homeland', nextTitle: 'Chapter II', next: 'The Whispering Forest' };
 
@@ -59,6 +59,7 @@ export const LINES: Record<string, Line[]> = {
   // Act V
   shrineNear: [{ who: 'ADE', text: 'The fires are lit. Someone still keeps faith with this place.', time: 4 }],
   secured: [{ who: 'ADE', text: 'It is quiet now. Grandfather, I have come back for it.', time: 3.8 }],
+  blessing: [{ who: 'THE ANCESTORS', text: 'The blood of the forgotten kings flows within you.', time: 4.2 }, { who: 'THE ANCESTORS', text: 'Their strength is not lost. Their oath is not broken.', time: 4.2 }, { who: 'THE ANCESTORS', text: 'Rise, Ade. Let the Ash remember your name.', time: 4.6 }],
   oathkeeper: [{ who: 'ADE', text: 'Grandfather swore on this blade that no crown stands above its people.', time: 4.6 }, { who: 'ADE', text: 'The oath was never broken. Only the men who made it.', time: 4.4 }],
   freed: [{ who: 'ADE', text: 'Rest, brothers. Your watch is over.', time: 3.2 }],
   // Act VI
@@ -109,6 +110,7 @@ export const HINTS: Record<string, { title: string; body: string }> = {
   fight: { title: 'Ashbound Blade', body: '[Left mouse] light chain, [R] heavy, hold to charge\nYour bow stays with you: [2] bow, [3] blade\n[Q] holds one enemy in view' },
   commander: { title: 'The Commander', body: 'Strike as he winds up to stop a blow. A heavy one [R] does it best\nRed blows cannot be stopped or blocked: dodge, then strike while he recovers' },
   brute: { title: 'Too heavy to block', body: 'The hammer goes through a guard. [Space] to the side of it\nAfter a slam he needs a moment to lift it again' },
-  awakening: { title: 'Ancestral Awakening', body: 'Blows and parries wake the gold in the blade\nWhen it is full, [G] lets the ancestors through. Use it now' },
-  training: { title: 'Training ground', body: '[T] drills, speed and sword fitting\n[F3] read-out\n[G] Ancestral Awakening\n[Esc] pause or leave' },
+  wrath: { title: 'Ancestral Wrath', body: '[G] sends the ancestors\' fire out of the blade, through everyone in front of you\nIt goes through any guard and stops a great foe in the middle of a blow. It returns in 25 seconds' },
+  general: { title: 'The Hollow General', body: 'After a heavy blow he is slow to recover. Strike then\nA parry costs him his balance. When it breaks, [E]\nRed blows must be dodged. [G] stops any of them' },
+  training: { title: 'Training ground', body: '[T] drills, speed and sword fitting\n[F3] read-out\n[G] Ancestral Wrath\n[Esc] pause or leave' },
 };

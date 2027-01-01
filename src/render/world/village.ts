@@ -13,6 +13,8 @@ export function curve(b: Batch, s: StructureOf<'curve'>, r: () => number) {
   const COURSE = 0.3;
   for (const [i, p] of curveSegments(s).entries()) {
     const y = terrainHeight(p.x, p.z) - 0.35, rows = Math.max(1, Math.round((p.h + 0.35) / COURSE)), full = Math.round((s.h + 0.35) / COURSE), yaw = p.yaw;
+    // A solid heart behind the courses, so no daylight shows between them.
+    if (rows > 1) b.add(new BoxGeometry(p.w + 0.04, (rows - 1) * COURSE, s.thick * 0.7), L.stoneDark, { x: p.x, y: y + (rows - 1) * COURSE / 2, z: p.z, yaw }, 0.05, y + 0.3);
     for (let k = 0; k < rows; k++) {
       const band = s.h > 2.6 && k >= full - 4 && k < full - 2, th = s.thick * (1.12 - 0.24 * (k / full)), n = Math.max(1, Math.round(p.w / 0.95));
       for (let j = 0; j < n; j++) {

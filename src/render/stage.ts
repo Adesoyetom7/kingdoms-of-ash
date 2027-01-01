@@ -251,7 +251,7 @@ export class Stage {
     const M = SCENE_MOODS[this.scene], env = this.root.parent as Scene | null; this.weather.hold = M ? M.rain : null; this.ash.points.visible = !M || M.ash > 0;
     if (M) { this.weather.rain = M.rain; this.fog.density = A.fog.density * M.thick; this.fog.color.setRGB(A.fog.near[0] * M.fog[0], A.fog.near[1] * M.fog[1], A.fog.near[2] * M.fog[2]); this.sun.intensity = M.sun; this.sun.color.set(M.sunColor); this.hemi.intensity = A.fillIntensity * M.fill; this.hemi.color.set(M.fillColor); SKY.value.fromArray(M.sky as unknown as number[]); } else { this.hemi.color.set(A.skyFill); SKY.value.setScalar(1); }
     if (env) env.environmentIntensity = M ? 0.95 * M.fill : 0.95;
-    this.goldT = Math.max(0, this.goldT - dt); this.gold.intensity += ((this.goldT > 0 ? 13 : 0) - this.gold.intensity) * Math.min(1, dt * 2.6); this.gold.position.set(h.pos.x + Math.sin(h.yaw) * 0.6, h.pos.y + 1.7, h.pos.z + Math.cos(h.yaw) * 0.6);
+    this.goldT = Math.max(0, this.goldT - dt); this.gold.intensity += ((this.goldT > 0 ? 7 : 0) - this.gold.intensity) * Math.min(1, dt * 2.6); this.gold.position.set(h.pos.x + Math.sin(h.yaw) * 0.6, h.pos.y + 1.7, h.pos.z + Math.cos(h.yaw) * 0.6);
     if (this.goldT > 0 && Math.random() < dt * 40) this.particles.burst({ at: { x: h.pos.x, y: h.pos.y + 0.1 + Math.random() * 1.6, z: h.pos.z }, n: 2, color: 0xffc05a, intensity: 2.8, speed: [0.2, 1], size: [0.022, 0.055], life: [0.8, 1.9], glow: 1, gravity: -1.1, dir: { x: 0, y: 1, z: 0 }, spread: 0.6, drag: 1, jitter: 0.9 });
 
     const px = viewportH / (2 * Math.tan((cam.fov * Math.PI) / 360));

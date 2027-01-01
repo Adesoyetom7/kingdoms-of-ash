@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { STORY } from '../config/story';
 import { QUALITY, type Quality } from '../config/quality';
+import { VOICE } from '../config/voice';
 import { TEMPORARY_VOICE } from '../config/voice';
 import { game } from '../game';
 import { setUi, useUi } from '../state/store';
@@ -38,7 +39,7 @@ function Settings() {
       <label>Music <input type="range" min={0} max={1} step={0.05} value={music} onChange={(e) => { const x = +e.target.value; setUi({ music: x }); game.audio.setMusic(x); }} /></label>
       <label>Camera shake <input type="range" min={0} max={1.5} step={0.1} value={shake} onChange={(e) => setUi({ shake: +e.target.value })} /></label>
       <button type="button" onClick={() => setUi({ quality: LEVELS[(LEVELS.indexOf(quality) + 1) % LEVELS.length] })}>Graphics: {QUALITY[quality].name}</button>
-      <button type="button" onClick={() => { if (narration) game.audio.hush(); setUi({ narration: !narration }); }}>Spoken lines: {narration ? 'On' : 'Off'}</button>
+      {Object.keys(VOICE).length > 0 && <button type="button" onClick={() => { if (narration) game.audio.hush(); setUi({ narration: !narration }); }}>Spoken lines: {narration ? 'On' : 'Off'}</button>}
       <button type="button" onClick={() => setUi({ markers: !markers })}>Objective marker: {markers ? 'Shown' : 'Hidden'}</button>
       <button type="button" onClick={() => setUi({ showFps: !showFps })}>Frame rate: {showFps ? 'Shown' : 'Hidden'}</button>
     </div>

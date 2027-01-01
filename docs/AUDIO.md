@@ -11,7 +11,7 @@ Every sound in the game is cut from real recordings. Nothing is synthesised any 
 
 - **Music.** `src/config/score.ts` says which chords, voices, bowls and drums belong to each mood; `compose` in `audio.ts` plays them. The notes are a recorded cello section, a men's chant, a throat singer, struck bowls and hand drums, tuned to one key (E). There is no synthesiser in it.
 - **Weather.** Rain follows the visible shower, and thunder follows the visible flash by one to three seconds.
-- **Placeholder: the narration.** The twelve spoken lines of the opening are a temporary synthetic reading made with Kokoro-82M (Apache 2.0) by `art/audio/narration.py`. All voices in this game must speak African English. The model only has British and American voices, so each line is spelled out by sound the way West African English says it; that is an approximation, checked for clear words by speech recognition but not by a Nigerian ear, and the recorded lines must come from African speakers. The opening and the credits both say so. To replace them, save recordings as `public/audio/voice/opening1.mp3` to `opening12.mp3`, put their lengths in `src/config/voice.ts` and set `TEMPORARY_VOICE` to false.
+- **Narration: none at present.** The old opening was removed with its film. Takes of the new lines by YarnGPT2b (Apache 2.0, Nigerian English) were too often unclear to use. All voices in this game must sound African. To add a line, save it as `public/audio/voice/<key>.mp3` and put its length in `src/config/voice.ts`; keys are the story page or line group plus its number, such as `opening1` or `generalFalls4`. While `TEMPORARY_VOICE` is true the screen says so.
 
 ## Rebuild
 
